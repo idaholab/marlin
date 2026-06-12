@@ -1,4 +1,4 @@
-time,conflicts,grains,remapped
-0,0,0,0
-1,0,3,1
-2,0,3,1
+time,conflicts,grains,int_eta0,int_eta1,remapped
+0,0,0,0,0,0
+1,0,3,25.139486312866,50.258730888367,1
+2,0,3,25.139486312866,50.258730888367,1

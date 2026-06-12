@@ -61,6 +61,14 @@
     grain_tracker = tracker
     value_type = remapped
   []
+  [int_eta0]
+    type = TensorIntegralPostprocessor
+    buffer = eta0
+  []
+  [int_eta1]
+    type = TensorIntegralPostprocessor
+    buffer = eta1
+  []
 []
 
 [Executioner]
