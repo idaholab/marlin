@@ -9,6 +9,7 @@
 
 #include "DomainAction.h"
 #include "MooseError.h"
+#include "MarlinUtils.h"
 
 #include <mpi.h>
 #include <vector>
@@ -17,7 +18,11 @@ namespace HaloCommunication
 {
 
 void
-exchangeGhostTensor(torch::Tensor & tensor, unsigned int ghost_layers, const DomainAction & domain)
+exchangeGhostTensor(torch::Tensor & tensor,
+                    unsigned int ghost_layers,
+                    const DomainAction & domain,
+                    const BoundaryFill & fill_boundary,
+                    int skip_axis)
 {
   if (ghost_layers == 0)
     return;
@@ -41,9 +46,12 @@ exchangeGhostTensor(torch::Tensor & tensor, unsigned int ghost_layers, const Dom
   if (sizes.size() < dim)
     mooseError("Tensor rank is smaller than spatial dimension for ghost exchange.");
 
+  // the halo width, from the exchanged axes
   int64_t halo = -1;
   for (unsigned int d = 0; d < dim; ++d)
   {
+    if (int(d) == skip_axis)
+      continue;
     const int64_t h = (sizes[d] - owned[d]) / 2;
     if (halo < 0)
       halo = h;
@@ -59,14 +67,12 @@ exchangeGhostTensor(torch::Tensor & tensor, unsigned int ghost_layers, const Dom
   const auto device_options = tensor.options();
   const auto cpu_options = tensor.options().device(torch::kCPU);
   const auto mpi_type = domain.getMPIType(tensor.scalar_type());
+  const auto comm = domain.getMPIComm();
 
   int my_rank = 0, n_ranks = 1;
-  MPI_Comm_rank(domain.getMPIComm(), &my_rank);
-  MPI_Comm_size(domain.getMPIComm(), &n_ranks);
+  MPI_Comm_rank(comm, &my_rank);
+  MPI_Comm_size(comm, &n_ranks);
 
-  // The decomposition is derived generically from the per-rank owned boxes, so
-  // this works for any axis-aligned box decomposition: REAL_SPACE grids, FFT
-  // slabs (one split dimension), and FFT pencils (two split dimensions).
   std::array<int64_t, 3> my_begin, my_end;
   domain.getLocalBounds(my_rank, my_begin, my_end);
 
@@ -88,9 +94,18 @@ exchangeGhostTensor(torch::Tensor & tensor, unsigned int ghost_layers, const Dom
     mooseError("No neighbor rank found along direction ", d, " (target ", target, ").");
   };
 
+  const auto boundary = [&](unsigned int d, bool lower)
+  {
+    if (fill_boundary)
+      fill_boundary(d, lower);
+  };
+
   for (unsigned int d = 0; d < dim; ++d)
   {
-    // unpartitioned dimension: fill the halo by periodic wrap if applicable
+    if (int(d) == skip_axis)
+      continue;
+
+    // unpartitioned dimension: periodic wrap within the rank, or the physical boundary
     if (owned[d] == global[d])
     {
       if (periodic[d])
@@ -100,6 +115,11 @@ exchangeGhostTensor(torch::Tensor & tensor, unsigned int ghost_layers, const Dom
         auto wrap_lower = tensor.narrow(d, halo + owned_width - ghost_layers, ghost_layers);
         tensor.narrow(d, halo - ghost_layers, ghost_layers).copy_(wrap_lower);
         tensor.narrow(d, halo + owned_width, ghost_layers).copy_(wrap_upper);
+      }
+      else
+      {
+        boundary(d, /*lower=*/true);
+        boundary(d, /*lower=*/false);
       }
       continue;
     }
@@ -122,22 +142,17 @@ exchangeGhostTensor(torch::Tensor & tensor, unsigned int ghost_layers, const Dom
 
     auto prepare_neighbor = [&](bool lower)
     {
-      int neighbor_rank;
-      if (lower)
+      if (lower ? !has_lower && !periodic[d] : !has_upper && !periodic[d])
       {
-        if (!has_lower && !periodic[d])
-          return;
-        // lower neighbor: the rank whose owned range ends at my begin (or at
-        // the global extent for the periodic wrap)
-        neighbor_rank = findNeighbor(d, has_lower ? my_begin[d] : global[d], /*match_begin=*/false);
+        boundary(d, lower);
+        return;
       }
-      else
-      {
-        if (!has_upper && !periodic[d])
-          return;
-        // upper neighbor: the rank whose owned range begins at my end (or 0 for wrap)
-        neighbor_rank = findNeighbor(d, has_upper ? my_end[d] : 0, /*match_begin=*/true);
-      }
+
+      // lower neighbor: the rank whose owned range ends at my begin (or at the global extent for
+      // the periodic wrap); upper neighbor: the rank whose range begins at my end (or 0 for wrap)
+      const int neighbor_rank =
+          lower ? findNeighbor(d, has_lower ? my_begin[d] : global[d], /*match_begin=*/false)
+                : findNeighbor(d, has_upper ? my_end[d] : 0, /*match_begin=*/true);
 
       const int64_t send_start =
           lower ? halo : halo + owned[d] - static_cast<int64_t>(ghost_layers);
@@ -149,6 +164,7 @@ exchangeGhostTensor(torch::Tensor & tensor, unsigned int ghost_layers, const Dom
 
       if (neighbor_rank == my_rank)
       {
+        // self-wrap: copy directly, no MPI
         recv_view.copy_(send_slice);
         return;
       }
@@ -160,6 +176,22 @@ exchangeGhostTensor(torch::Tensor & tensor, unsigned int ghost_layers, const Dom
       const int recv_tag = 200 + d * 2 + (lower ? 1 : 0);
 
       exchanges.push_back({neighbor_rank, send_buf, recv_buf, recv_view, send_tag, recv_tag});
+
+      if (domain.debug())
+        mooseInfoRepeated("Ghost exchange d=",
+                          d,
+                          " lower=",
+                          lower,
+                          " me=",
+                          my_rank,
+                          " <-> ",
+                          neighbor_rank,
+                          " send_start=",
+                          send_start,
+                          " recv_start=",
+                          recv_start,
+                          " count=",
+                          send_buf.numel());
     };
 
     prepare_neighbor(true);
@@ -169,13 +201,16 @@ exchangeGhostTensor(torch::Tensor & tensor, unsigned int ghost_layers, const Dom
     {
       std::vector<MPI_Request> reqs(2 * exchanges.size(), MPI_REQUEST_NULL);
       std::size_t idx = 0;
+      // the send buffers must be complete before a GPU-aware MPI reads them
+      if (use_gpu)
+        MooseTensor::synchronizeDevice();
       for (const auto & ex : exchanges)
         MPI_Irecv(ex.recv_buf.data_ptr(),
                   ex.recv_buf.numel(),
                   mpi_type,
                   ex.neighbor_rank,
                   ex.recv_tag,
-                  domain.getMPIComm(),
+                  comm,
                   &reqs[idx++]);
       for (const auto & ex : exchanges)
         MPI_Isend(ex.send_buf.data_ptr(),
@@ -183,7 +218,7 @@ exchangeGhostTensor(torch::Tensor & tensor, unsigned int ghost_layers, const Dom
                   mpi_type,
                   ex.neighbor_rank,
                   ex.send_tag,
-                  domain.getMPIComm(),
+                  comm,
                   &reqs[idx++]);
 
       MPI_Waitall(static_cast<int>(reqs.size()), reqs.data(), MPI_STATUSES_IGNORE);

@@ -55,7 +55,8 @@ diffuse interface widths.
   assembles its own work tensor (the owned region plus a `halo_width`-wide ring)
   and fills the ring with a ghost exchange
   (`HaloCommunication::exchangeGhostTensor`, which derives the neighbor topology
-  generically from the per-rank owned boxes). Grains are stitched across
+  generically from the per-rank owned boxes and is also what
+  `TensorProblem::exchangeGhostLayers` delegates to). Grains are stitched across
   rank boundaries (and periodic boundaries), and only the owned region is written
   back. The ring on a non-periodic physical face is left at zero, so the tracker
   requests no ghost layers from the problem and needs no boundary conditions on
