@@ -118,6 +118,7 @@ D = 5
 [TensorComputes/Initialize]
   [phi_init]
     type = ParsedCompute
+    expand = REAL
     buffer = phi
     expression = '0.5 + 0.5 * tanh(2*(R - sqrt((x - Cx)^2 + (y - Cy)^2)) / D)'
     constant_names = 'Cx Cy R D'

@@ -22,6 +22,7 @@
   [Initialize]
     [eta0_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = eta0
       extra_symbols = true
       expression = 'exp(-((x-4)^2+(y-32)^2)/4.5) + exp(-((x-60)^2+(y-32)^2)/4.5)'

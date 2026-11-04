@@ -25,18 +25,21 @@
   [Initialize]
     [eta0_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = eta0
       extra_symbols = true
       expression = 'exp(-((x-10)^2+(y-16)^2+(z-16)^2)/4.5) + exp(-((x-18)^2+(y-16)^2+(z-16)^2)/4.5)'
     []
     [eta1_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = eta1
       extra_symbols = true
       expression = 'exp(-((x-26)^2+(y-8)^2+(z-8)^2)/4.5)'
     []
     [eta2_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = eta2
       extra_symbols = true
       expression = 'exp(-((x-6)^2+(y-26)^2+(z-26)^2)/4.5)'

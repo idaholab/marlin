@@ -45,6 +45,7 @@ amplitude = '${Ny}/100.0'
 
     [temperature]
       type = ParsedCompute
+      expand = REAL
       buffer = T
       expression = 'a:=abs(y - sin(x / (${frequency} * pi)) * ${amplitude}) + y - sin(x / (${frequency} * pi)) * ${amplitude};
                     b:= a / (a + 1.0e-14);

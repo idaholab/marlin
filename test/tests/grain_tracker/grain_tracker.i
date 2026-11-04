@@ -24,12 +24,14 @@
   [Initialize]
     [eta0_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = eta0
       extra_symbols = true
       expression = 'exp(-((x-16)^2+(y-32)^2)/8) + exp(-((x-28)^2+(y-32)^2)/8)'
     []
     [eta1_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = eta1
       extra_symbols = true
       expression = 'exp(-((x-52)^2+(y-10)^2)/8)'

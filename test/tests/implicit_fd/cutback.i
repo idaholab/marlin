@@ -29,6 +29,7 @@ n = 32
   [Initialize]
     [u_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = u
       expression = 'exp(-((x - 0.5)^2 + (y - 0.5)^2) / 0.005)'
       extra_symbols = true

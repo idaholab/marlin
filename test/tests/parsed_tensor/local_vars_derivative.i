@@ -30,6 +30,7 @@
     # Initialize input buffer
     [init_a]
       type = ParsedCompute
+      expand = REAL
       buffer = a
       expression = 'x + 0.5*y'
       extra_symbols = true

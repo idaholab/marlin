@@ -24,6 +24,7 @@
   [Initialize]
     [u_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = u
       # C0 = 1 inside the slab |x| < h = 1, zero outside
       expression = 'if(abs(x) < 1, 1, 0) + 0*y'
@@ -53,6 +54,7 @@
     []
     [u_exact]
       type = ParsedCompute
+      expand = REAL
       buffer = u_exact
       expression = '0.5 * (erf((1 - x) / (2 * sqrt(t))) + erf((1 + x) / (2 * sqrt(t)))) + 0*y'
       extra_symbols = true

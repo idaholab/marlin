@@ -18,6 +18,7 @@
   [Initialize]
     [c]
       type = ParsedCompute
+      expand = REAL
       buffer = c
       extra_symbols = true
       expression = -x+y+0.3
