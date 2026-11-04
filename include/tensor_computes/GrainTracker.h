@@ -48,8 +48,11 @@ public:
 protected:
   void trackAndRemap();
 
-  /// gather cropped per-order-parameter views (owned + active halo ring) into the buffers
-  std::vector<torch::Tensor> cropOpBuffers(int64_t buffer_pad, int64_t hw);
+  /// owned-region views of the order parameter buffers (padded by buffer_pad)
+  std::vector<torch::Tensor> cropOpBuffers(int64_t buffer_pad);
+
+  /// view of the owned region of a tensor padded by pad cells on each side of every spatial axis
+  torch::Tensor ownedRegion(const torch::Tensor & t, int64_t pad) const;
 
   /// names of the per-order-parameter buffers
   const std::vector<TensorInputBufferName> _op_names;
