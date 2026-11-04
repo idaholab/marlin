@@ -21,6 +21,7 @@ g_eta_expr = '(eta^2*(1-eta^2)^2)'
   [Initialize]
     [eta]
       type = ParsedCompute
+      expand = REAL
       buffer = 'eta'
       extra_symbols = 'true'
       expression = 'radius:=sqrt((x-${Domain/xmax}/2)^2+(y-${Domain/ymax}/2)^2);0.5 - 0.5*tanh(2*(radius-${r0})/${interface_width})'

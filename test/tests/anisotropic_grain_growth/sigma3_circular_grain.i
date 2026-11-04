@@ -29,12 +29,14 @@ f0 = '((gr0^4/4 - gr0^2/2) + (gr1^4/4 - gr1^2/2) + gamma_01*gr0^2*gr1^2 + 0.25)'
   [Initialize]
     [gr0]
       type = ParsedCompute
+      expand = REAL
       buffer = 'gr0'
       extra_symbols = 'true'
       expression = 'radius:=sqrt((x-${Domain/xmax}/2)^2+(y-${Domain/ymax}/2)^2);0.5 - 0.5*tanh(2*(radius-${r0})/${interface_width})'
     []
     [gr1]
       type = ParsedCompute
+      expand = REAL
       buffer = 'gr1'
       extra_symbols = 'true'
       expression = 'radius:=sqrt((x-${Domain/xmax}/2)^2+(y-${Domain/ymax}/2)^2);0.5 + 0.5*tanh(2*(radius-${r0})/${interface_width})'
