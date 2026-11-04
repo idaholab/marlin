@@ -86,7 +86,8 @@ GrainTracker::validParams()
       "parameter approach each other closer than the exclusion distance.");
   params.addRequiredParam<std::vector<TensorInputBufferName>>(
       "op_buffers", "Order parameter buffers (one per order parameter, remapped in place).");
-  params.addParam<Real>("threshold", 0.1, "Phase field threshold for grain detection.");
+  params.addRangeCheckedParam<Real>(
+      "threshold", 0.1, "threshold > 0", "Phase field threshold for grain detection.");
   params.addRangeCheckedParam<unsigned int>(
       "halo_width",
       2,
@@ -142,10 +143,11 @@ GrainTracker::GrainTracker(const InputParameters & parameters)
   if (_op_names.empty())
     paramError("op_buffers", "At least one order parameter buffer is required.");
 
-  const unsigned int ghost = _domain.isRealSpaceMode() ? _halo_width : 0;
+  // no ghost layers are requested: the tracker fills the halo ring of its own work tensor, so the
+  // buffers need neither a halo_width deep padding nor boundary conditions on non-periodic faces
   for (const auto & name : _op_names)
   {
-    getInputBufferByName(name, ghost);
+    getInputBufferByName(name);
     _op_tensors.push_back(&_tensor_problem.getBuffer<torch::Tensor>(name));
     _op_buffers.push_back(dynamic_cast<TensorBuffer<torch::Tensor> *>(&getBufferBase(name)));
   }
@@ -186,8 +188,18 @@ GrainTracker::computeBuffer()
   trackAndRemap();
 }
 
+torch::Tensor
+GrainTracker::ownedRegion(const torch::Tensor & t, int64_t pad) const
+{
+  const auto owned = _domain.getLocalGridSize();
+  auto view = t;
+  for (unsigned int d = 0; d < _dim; ++d)
+    view = view.narrow(d, pad, owned[d]);
+  return view;
+}
+
 std::vector<torch::Tensor>
-GrainTracker::cropOpBuffers(int64_t buffer_pad, int64_t hw)
+GrainTracker::cropOpBuffers(int64_t buffer_pad)
 {
   const auto owned = _domain.getLocalGridSize();
   std::vector<torch::Tensor> crops;
@@ -221,10 +233,7 @@ GrainTracker::cropOpBuffers(int64_t buffer_pad, int64_t hw)
                    owned[d] + 2 * buffer_pad,
                    ").");
 
-    auto crop = buf;
-    for (unsigned int d = 0; d < _dim; ++d)
-      crop = crop.narrow(d, buffer_pad - hw, owned[d] + 2 * hw);
-    crops.push_back(crop);
+    crops.push_back(ownedRegion(buf, buffer_pad));
   }
   return crops;
 }
@@ -249,29 +258,27 @@ GrainTracker::trackAndRemap()
   const auto periodic = _domain.getPeriodicDirections();
 
   // Layouts:
-  // - REAL_SPACE: buffers carry a permanent halo padding; ghosts are exchanged
-  //   by the problem and the tracker works on cropped views (owned + hw ring).
-  // - partitioned spectral (FFT_SLAB/FFT_PENCIL): buffers are unpadded owned
-  //   slabs/pencils; the tracker assembles its own padded work tensor and fills
-  //   the ring with an explicit ghost exchange.
+  // - distributed (REAL_SPACE, FFT_SLAB, FFT_PENCIL): the tracker assembles a
+  //   work tensor of the owned region plus a halo_width ring and fills the ring
+  //   by ghost exchange (neighbouring ranks and periodic images). The ring on a
+  //   non-periodic physical face stays empty (zero), so no grain extends there.
+  //   REAL_SPACE buffers carry the problem's padding, which is cropped away.
   // - serial or replicated: full domain on every rank; periodicity is handled
   //   by in-tensor wrap, no ring is needed.
   bool partitioned = false;
   for (int d = 0; d < spatial_dim; ++d)
     if (owned[d] != global[d])
       partitioned = true;
-  const bool spectral_parallel = !realspace && partitioned;
 
   const int64_t buffer_pad = realspace ? _tensor_problem.getMaxGhostLayer() : 0;
-  const int64_t hw = realspace ? std::min<int64_t>(_halo_width, buffer_pad)
-                               : (spectral_parallel ? _halo_width : 0);
 
   // ranks participating in tracking collectives; on replicated layouts every
   // rank sees the full domain and computes the identical result locally
   const bool distributed = realspace || partitioned;
   const int comm_ranks = distributed ? n_ranks : 1;
   const int my_part = distributed ? rank : 0;
-  const bool ghosted = distributed && hw > 0;
+  const int64_t hw = distributed ? _halo_width : 0;
+  const bool ghosted = hw > 0;
 
   Geometry geom;
   geom.spatial_dim = spatial_dim;
@@ -301,12 +308,11 @@ GrainTracker::trackAndRemap()
   options.wrap = wrap;
 
   // assemble the stacked working field (owned region + active halo ring)
-  std::vector<torch::Tensor> crops;
+  // owned views of the buffers (written back after remapping)
+  const auto crops = cropOpBuffers(buffer_pad);
   torch::Tensor eta;
-  if (spectral_parallel)
+  if (ghosted)
   {
-    // unpadded buffers: build a padded work tensor and fill the ring explicitly
-    crops = cropOpBuffers(/*buffer_pad=*/0, /*hw=*/0);
     std::vector<int64_t> padded_shape;
     for (int d = 0; d < spatial_dim; ++d)
       padded_shape.push_back(owned[d] + 2 * hw);
@@ -319,21 +325,10 @@ GrainTracker::trackAndRemap()
     HaloCommunication::exchangeGhostTensor(eta, hw, _domain);
   }
   else
-  {
-    crops = cropOpBuffers(buffer_pad, hw);
     eta = torch::stack(crops, -1);
-  }
 
-  // detection masks; blank out halo rings that no exchange refreshes
+  // detection masks (the ring on non-periodic faces is zero, below any threshold > 0)
   auto masks = computeColorMasks(eta, _threshold);
-  if (hw > 0)
-    for (int d = 0; d < spatial_dim; ++d)
-      if (owned[d] == global[d] && !periodic[d])
-        for (auto & mask : masks)
-        {
-          mask.narrow(d, 0, hw).fill_(false);
-          mask.narrow(d, hw + owned[d], hw).fill_(false);
-        }
 
   // per-color connected component labeling and rank-local numbering
   std::vector<torch::Tensor> per_color_labels;
@@ -477,29 +472,18 @@ GrainTracker::trackAndRemap()
     const auto changed_expanded = applyLabelMap(expanded, changed_map);
 
     remapOrderParameters(eta, changed_expanded, old_color_vec, new_color_vec);
-    if (spectral_parallel)
-    {
-      // write back the owned region of the padded work tensor
-      auto inner = eta;
-      for (int d = 0; d < spatial_dim; ++d)
-        inner = inner.narrow(d, hw, owned[d]);
-      for (int c = 0; c < n_colors; ++c)
-        crops[c].copy_(inner.select(-1, c));
-    }
-    else
-      for (int c = 0; c < n_colors; ++c)
-        crops[c].copy_(eta.select(-1, c));
+
+    // write back the owned region of the work tensor (stale buffer ghosts are refreshed by the
+    // problem's exchange before the next ghosted read)
+    const auto inner = ownedRegion(eta, hw);
+    for (int c = 0; c < n_colors; ++c)
+      crops[c].copy_(inner.select(-1, c));
 
     // remap the time integrator history consistently. Stored states have the
-    // buffer layout: padded in REAL_SPACE mode, unpadded owned otherwise.
+    // buffer layout (padded in REAL_SPACE mode); only their owned region is remapped.
     if (_remap_old_states)
     {
-      auto changed_states = changed_expanded;
-      if (spectral_parallel)
-        for (int d = 0; d < spatial_dim; ++d)
-          changed_states = changed_states.narrow(d, hw, owned[d]);
-      const int64_t state_off = realspace ? buffer_pad - hw : 0;
-      const int64_t state_ring = realspace ? hw : 0;
+      const auto changed_states = ownedRegion(changed_expanded, hw);
 
       std::size_t n_states = std::numeric_limits<std::size_t>::max();
       for (auto * buf : _op_buffers)
@@ -519,10 +503,7 @@ GrainTracker::trackAndRemap()
             usable = false;
             break;
           }
-          auto crop = state;
-          for (unsigned int d = 0; d < _dim; ++d)
-            crop = crop.narrow(d, state_off, owned[d] + 2 * state_ring);
-          old_crops.push_back(crop);
+          old_crops.push_back(ownedRegion(state, buffer_pad));
         }
         if (!usable)
           continue;
@@ -543,17 +524,10 @@ GrainTracker::trackAndRemap()
     std::vector<int64_t> persistent_map(grains.size());
     for (std::size_t i = 0; i < grains.size(); ++i)
       persistent_map[i] = grains[i].persistent_id;
-    auto id_grid = applyLabelMap(grain_ids, persistent_map);
-    if (spectral_parallel)
-      for (int d = 0; d < spatial_dim; ++d)
-        id_grid = id_grid.narrow(d, hw, owned[d]);
+    const auto id_grid = ownedRegion(applyLabelMap(grain_ids, persistent_map), hw);
 
     auto out = torch::full(_op_tensors[0]->sizes(), -1.0, MooseTensor::floatTensorOptions());
-    auto out_crop = out;
-    if (realspace)
-      for (unsigned int d = 0; d < _dim; ++d)
-        out_crop = out_crop.narrow(d, buffer_pad - hw, owned[d] + 2 * hw);
-    out_crop.copy_(id_grid.to(out.dtype()));
+    ownedRegion(out, buffer_pad).copy_(id_grid.to(out.dtype()));
     *_grain_id_buffer = out;
   }
 

@@ -45,6 +45,20 @@
     max_parallel = 3
   []
 
+  [parallel_real_space_nonperiodic]
+    type = CSVDiff
+    input = grain_tracker.i
+    # the serial run is not periodic either, so it shares the serial gold
+    csvdiff = grain_tracker_out.csv
+    rel_err = 1e-4
+    cli_args = "Domain/parallel_mode=REAL_SPACE"
+    requirement = 'The system shall track and remap grains in REAL_SPACE parallel mode on a '
+                  'non-periodic domain without requiring boundary conditions on the order '
+                  'parameters, reproducing the serial result.'
+    min_parallel = 2
+    max_parallel = 4
+  []
+
   [parallel_fft_slab]
     type = CSVDiff
     input = grain_tracker.i

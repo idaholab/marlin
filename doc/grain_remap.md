@@ -51,17 +51,17 @@ diffuse interface widths.
 
 - **Serial (any parallel mode):** periodicity (from `Domain/periodic_directions`)
   is handled by in-tensor wrap in all stages.
-- **REAL_SPACE parallel mode:** buffers carry permanent halo padding; grains are
-  stitched across rank boundaries (and periodic boundaries) via ghost layer
-  exchange. Every rank computes the identical global grain list deterministically
-  (no coordinator rank).
-- **Spectral parallel modes (FFT_SLAB/FFT_PENCIL):** buffers are unpadded
-  slabs/pencils, so the tracker assembles its own padded work tensor, fills the
-  halo ring with an explicit ghost exchange
+- **Distributed modes (REAL_SPACE, FFT_SLAB, FFT_PENCIL):** the tracker
+  assembles its own work tensor (the owned region plus a `halo_width`-wide ring)
+  and fills the ring with a ghost exchange
   (`HaloCommunication::exchangeGhostTensor`, which derives the neighbor topology
-  generically from the per-rank owned boxes), runs the identical stitching
-  pipeline, and writes back only the owned region. Tracking results are
-  bit-identical to serial runs.
+  generically from the per-rank owned boxes). Grains are stitched across
+  rank boundaries (and periodic boundaries), and only the owned region is written
+  back. The ring on a non-periodic physical face is left at zero, so the tracker
+  requests no ghost layers from the problem and needs no boundary conditions on
+  the order parameters; REAL_SPACE runs may be non-periodic. Every rank computes
+  the identical global grain list deterministically (no coordinator rank), and
+  the results match serial runs.
 - **Replicated layouts** (every rank owns the full domain) fall back to the
   serial path on each rank.
 
@@ -71,8 +71,8 @@ All stages operate on the stacked field `eta` ([*spatial*, n_op]) assembled from
 the op buffers, cropped to the owned region plus a `halo_width`-wide ghost ring.
 
 1. **Masks (device):** per OP `c`: `argmax(eta) == c & max(eta) > threshold`.
-   Ghost rings along dimensions that no exchange refreshes (un-partitioned,
-   non-periodic) are blanked.
+   The ring on non-periodic physical faces is zero (below the strictly positive
+   threshold), so no grain extends into it.
 2. **Connected component labeling (device):** iterative minimum-label propagation
    (Bellman-Ford style) per OP with optional periodic wrap (`torch::roll`),
    followed by compaction to contiguous ids.
@@ -85,7 +85,7 @@ the op buffers, cropped to the owned region plus a `halo_width`-wide ghost ring.
    circular means give exact centroids for wrap-spanning grains.
 5. **Seam stitching:** the label grid is ghost-exchanged
    (`HaloCommunication::exchangeGhostTensor`, which also wrap-copies periodic
-   single-partition dimensions). Cells in the halo where the pre- and
+   single-partition dimensions and leaves non-periodic faces untouched). Cells in the halo where the pre- and
    post-exchange labels differ yield equivalence pairs; pairs are allgathered and
    merged with a union-find into dense grain ids (deterministic: ordered by
    smallest label).
