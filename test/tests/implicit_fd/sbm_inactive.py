@@ -15,8 +15,8 @@ with (psi D)_face the mean of the two cells' psi D, MOOSE's BDF2 weights (sum = 
 and backward Euler (w0 = 1, w1 = -1, w2 = 0) on the first step. A cell with a zero diagonal
 (psi = 0 on the cell and on its faces) has a zero row and column: it is left out of the solve
 and keeps u^0. The CSV columns are the integrals of u, psi u and psi u^2 (h^2 times the cell
-sums), the extremes of u and held_change, 0 (all 0 at t = 0, where the postprocessors have
-not run).
+sums), the extremes of u, and held_change, the largest |u - u^0| over the held cells, which is
+0 (every column is 0 at t = 0, where the postprocessors have not run).
 
 Usage: python sbm_inactive.py   (writes gold/sbm_inactive.csv)
 """

@@ -171,7 +171,7 @@ coefficient changes.
 A cell whose diagonal is zero is decoupled from the rest, e.g. in the smoothed boundary method a
 cell with $\psi = 0$ on the cell and on all its faces, under
 $\psi \, \partial u / \partial t - \nabla \cdot (\psi D \nabla u)$ with the arithmetic face
-mean. If its right-hand side is zero as well, the cell is inactive: $u$ keeps its value of the
+mean. If its right-hand side is zero as well, the cell is inactive: $u$ keeps its value at the
 start of the step. In the Krylov solve its row is the identity (times the smallest positive
 diagonal), and
 so is the row of a coarse cell whose children are all inactive. The inactive set is found again
@@ -180,8 +180,9 @@ in every solve, so it follows a changing coefficient. It is an error if
 - a cell has a zero diagonal and a nonzero right-hand side (the equations there have no
   solution),
 - a cell has a zero diagonal and nonzero off-diagonal entries (the operator is indefinite), or
-- the operator has inactive cells and no time derivative: the nullspace of such a steady
-  operator is the constants on each connected active region, which is not supported.
+- the operator is singular (no time derivative and no Dirichlet or Robin face) and has inactive
+  cells: the nullspace of such a steady operator is the constants on each connected active
+  region, which is not supported.
 
 On the coarse multigrid levels, a stencil entry that reaches a ghost cell is folded onto the
 mirrored interior cell, times the ghost factor $-(a/2 - b/s)/(a/2 + b/s)$ of the homogeneous

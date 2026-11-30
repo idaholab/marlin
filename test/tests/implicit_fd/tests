@@ -2140,7 +2140,7 @@
 
   [inactive_cells]
     design = 'ImplicitFDSolver.md CoefficientTimeDerivativeOperator.md'
-    requirement = 'The system shall hold the cells with a zero diagonal and a zero right-hand side at their value of the start of the step in an implicit finite-difference solve, and solve the other cells as without them,'
+    requirement = 'The system shall hold the cells with a zero diagonal and a zero right-hand side at their value at the start of the step in an implicit finite-difference solve, and solve the other cells as they would be solved without them,'
     # sbm_inactive.py: scipy sparse direct solves of the same smoothed boundary BDF2 steps on the
     # active cells alone. The solves match it to 3e-9 relative (PETSc on 4 ranks, l_tol = 1e-8)
     # and 2e-12 (torch PCG); held_change is exactly 0.

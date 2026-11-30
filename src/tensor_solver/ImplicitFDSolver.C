@@ -728,9 +728,10 @@ ImplicitFDSolver::findInactiveCells(Field & field,
   if (field._singular)
     mooseError("The operator of field '",
                field._name,
-               "' has inactive cells (a zero diagonal) and no time derivative. The nullspace of "
-               "such a steady operator is the constants on each connected active region, which "
-               "ImplicitFDSolver does not support.");
+               "' has inactive cells (a zero diagonal) and no time derivative, and no Dirichlet "
+               "or Robin face makes it definite. The nullspace of such a steady operator is the "
+               "constants on each connected active region, which ImplicitFDSolver does not "
+               "support.");
   if (_domain.allreduceSum((inactive & (b != 0)).sum()).cpu().item<int64_t>() > 0)
     mooseError("The operator of field '",
                field._name,

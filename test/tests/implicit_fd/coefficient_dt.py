@@ -9,7 +9,7 @@ with L the periodic 3-point Laplacian, MOOSE's BDF2 weights (sum = dt + dt_old)
     w0 = 1 + dt / sum,  w1 = -sum / dt_old,  w2 = dt^2 / (dt_old sum),
 
 and backward Euler (w0 = 1, w1 = -1, w2 = 0) on the first step. The CSV columns are the
-integrals of u and a u (h^2 times the cell sums) and the extremes of u (0 at t = 0, where the
+integrals of u and a u (h^2 times the cell sums) and the extremes of u (all 0 at t = 0, where the
 postprocessors have not run). The integral of a u is conserved: the columns of L sum to zero.
 
 Usage: python coefficient_dt.py   (writes gold/coefficient_dt_varying.csv)
