@@ -52,9 +52,10 @@ CoefficientTimeDerivativeOperator::checkedCoefficient() const
 torch::Tensor
 CoefficientTimeDerivativeOperator::rhsContribution() const
 {
-  // the coefficient is that of the time level of the unknown when the step starts; the action
-  // and the stencil use the same a (a change within the step is an error, see computeBuffer)
+  // a as the computes last wrote it, at the start t of the step; the action and the stencil use
+  // the same a (a change within the step is an error, see computeBuffer)
   _step_coefficient = checkedCoefficient().clone();
+  _checked_buffer = {_coefficient_base.getRawTensor(), _coefficient_base.getRawTensor()._version()};
   return _step_coefficient * TimeDerivativeOperator::rhsContribution();
 }
 
@@ -67,12 +68,20 @@ CoefficientTimeDerivativeOperator::computeBuffer()
     mooseError("CoefficientTimeDerivativeOperator '",
                name(),
                "' was applied before the right-hand side of the step was formed.");
-  if (!torch::equal(ownedCoefficient(), _step_coefficient))
-    mooseError("The coefficient '",
-               _coefficient_name,
-               "' of CoefficientTimeDerivativeOperator '",
-               name(),
-               "' changed within a time step, which is not supported.");
+  // an implicit solve applies the operator once per Krylov iteration: the full comparison runs
+  // only after a write to a (new storage, or an in-place write that bumps the version). Holding
+  // the checked tensor keeps its storage alive, so a new tensor cannot reuse its address
+  const auto & raw = _coefficient_base.getRawTensor();
+  if (!raw.is_same(_checked_buffer.first) || raw._version() != _checked_buffer.second)
+  {
+    if (!torch::equal(ownedCoefficient(), _step_coefficient))
+      mooseError("The coefficient '",
+                 _coefficient_name,
+                 "' of CoefficientTimeDerivativeOperator '",
+                 name(),
+                 "' changed within a time step, which is not supported.");
+    _checked_buffer = {raw, raw._version()};
+  }
 
   TimeDerivativeOperator::computeBuffer();
   _u_in_base.ownedViewOf(_u).mul_(_step_coefficient);
@@ -88,9 +97,11 @@ CoefficientTimeDerivativeOperator::stencilOffsets() const
 std::vector<FDStencilEntry>
 CoefficientTimeDerivativeOperator::stencilAt(const std::vector<Real> & /*grid_spacing*/) const
 {
-  return {{std::vector<int>(_dim, 0),
-           _w0 / _tensor_problem.subDt(),
-           checkedCoefficient().contiguous()}};
+  // the a of the step's right-hand side, checked there (both solver paths form it first)
+  mooseAssert(_step_coefficient.defined(),
+              "The stencil was requested before the right-hand side of the step was formed.");
+  return {
+      {std::vector<int>(_dim, 0), _w0 / _tensor_problem.subDt(), _step_coefficient.contiguous()}};
 }
 
 std::vector<FDStencilEntry>

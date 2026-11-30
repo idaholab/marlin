@@ -52,4 +52,6 @@ protected:
 
   /// the owned a of the step's right-hand side, which the action and the stencil must use
   mutable torch::Tensor _step_coefficient;
+  /// the coefficient buffer's tensor and version when it last matched _step_coefficient
+  mutable std::pair<torch::Tensor, int64_t> _checked_buffer{torch::Tensor(), -1};
 };

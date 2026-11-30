@@ -142,7 +142,8 @@ Mat createStencilMatrix(DM da, const std::vector<FDStencilEntry> & stencil);
 
 /**
  * Gershgorin bound on the spectrum of D^-1 A for the operator assembleStencilOperator
- * builds on da: the maximum over rows of 1 + sum_{off-diagonal} |a| / D. Rows next to a
+ * builds on da: the maximum over rows of 1 + sum_{off-diagonal} |a| / D; a zero row (an
+ * inactive cell, which gets an identity row) counts as 1. Rows next to a
  * boundary face differ from the interior ones; on a periodic grid every row is the same,
  * so only the owned rows within the stencil width of a face and one interior row are
  * evaluated. Entries folded onto the same column are added first, as in the assembled

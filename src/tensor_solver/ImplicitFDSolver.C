@@ -754,7 +754,7 @@ ImplicitFDSolver::findInactiveCells(Field & field,
                               .min()
                               .cpu()
                               .item<double>();
-  MPI_Allreduce(MPI_IN_PLACE, &field._inactive_scale, 1, MPI_DOUBLE, MPI_MIN, _domain.getMPIComm());
+  _domain.comm().min(field._inactive_scale);
 }
 
 torch::Tensor
