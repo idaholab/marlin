@@ -17,7 +17,8 @@
 # Output: the integrals of psi c (conserved to round-off) and psi eta, and the free energy
 # integral of psi (F + kappa/2 |grad eta|^2), which decreases in every step here.
 #
-# Comparison with the spectral SBM (2026-10-28): KKS_no_flux_bc.i on the same grid
+# Comparison with the spectral SBM (2026-10-28), run here with n=100 (grid spacing 1, about four
+# cells across the interface width l and the wall width 2 l): KKS_no_flux_bc.i on that grid
 # (Domain/nx=100 Domain/ny=100, AB3 with 1000 substeps per step, the same psi) gives, at t = 1,
 # int psi eta = 2329.46 against 2328.73 here (dt = 0.01, time-converged to 0.1), a gap of 0.73 in a
 # change of about 129. At dx = 0.5 (Domain/nx=200 Domain/ny=200), time-converged here, the two
@@ -44,8 +45,10 @@ c0_b = 0.7
 h_eta = 'eta^3*(6*eta^2-15*eta+10)'
 F = '${h_eta}*(${rho_sq}*((c - (1-${h_eta})*(${c0_b} - ${c0_a}))-${c0_a})^2) + (1-${h_eta})*(${rho_sq}*((c + (${h_eta})*(${c0_b} - ${c0_a}))-${c0_b})^2 ) + ${w}*(eta^2)*(1-eta)^2'
 
-# grid spacing 1 (about four cells across the interface width l and the wall width 2 l)
-n = 100
+# grid spacing 3.125: the interface and walls are under-resolved (under two cells across l), but
+# the test checks the solver (conservation, energy decrease, inactive cells, backend agreement,
+# multigrid iterations), not the SBM solution; n = 100 for that
+n = 32
 dt = 0.1
 num_steps = 10
 order = 2
