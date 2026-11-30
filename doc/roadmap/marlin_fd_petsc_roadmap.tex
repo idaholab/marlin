@@ -1869,6 +1869,22 @@ PCMG preconditioner or the speed of the torch PCG solve; the eighth disables the
 zero-diagonal cell with nonzero off-diagonal entries, which no test reaches)
 and a fix verification. Fixed: the single-precision identity scale (DBL\_MAX in float32), the
 quoted figures.
+\item \textbf{PR \#194 review (2026-11-19, addressed 2026-11-30).} The within-step coefficient check
+compares the full field only after the buffer's storage or version changed (0 full comparisons in
+236 and 2368 operator applications of \texttt{sbm\_inactive.i}, lagged and nonlinear), and the
+stencil uses the coefficient stored with the step's right-hand side. The steady-operator error
+is stated with its actual condition (no time derivative and no Dirichlet or Robin face). The
+comment lines of the PR9 spec blocks are removed (user, 2026-11-30); their figures are in the PR
+description. \texttt{kks\_sbm.i} runs at $n = 32$ ($h = 3.125$; user, 2026-11-30: a test under
+3 s needs no smaller grid): 448 inactive cells, $\int\psi c$ to $2\times10^{-12}$, the free
+energy decreasing, torch, PETSc and 4 ranks identical, PCMG 11--12 iterations per solve on 1 and
+4 ranks; the largest-diagonal identity scale takes 44--48 and fails the cap of 15 (97--103 at
+$n = 100$). The figures above, and the spectral comparison, are at $n = 100$
+(\texttt{kks\_sbm.i} with \texttt{n=100}). Not changed, with the reasons given on the PR:
+per-block \texttt{issues} (all inherit \#184), \texttt{compute\_devices = 'cpu'} on the error tests
+(the harness default), the other grid sizes and step counts (every test under 3 s serial;
+\texttt{sbm\_slab.i} needs $dt = 10^{-4}$ for the time error to stay below the wall-width error it
+measures), and \texttt{!syntax description} (the MOOSE object template has it).
 \end{itemize}
 
 \status{done (2026-10-29, tag \texttt{pr9-sbm}); PR \#194 from branch \texttt{implicit\_fd\_sbm},
