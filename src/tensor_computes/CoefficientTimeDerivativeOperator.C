@@ -70,7 +70,9 @@ CoefficientTimeDerivativeOperator::computeBuffer()
                "' was applied before the right-hand side of the step was formed.");
   // an implicit solve applies the operator once per Krylov iteration: the full comparison runs
   // only after a write to a (new storage, or an in-place write that bumps the version). Holding
-  // the checked tensor keeps its storage alive, so a new tensor cannot reuse its address
+  // the checked tensor keeps its storage alive, so a new tensor cannot reuse its address. A halo
+  // exchange is such a write: if a is also the coefficient of a FiniteDifferenceDivGrad, the
+  // comparison runs on every application (correct, at the cost of the full comparison)
   const auto & raw = _coefficient_base.getRawTensor();
   if (!raw.is_same(_checked_buffer.first) || raw._version() != _checked_buffer.second)
   {

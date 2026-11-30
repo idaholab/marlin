@@ -184,6 +184,10 @@ in every solve, so it follows a changing coefficient. It is an error if
   cells: the nullspace of such a steady operator is the constants on each connected active
   region, which is not supported.
 
+The same nullspace arises when the operator has a Dirichlet or Robin face but the inactive cells
+cut an active region without a time derivative off from every such face. That case is not
+detected and not supported: the solve does not converge.
+
 On the coarse multigrid levels, a stencil entry that reaches a ghost cell is folded onto the
 mirrored interior cell, times the ghost factor $-(a/2 - b/s)/(a/2 + b/s)$ of the homogeneous
 condition with $s = (2l+1) h$ for ghost layer $l$ and level spacing $h$ ($-1$ for Dirichlet, $1$
