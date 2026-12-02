@@ -128,6 +128,12 @@ void assembleStencilOperator(DM da,
                              Mat B);
 
 /**
+ * Add an identity row, times the smallest nonzero diagonal entry, to every row of the assembled
+ * B whose diagonal is zero (an inactive cell, whose row is zero).
+ */
+void addIdentityOnZeroRows(Mat B);
+
+/**
  * An AIJ matrix on the DMDA da (of the DM's matrix type) preallocated for exactly the
  * columns of the stencil, which assembleStencilOperator then fills. Any stencil with
  * the same offsets can be assembled into it.
@@ -136,7 +142,8 @@ Mat createStencilMatrix(DM da, const std::vector<FDStencilEntry> & stencil);
 
 /**
  * Gershgorin bound on the spectrum of D^-1 A for the operator assembleStencilOperator
- * builds on da: the maximum over rows of 1 + sum_{off-diagonal} |a| / D. Rows next to a
+ * builds on da: the maximum over rows of 1 + sum_{off-diagonal} |a| / D; a zero row (an
+ * inactive cell, which gets an identity row) counts as 1. Rows next to a
  * boundary face differ from the interior ones; on a periodic grid every row is the same,
  * so only the owned rows within the stencil width of a face and one interior row are
  * evaluated. Entries folded onto the same column are added first, as in the assembled
