@@ -33,8 +33,6 @@
 class UniformTensorMesh;
 class TensorOperatorBase;
 class TensorBoundaryCondition;
-template <typename T = torch::Tensor>
-class TensorTimeIntegrator;
 class TensorOutput;
 class TensorSolver;
 class CreateTensorSolverAction;
@@ -244,9 +242,6 @@ protected:
   /// show debug ouput
   const bool _debug;
 
-  /// solver substeps
-  const unsigned int _substeps;
-
   /// substepping timestep (the solver updates this!)
   Real _sub_dt;
   /// current substep time (the solver updates this). Computes should use this trather than the MOOSE _time!
@@ -288,19 +283,10 @@ protected:
   /// postprocessing objects
   TensorComputeList _pps;
 
-  /// on demand objects that are explicitly triggered by other objects
-  TensorComputeList _on_demand;
-
   /// boundary conditions on non-periodic real-space domain faces, by (buffer, face)
   std::map<std::pair<std::string, unsigned int>, std::shared_ptr<TensorBoundaryCondition>> _bcs;
 
-  ///  time integrator objects
-  std::vector<std::shared_ptr<TensorTimeIntegrator<>>> _time_integrators;
-
   std::vector<std::shared_ptr<TensorOutput>> _outputs;
-
-  /// map from buffer name to variable name
-  std::map<std::string, AuxVariableName> _buffer_to_var_name;
 
   /// buffers to solution vector indices
   std::map<std::string, std::tuple<const MooseVariableFieldBase *, std::vector<std::size_t>, bool>>

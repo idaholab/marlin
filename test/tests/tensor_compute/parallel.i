@@ -98,19 +98,17 @@
   []
 []
 
-[TensorTimeIntegrators]
-  [c]
-    type = FFTSemiImplicit
-    buffer = psi
-    reciprocal_buffer = psibar
-    linear_reciprocal = linear
-    nonlinear_reciprocal = psi3bar
-  []
+[TensorSolver]
+  type = AdamsBashforthMoulton
+  buffer = psi
+  substeps = 1000
+  reciprocal_buffer = psibar
+  linear_reciprocal = linear
+  nonlinear_reciprocal = psi3bar
 []
 
 [Problem]
   type = TensorProblem
-  spectral_solve_substeps = 1000
 []
 
 [Executioner]

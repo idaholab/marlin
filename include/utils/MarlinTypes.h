@@ -10,10 +10,6 @@ typedef std::string TensorComputeName;
 // DerivativeStringClass(TensorPredictorName);
 typedef std::string TensorPredictorName;
 
-/// Name of an TensorTimeIntegrator object
-// DerivativeStringClass(TensorTimeIntegratorName);
-typedef std::string TensorTimeIntegratorName;
-
 /// Name of a read-only input TensorBuffer object
 // DerivativeStringClass(TensorInputBufferName);
 typedef std::string TensorInputBufferName;

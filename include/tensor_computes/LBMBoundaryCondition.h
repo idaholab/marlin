@@ -61,9 +61,6 @@ protected:
     regional
   } _boundary;
 
-  torch::Tensor _boundary_indices;
-  torch::Tensor _boundary_types;
-
   /// Bitmask indicating which boundaries are owned by this MPI rank.
   /// Bits 0-5 correspond to the Boundary enum values (top, bottom, left, right, front, back).
   /// Bit 6 indicates wall boundary ownership (binary media obstacles).

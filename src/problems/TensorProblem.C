@@ -14,7 +14,6 @@
 
 #include "TensorOperatorBase.h"
 #include "TensorBoundaryCondition.h"
-#include "TensorTimeIntegrator.h"
 #include "TensorOutput.h"
 #include "DomainAction.h"
 
@@ -33,10 +32,6 @@ TensorProblem::validParams()
       "A normal Problem object that adds the ability to perform spectral solves.");
   params.set<bool>("skip_nl_system_check") = true;
   params.addParam<bool>("print_debug_output", false, "Show Tensor specific debug outputs");
-  params.addParam<unsigned int>(
-      "spectral_solve_substeps",
-      1,
-      "How many substeps to divide the spectral solve for each MOOSE timestep into.");
   params.addParam<std::vector<std::string>>("scalar_constant_names", "Scalar constant names");
   params.addParam<std::vector<Real>>("scalar_constant_values", "Scalar constant values");
   return params;
@@ -47,7 +42,6 @@ TensorProblem::TensorProblem(const InputParameters & parameters)
     DomainInterface(this),
     _options(MooseTensor::floatTensorOptions()),
     _debug(getParam<bool>("print_debug_output")),
-    _substeps(getParam<unsigned int>("spectral_solve_substeps")),
     _dim(_domain.getDim()),
     _grid_spacing(_domain.getGridSpacing()),
     _n((_domain.getGridSize())),

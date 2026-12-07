@@ -29,7 +29,6 @@ protected:
   const Real & _body_force_constant_x;
   const Real & _body_force_constant_y;
   const Real & _body_force_constant_z;
-  bool _is_force_applied;
 
   /// cached parameters (getParam is a string lookup)
   const bool _enable_forces;
