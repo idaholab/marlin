@@ -240,14 +240,64 @@
   []
   [etdrk4_diffusion]
     requirement = 'The system shall advance periodic diffusion with the ETDRK4 solver to the analytical solution'
+    # the linear part is integrated exactly, so the error is round-off: 2e-16 in double, 1e-7 on
+    # MPS in single precision
     [rmse_validation]
       type = CSVDiff
       input = etdrk4_diffusion.i
       csvdiff = etdrk4_diffusion_rmse.csv
       cli_args = 'ss=1 dt=10.0'
+      abs_zero = 1e-6
       compute_devices = 'cpu cuda mps xpu'
       max_parallel = 1
       min_slots = 2 # memory heavy
+    []
+  []
+  [etdrk4_order]
+    requirement = 'The system shall integrate with the ETDRK4 solver to fourth order in time, with a nonlinear term that depends on the solution and on time, at'
+    issues = '#200'
+    design = 'ETDRK4Solver.md'
+    # etdrk4_order.i: error / h^4 at t = 1 is 0.0026 at both h; the Terminator fails a run above
+    # 0.1, which the scheme with every stage at t_n (129, 1030) and the scheme before #200 (3.5e5,
+    # 3.0e9) exceed. CPU only: in single precision round-off / h^4 reaches 0.065 at h = 0.05
+    [H]
+      type = CSVDiff
+      input = etdrk4_order.i
+      csvdiff = etdrk4_order_H.csv
+      cli_args = 'h=0.1 steps=10 Outputs/file_base=etdrk4_order_H'
+      compute_devices = 'cpu'
+      detail = 'the step h = 0.1 and'
+    []
+    [H_half]
+      type = CSVDiff
+      input = etdrk4_order.i
+      csvdiff = etdrk4_order_H_half.csv
+      cli_args = 'h=0.05 steps=20 Outputs/file_base=etdrk4_order_H_half'
+      compute_devices = 'cpu'
+      detail = 'the step h = 0.05.'
+    []
+  []
+  [adams_bashforth_order_5]
+    requirement = 'The system shall integrate with the fifth-order Adams-Bashforth predictor to fifth order in time, at'
+    issues = '#200'
+    design = 'AdamsBashforthMoulton.md'
+    # ab_order.i: error / h^5 at t = 1 is 151 (h = 0.1) and 149 (h = 0.05); the Terminator fails a
+    # run above 300, which AB4 and AB5 with the first weight 190/720 (1.9e5, 7.5e6) exceed
+    [H]
+      type = CSVDiff
+      input = ab_order.i
+      csvdiff = ab5_order_H.csv
+      cli_args = 'h=0.1 steps=10 Outputs/file_base=ab5_order_H'
+      compute_devices = 'cpu'
+      detail = 'the step h = 0.1 and'
+    []
+    [H_half]
+      type = CSVDiff
+      input = ab_order.i
+      csvdiff = ab5_order_H_half.csv
+      cli_args = 'h=0.05 steps=20 Outputs/file_base=ab5_order_H_half'
+      compute_devices = 'cpu'
+      detail = 'the step h = 0.05.'
     []
   []
 []

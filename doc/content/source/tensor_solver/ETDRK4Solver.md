@@ -2,12 +2,33 @@
 
 !syntax description /TensorSolver/ETDRK4Solver
 
-Fourth-order exponential time differencing integrator for split-operator problems. The solver
-applies the Runge-Kutta ETD scheme of Cox and Matthews using precomputed exponential
-coefficients to evolve the linear reciprocal term exactly over each substep while integrating
-nonlinear contributions in spectral space. The optional
-[!param](/TensorSolver/ETDRK4Solver/substeps) parameter subdivides each transient step to keep
-high-order stability when the full time step is large compared to the stiff linear dynamics.
+Fourth-order exponential time differencing integrator for split-operator problems
+$\partial_t \hat u = L \hat u + \hat N(u, t)$. The solver applies the Runge-Kutta ETD scheme of
+Cox and Matthews (2002), which integrates the linear reciprocal term $L$ exactly over each
+substep $h$ and the nonlinear term $\hat N$ to fourth order. With $z = L h$, the stages are
+
+!equation
+\begin{aligned}
+a &= e^{z/2} \hat u_n + Q \hat N(u_n, t_n), \\
+b &= e^{z/2} \hat u_n + Q \hat N(a, t_n + h/2), \\
+c &= e^{z/2} a + Q \left(2 \hat N(b, t_n + h/2) - \hat N(u_n, t_n)\right), \\
+\hat u_{n+1} &= e^{z} \hat u_n + f_1 \hat N(u_n, t_n) + 2 f_2 \left(\hat N(a, t_n + h/2) + \hat N(b, t_n + h/2)\right) + f_3 \hat N(c, t_n + h),
+\end{aligned}
+
+with $Q = (e^{z/2} - 1)/L$ and
+
+!equation
+\begin{aligned}
+f_1 &= h \frac{-4 - z + e^z (4 - 3z + z^2)}{z^3}, &
+f_2 &= h \frac{2 + z + e^z (z - 2)}{z^3}, &
+f_3 &= h \frac{-4 - 3z - z^2 + e^z (4 - z)}{z^3}.
+\end{aligned}
+
+These closed forms cancel catastrophically for small $|z|$, so for $|z| < 1$ (including the $k = 0$
+mode, $z = 0$) their Taylor series in $z$ is used. The coefficients are rebuilt only when $L$ or
+$h$ changes. Each stage evaluates the nonlinear term at its own time, so a time-dependent
+$\hat N$ is integrated to fourth order. The optional
+[!param](/TensorSolver/ETDRK4Solver/substeps) parameter subdivides each transient step.
 
 ## Example Input File Syntax
 
