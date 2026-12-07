@@ -13,12 +13,12 @@ registerMooseObject("MarlinApp", LBMD2Q9);
 InputParameters
 LBMD2Q9::validParams()
 {
-  InputParameters params = LatticeBoltzmannStencilBase::validParams();
-  params.addClassDescription("LBMD2Q9 Stencil object.");
+  InputParameters params = Lattice::validParams();
+  params.addClassDescription("LBMD2Q9 lattice (velocity set).");
   return params;
 }
 
-LBMD2Q9::LBMD2Q9(const InputParameters & parameters) : LatticeBoltzmannStencilBase(parameters)
+LBMD2Q9::LBMD2Q9(const InputParameters & parameters) : Lattice(parameters)
 {
   _q = 9;
   _ex = torch::tensor({0, 1, 0, -1, 0, 1, -1, -1, 1}, MooseTensor::intTensorOptions());
@@ -73,8 +73,4 @@ LBMD2Q9::LBMD2Q9(const InputParameters & parameters) : LatticeBoltzmannStencilBa
    */
   _left = torch::tensor({1, 5, 8}, MooseTensor::intTensorOptions());   //  x dir;  x = 0
   _bottom = torch::tensor({2, 5, 6}, MooseTensor::intTensorOptions()); // y dir; y = 0
-
-  // Reorder stencil directions into a 3x3 grid for conv2d cross-correlation kernels.
-  // Grid position (row, col) maps to lattice direction (ex=row-1, ey=col-1).
-  _reorder_indices = torch::tensor({7, 3, 6, 4, 0, 2, 8, 1, 5}, MooseTensor::intTensorOptions());
 }

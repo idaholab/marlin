@@ -26,7 +26,7 @@ TensorRobinBC::validParams()
   params.addParam<TensorInputBufferName>(
       "c_buffer",
       "Buffer whose first owned cell layer next to the face holds c along the face. The compute "
-      "that writes it must evaluate c at the face position, not at the cell centres.");
+      "that writes it must evaluate c at the face position, not at the cell centers.");
   params.addClassDescription(
       "General Robin boundary condition a*u + b*du/dn = c on a non-periodic domain face.");
   return params;
@@ -195,7 +195,7 @@ TensorRobinBC::faceValue() const
 torch::Tensor
 TensorRobinBC::functionFaceValue(Real t) const
 {
-  // cell centres of the padded local grid along every axis; the face axis is set to the face
+  // cell centers of the padded local grid along every axis; the face axis is set to the face
   // position. Ghost positions along the other axes are true cell positions, so later axes'
   // fills see the right c at the corners.
   std::array<int64_t, 3> begin{{0, 0, 0}}, end{{0, 0, 0}};

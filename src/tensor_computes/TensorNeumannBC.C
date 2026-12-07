@@ -27,7 +27,7 @@ TensorNeumannBC::validParams()
                      "flux_buffer",
                      "Buffer whose first owned cell layer next to the face holds the outward "
                      "normal flux along the face. The compute that writes it must evaluate it at "
-                     "the face position, not at the cell centres.");
+                     "the face position, not at the cell centers.");
   params.addClassDescription(
       "Neumann boundary condition (du/dn = flux) on a non-periodic domain face.");
   return params;

@@ -11,7 +11,7 @@
 #include "TensorOperator.h"
 
 class LatticeBoltzmannProblem;
-class LatticeBoltzmannStencilBase;
+class Lattice;
 
 /**
  * LatticeBoltzmannOperator object
@@ -27,7 +27,7 @@ public:
 
 protected:
   LatticeBoltzmannProblem & _lb_problem;
-  const LatticeBoltzmannStencilBase & _stencil;
+  const Lattice & _lattice;
 
   // owned copy of output tensor
   torch::Tensor _u_owned;

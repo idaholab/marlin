@@ -34,7 +34,7 @@ recovered run takes backward Euler on its first step. The operator tells a retri
 a new one by its start time only: a run whose start time moves back to before the last
 accepted step (e.g. a sub-application restored from a backup) is not supported.
 
-The operator is positive definite, and its stencil is the single centre entry
+The operator is positive definite, and its stencil is the single center entry
 $w_0/\Delta t$ at every grid spacing ($w_0 = 1$ for backward Euler). With BDF2, $w_0$ changes
 with the step ratio, so the multigrid coarse levels are rebuilt whenever either $\Delta t$ or
 the ratio changes.

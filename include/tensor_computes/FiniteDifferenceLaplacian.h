@@ -10,6 +10,7 @@
 
 #include "TensorOperator.h"
 #include "LinearFDOperator.h"
+#include "StencilKernel.h"
 
 /**
  * Computes the Laplacian using finite differences with ghost layer support.
@@ -25,22 +26,14 @@ public:
 
   virtual void computeBuffer() override;
 
-  virtual std::vector<FDStencilEntry> stencilAt() const override;
-  virtual std::vector<FDStencilEntry>
-  stencilAt(const std::vector<Real> & grid_spacing) const override;
+  virtual void gridChanged() override;
+
+  /// factor * the 3- or 5-point Laplacian (Stencil::centralLaplacianStencil); computeBuffer applies
+  /// exactly this stencil
+  virtual Stencil stencilAt() const override;
+  virtual Stencil stencilAt(const std::vector<Real> & grid_spacing) const override;
   virtual Definiteness definiteness() const override;
   virtual const std::string & inputBufferName() const override { return _input_name; }
-
-  /**
-   * Builds the isotropic 3-pt or 5-pt Laplacian stencil for a grid of the
-   * given dimension and spacing. This is the single source of truth for the
-   * stencil coefficients: both computeBuffer() (matrix-free convolution)
-   * and stencilAt() build their result from this table, so the two cannot
-   * drift apart. No MOOSE/TensorProblem dependency, so it is directly
-   * unit-testable.
-   */
-  static std::vector<FDStencilEntry>
-  buildStencil(unsigned int dim, bool wide, const std::vector<Real> & grid_spacing, Real factor);
 
 protected:
   const unsigned int _radius;
@@ -50,4 +43,6 @@ protected:
   const torch::Tensor & _u_in;
   /// prefactor
   const Real _factor;
+  /// the stencil at the domain's grid spacing, applied matrix-free
+  StencilKernel _kernel;
 };

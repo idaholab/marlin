@@ -8,7 +8,7 @@
 
 #include "LBMApplyForces.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 using namespace torch::indexing;
 
@@ -42,13 +42,13 @@ LBMApplyForces::LBMApplyForces(const InputParameters & parameters)
   _source_term = torch::zeros(_shape_q_with_ghost, MooseTensor::floatTensorOptions());
 
   // Precompute the force projection matrix: _P_mat = E * (w / cs2)
-  std::vector<torch::Tensor> e_vec = {_stencil._ex, _stencil._ey};
+  std::vector<torch::Tensor> e_vec = {_lattice._ex, _lattice._ey};
   if (_dim == 3)
-    e_vec.push_back(_stencil._ez);
+    e_vec.push_back(_lattice._ez);
 
   torch::Tensor E_mat =
       torch::stack(e_vec, /*dim=*/0).to(MooseTensor::floatTensorOptions()); // [dim, Q]
-  auto w_flat = _stencil._weights.unsqueeze(0);                             // [1, Q]
+  auto w_flat = _lattice._weights.unsqueeze(0);                             // [1, Q]
 
   _P_mat = (E_mat * (w_flat / _lb_problem._cs2)).clone();
 }
@@ -58,7 +58,7 @@ LBMApplyForces::computeSourceTerm()
 {
   const unsigned int dim = _domain.getDim();
   const int64_t N = _density.numel();
-  const int Q = _stencil._q;
+  const int Q = _lattice._q;
 
   auto rho_flat = _density.view({N, 1});
   auto F_flat = _forces.slice(-1, 0, dim).reshape({N, dim});
@@ -74,9 +74,9 @@ LBMApplyForces::computeBuffer()
 {
   computeSourceTerm();
 
-  const int64_t N = _u.numel() / _stencil._q;
-  auto u_flat = _u.view({N, _stencil._q});
-  auto source_flat = _source_term.view({N, _stencil._q});
+  const int64_t N = _u.numel() / _lattice._q;
+  auto u_flat = _u.view({N, _lattice._q});
+  auto source_flat = _source_term.view({N, _lattice._q});
 
   u_flat.add_(source_flat, /*alpha=*/1.0 - 1.0 / (2.0 * _tau));
 

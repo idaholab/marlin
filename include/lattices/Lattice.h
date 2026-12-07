@@ -12,20 +12,22 @@
 
 #include "MooseObject.h"
 
+#include <array>
 #include <optional>
 #include "MarlinTypes.h"
 #include "MarlinUtils.h"
+#include "Stencil.h"
 
 /**
- * Base class for lattice stencils
+ * Base class for lattice Boltzmann lattices (velocity sets such as D2Q9)
  */
 
-class LatticeBoltzmannStencilBase : public MooseObject
+class Lattice : public MooseObject
 {
 public:
   static InputParameters validParams();
 
-  LatticeBoltzmannStencilBase(const InputParameters & parameters);
+  Lattice(const InputParameters & parameters);
 
 public:
   int _q;
@@ -61,10 +63,7 @@ public:
   // indices of shear viscosity relaxation
   torch::Tensor _id_kinematic_visc;
 
-  // reorder indices to construct square/cube
-  torch::Tensor _reorder_indices;
-
-  /// host (CPU) copies of the stencil tables, for scalar lookups in per-step loops
+  /// host (CPU) copies of the lattice tables, for scalar lookups in per-step loops
   /// (item() on a device tensor is a host-device synchronization)
   struct HostTables
   {
@@ -72,8 +71,35 @@ public:
     std::vector<Real> weights;
   };
 
-  /// host tables, built on first use (after the derived stencil has filled the tensors)
+  /// host tables, built on first use (after the derived lattice has filled the tensors)
   const HostTables & host() const;
+
+  /// squared lattice speed of sound
+  static constexpr Real cs2() { return 1.0 / 3.0; }
+
+  /**
+   * Builds (does not apply) the stencil of the isotropic first derivative along axis on a
+   * dim-dimensional grid of unit spacing,
+   * d phi / dx_axis ~ (1/cs2) sum_i w_i e_{i,axis} phi(x + e_i). Directions with
+   * e_{i,axis} = 0 drop out.
+   */
+  Stencil isotropicGradientStencil(unsigned int dim, unsigned int axis) const;
+
+  /**
+   * Builds (does not apply) the stencil of the isotropic Laplacian on a dim-dimensional grid
+   * of unit spacing, lap phi ~ (2/cs2) sum_i w_i [phi(x + e_i) - phi(x)], with the center
+   * weight folded into a single entry.
+   */
+  Stencil isotropicLaplacianStencil(unsigned int dim) const;
+
+  /// the same stencils from explicit tables (velocity components per direction, weights)
+  static Stencil isotropicGradientStencil(const std::array<std::vector<int64_t>, 3> & e,
+                                          const std::vector<Real> & weights,
+                                          unsigned int dim,
+                                          unsigned int axis);
+  static Stencil isotropicLaplacianStencil(const std::array<std::vector<int64_t>, 3> & e,
+                                           const std::vector<Real> & weights,
+                                           unsigned int dim);
 
 private:
   mutable std::optional<HostTables> _host;

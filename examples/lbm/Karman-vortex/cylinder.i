@@ -1,7 +1,7 @@
 [Domain]
   dim = 2
-  nx = 800
-  ny = 200
+  nx = 2201
+  ny = 410
   xmax = 4
   ymax = 1
   device_names='cpu'
@@ -9,7 +9,7 @@
   periodic_directions = 'X Y'
 []
 
-[Stencil]
+[Lattice]
   [d2q9]
     type = LBMD2Q9
   []
@@ -168,15 +168,16 @@
   type = LatticeBoltzmannProblem
   scalar_constant_names = 'rho0 Ux    Uy  tau    dx    D    Cs'
   scalar_constant_values = '1.0 0.01 0.0 0.506 0.001  40  0.15'
-  substeps = 100
+  substeps = 5000
   print_debug_output=true
   binary_media = binary_media
   residual_tensor = speed
+  log_interval=100
 []
 
 [Executioner]
   type = Transient
-  num_steps = 10000
+  num_steps = 50
 []
 
 [TensorOutputs]

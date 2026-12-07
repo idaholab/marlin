@@ -38,7 +38,7 @@ Gx = 2.53e-07 #  '${uc} * (${mu_l}  + ${mu_g}) / (${h}^2)'
   periodic_directions = 'X Y'
 []
 
-[Stencil]
+[Lattice]
   [d2q9]
     type = LBMD2Q9
   []

@@ -500,7 +500,7 @@
   []
 
   [biharmonic_bcs]
-    requirement = 'The system shall solve the implicit biharmonic on a non-periodic domain, imposing u and Laplacian(u) = 0 on a Dirichlet face and du/dn and dLaplacian(u)/dn = 0 on a Neumann face, matching an independent sparse direct solve of the same discretisation, with'
+    requirement = 'The system shall solve the implicit biharmonic on a non-periodic domain, imposing u and Laplacian(u) = 0 on a Dirichlet face and du/dn and dLaplacian(u)/dn = 0 on a Neumann face, matching an independent sparse direct solve of the same discretization, with'
     # golds checked against an independent SciPy assembly of M L0 (L_u u + g_u) (the homogeneous
     # folded Laplacian applied to the data Laplacian), max_error agreeing to 1e-8; order 2.00 from
     # n = 32 to 128 in all three cases. The Neumann mass stays at its initial 0 to round-off.
@@ -594,8 +594,8 @@
 
   [divgrad]
     design = 'FiniteDifferenceDivGrad.md ImplicitFDSolver.md'
-    requirement = 'The system shall solve a variable-coefficient problem -div(D grad u) = f implicitly with Dirichlet, Neumann and Robin faces, matching a SciPy sparse solve of the same discretisation (second order in h), with'
-    # the golds agree with SciPy sparse solves of the same discretisation to 11 digits (12 for
+    requirement = 'The system shall solve a variable-coefficient problem -div(D grad u) = f implicitly with Dirichlet, Neumann and Robin faces, matching a SciPy sparse solve of the same discretization (second order in h), with'
+    # the golds agree with SciPy sparse solves of the same discretization to 11 digits (12 for
     # the Robin face and the jump, which switches D at the start of the second step), and on 4
     # ranks with 1 rank to 1e-12
     [steady_harmonic]
@@ -662,7 +662,7 @@
 
   [divgrad_petsc]
     design = 'FiniteDifferenceDivGrad.md ImplicitFDSolver.md'
-    requirement = 'The system shall solve a variable-coefficient problem -div(D grad u) = f implicitly with the PETSc multigrid preconditioned solver, its coarse levels rediscretised from the mean of D over each coarse cell, matching the torch solve, with'
+    requirement = 'The system shall solve a variable-coefficient problem -div(D grad u) = f implicitly with the PETSc multigrid preconditioned solver, its coarse levels rediscretized from the mean of D over each coarse cell, matching the torch solve, with'
     # 1e-11 relative to the torch golds measured, on 1 and 4 ranks
     [steady_harmonic]
       type = CSVDiff
@@ -1225,9 +1225,9 @@
   []
 
   [bcs]
-    requirement = 'The system shall solve implicit finite-difference problems on a non-periodic domain, with Dirichlet, Neumann and Robin conditions whose values vary along the face, from functions at the time of the unknown and from buffers as written at the start of the step, matching an independent sparse direct solve of the same discretisation, using the torch preconditioned conjugate gradient solver, for'
-    # golds from an independent SciPy assembly of the same discretisation (spsolve); the
-    # error is the O(h^2) discretisation error, observed orders 1.98-1.99 (3-point) and
+    requirement = 'The system shall solve implicit finite-difference problems on a non-periodic domain, with Dirichlet, Neumann and Robin conditions whose values vary along the face, from functions at the time of the unknown and from buffers as written at the start of the step, matching an independent sparse direct solve of the same discretization, using the torch preconditioned conjugate gradient solver, for'
+    # golds from an independent SciPy assembly of the same discretization (spsolve); the
+    # error is the O(h^2) discretization error, observed orders 1.98-1.99 (3-point) and
     # 1.97-1.99 (5-point) from n = 32 to 128. With the boundary values at t instead of
     # t + dt, the backward Euler error is 0.044 rather than 0.0026.
     [poisson_3pt]
@@ -1298,7 +1298,7 @@
       type = CSVDiff
       input = bc_mms.i
       # single precision: the solve stops at l_tol = 1e-5, which leaves a solve error of
-      # ~1e-5 |u| on top of the 2.6e-3 discretisation error
+      # ~1e-5 |u| on top of the 2.6e-3 discretization error
       cli_args = 'tf=1 ops="dudt lap" num_steps=2 TensorSolver/l_tol=1e-5 Outputs/file_base=bc_be_3pt'
       csvdiff = bc_be_3pt.csv
       rel_err = 1e-2
@@ -1308,8 +1308,8 @@
   []
 
   [crank]
-    requirement = 'The system shall reproduce analytic diffusion solutions from Crank, "The Mathematics of Diffusion" (2nd ed.), with implicit backward Euler finite differences and Dirichlet faces, matching an independent dense solve of the same discretisation, for'
-    # golds from a dense SciPy backward Euler solve (the cell-centred 3-point
+    requirement = 'The system shall reproduce analytic diffusion solutions from Crank, "The Mathematics of Diffusion" (2nd ed.), with implicit backward Euler finite differences and Dirichlet faces, matching an independent dense solve of the same discretization, for'
+    # golds from a dense SciPy backward Euler solve (the cell-centered 3-point
     # Laplacian with ghost 2c - u0). The error against the analytic solution is first order in
     # dt down to the spatial floor of the semi-discrete solution, 3.2e-4: 5.8e-3, 1.7e-3,
     # 6.7e-4 at 25, 100, 400 time steps. The explicit real_space tests of the same problems give
@@ -1335,7 +1335,7 @@
   []
 
   [bcs_petsc]
-    requirement = 'The system shall solve implicit finite-difference problems on a non-periodic domain, with Dirichlet, Neumann and Robin conditions whose values vary along the face, matching an independent sparse direct solve of the same discretisation, using the PETSc conjugate gradient solver with geometric multigrid, for'
+    requirement = 'The system shall solve implicit finite-difference problems on a non-periodic domain, with Dirichlet, Neumann and Robin conditions whose values vary along the face, matching an independent sparse direct solve of the same discretization, using the PETSc conjugate gradient solver with geometric multigrid, for'
     [poisson_3pt]
       type = CSVDiff
       input = bc_mms.i
@@ -2077,7 +2077,7 @@
 
   [coefficient_time_derivative]
     design = 'CoefficientTimeDerivativeOperator.md ImplicitFDSolver.md'
-    requirement = 'The system shall integrate implicit finite-difference time steps of a u_t with a cell-centred coefficient a, backward Euler on the first step and variable-step BDF2 after it,'
+    requirement = 'The system shall integrate implicit finite-difference time steps of a u_t with a cell-centered coefficient a, backward Euler on the first step and variable-step BDF2 after it,'
     [unit_coefficient]
       type = CSVDiff
       input = coefficient_dt.i

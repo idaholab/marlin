@@ -33,8 +33,8 @@ void
 LBMPhaseEquilibrium::computeBuffer()
 {
   const unsigned int dim = _domain.getDim();
-  const int64_t N = _u.numel() / _stencil._q;
-  const int Q = _stencil._q;
+  const int64_t N = _u.numel() / _lattice._q;
+  const int Q = _lattice._q;
 
   auto vel_flat = _velocity.slice(-1, 0, dim).reshape({N, dim});
   auto phi_flat = _phi.reshape({N, 1});

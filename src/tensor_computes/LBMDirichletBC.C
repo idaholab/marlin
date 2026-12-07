@@ -9,7 +9,7 @@
 
 #include "LBMDirichletBC.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 using namespace torch::indexing;
 
@@ -58,7 +58,7 @@ LBMDirichletBC::boundaryEquilibrium(const torch::Tensor & velocity, const torch:
   // equilibrium at the given nodes only (leading dims of velocity), shape [..., Q]
   const unsigned int dim = _domain.getDim();
   const int64_t N = velocity.numel() / velocity.size(-1);
-  const int64_t Q = _stencil._q;
+  const int64_t Q = _lattice._q;
   auto vel_flat = velocity.slice(-1, 0, dim).reshape({N, dim});
 
   // macroscopic variables

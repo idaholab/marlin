@@ -574,16 +574,13 @@ ImplicitFDSolver::fieldRhs(Field & field)
 namespace
 {
 /// the stencil entries of all operators at the given spacing (empty: the domain's)
-std::vector<FDStencilEntry>
+Stencil
 fieldStencil(const std::vector<const LinearFDOperator *> & fd_operators,
              const std::vector<Real> & grid_spacing = {})
 {
-  std::vector<FDStencilEntry> stencil;
+  Stencil stencil;
   for (const auto * fd_op : fd_operators)
-  {
-    const auto entries = grid_spacing.empty() ? fd_op->stencilAt() : fd_op->stencilAt(grid_spacing);
-    stencil.insert(stencil.end(), entries.begin(), entries.end());
-  }
+    stencil += grid_spacing.empty() ? fd_op->stencilAt() : fd_op->stencilAt(grid_spacing);
   return stencil;
 }
 
@@ -750,7 +747,7 @@ ImplicitFDSolver::findInactiveCells(Field & field,
                "makes it indefinite there.");
 
   // the identity rows get the smallest active diagonal: a coarse correction interpolated into
-  // an inactive cell then leaves a residual no larger than in its active neighbours
+  // an inactive cell then leaves a residual no larger than in its active neighbors
   field._inactive = inactive;
   field._inactive_scale = diag.masked_fill(inactive, std::numeric_limits<double>::infinity())
                               .min()
@@ -860,21 +857,6 @@ ImplicitFDSolver::PetscSolve::~PetscSolve()
 
 namespace
 {
-bool
-sameStencil(const std::vector<FDStencilEntry> & a, const std::vector<FDStencilEntry> & b)
-{
-  if (a.size() != b.size())
-    return false;
-  for (const auto i : index_range(a))
-  {
-    if (a[i].offset != b[i].offset || a[i].coefficient != b[i].coefficient ||
-        a[i].field.defined() != b[i].field.defined())
-      return false;
-    if (a[i].field.defined() && !torch::equal(a[i].field, b[i].field))
-      return false;
-  }
-  return true;
-}
 
 #if MARLIN_PETSC_CUDA
 /// makes torch enqueue on PETSc's current CUDA stream while a shell callback runs
@@ -990,7 +972,7 @@ ImplicitFDSolver::setupPetsc(Field & field)
   if (field._singular)
     PetscCallAbort(comm, MatNullSpaceCreate(comm, PETSC_TRUE, 0, nullptr, &ps.nullspace));
 
-  // coarse levels: rediscretised and assembled, with the fine stencil's offsets
+  // coarse levels: rediscretized and assembled, with the fine stencil's offsets
   ps.coarse.resize(levels - 1);
   for (const auto l : index_range(ps.coarse))
     ps.coarse[l] = PetscFD::createStencilMatrix(hierarchy.dms[l + 1], stencil);
@@ -1108,7 +1090,7 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
   const auto & stencil = field._stencil;
   // a per-cell field compares on the owned cells only, so every rank must reassemble when any
   // rank's stencil changed (the assembly is collective)
-  int same = sameStencil(stencil, ps.assembled_stencil);
+  int same = stencil == ps.assembled_stencil;
   PetscCallMPIAbort(comm, MPI_Allreduce(MPI_IN_PLACE, &same, 1, MPI_INT, MPI_MIN, comm));
   if (same)
     return;
@@ -1125,7 +1107,7 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
   const bool set_weights = is_mg && _damped_jacobi;
 
   // a variable coefficient (e.g. FiniteDifferenceDivGrad's D) on hierarchy level k > 0 is its
-  // mean over the 2^dim children on level k - 1, and the coarse operator is rediscretised from it
+  // mean over the 2^dim children on level k - 1, and the coarse operator is rediscretized from it
   std::vector<std::vector<Vec>> coefficients(field._fd_operators.size());
   for (const auto i : index_range(field._fd_operators))
     if (const auto owned = field._fd_operators[i]->ownedCoefficient(); owned.defined())
@@ -1154,7 +1136,7 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
       spacing[d] = grid_spacing(d) * Real(1 << k);
     // the fine level's stencil is the field's (stencilAt() is stencilAt at the fine spacing),
     // so it is not rebuilt (for a FiniteDifferenceDivGrad: no second halo exchange)
-    std::vector<FDStencilEntry> level_stencil;
+    Stencil level_stencil;
     if (k == 0)
       level_stencil = stencil;
     else
@@ -1163,18 +1145,17 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
         const auto * fd_op = field._fd_operators[i];
         // the coarse coefficient with one halo layer: D_0 outside a domain face, as on the fine
         // level
-        const auto entries =
+        level_stencil +=
             !coefficients[i].empty()
                 ? fd_op->stencilFromCoefficient(
                       PetscFD::ownedWithHalo(ps.hierarchy->dms[k], coefficients[i][k]), spacing)
                 : fd_op->stencilAt(spacing);
-        level_stencil.insert(level_stencil.end(), entries.begin(), entries.end());
       }
 
     if (k > 0)
     {
       // PCMG restricts with P^T, whose column sums are 2^dim per level, so the
-      // rediscretised operator is scaled by 2^(dim k) to match P^T A P on smooth fields.
+      // rediscretized operator is scaled by 2^(dim k) to match P^T A P on smooth fields.
       // This scales only the preconditioner.
       const PetscReal scale = std::pow(2.0, Real(_dim * k));
       auto & B = ps.coarse[k - 1];
@@ -1229,7 +1210,7 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
       PetscCallAbort(comm, VecDestroy(&v));
 
   // the shell's action changed too; bump its state and reset the KSP operators so
-  // that PCMG sets up again (the fine smoother, the coarse factorisation)
+  // that PCMG sets up again (the fine smoother, the coarse factorization)
   PetscCallAbort(comm, PetscObjectStateIncrease((PetscObject)ps.fine));
   PetscCallAbort(comm, KSPSetOperators(ps.ksp, ps.fine, ps.fine));
   ps.assembled_stencil = stencil;

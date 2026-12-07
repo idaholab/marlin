@@ -63,7 +63,7 @@ protected:
   /// c on this rank's face, shaped like a ghost slice (or a scalar tensor for a constant c)
   torch::Tensor faceValue() const;
 
-  /// c_function at the face position and the tangential cell centres of the ghost slice
+  /// c_function at the face position and the tangential cell centers of the ghost slice
   torch::Tensor functionFaceValue(Real t) const;
 
   /// Robin coefficients a and b of a*u + b*du/dn = c

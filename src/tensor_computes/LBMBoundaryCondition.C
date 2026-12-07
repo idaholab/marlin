@@ -8,7 +8,7 @@
 
 #include "LBMBoundaryCondition.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 InputParameters
 LBMBoundaryCondition::validParams()

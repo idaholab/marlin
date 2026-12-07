@@ -9,7 +9,7 @@
 
 #include "LBMNeumannBC.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 using namespace torch::indexing;
 
@@ -58,13 +58,13 @@ LBMNeumannBC::LBMNeumannBC(const InputParameters & parameters)
     if (dirs.size(0) > 0)
     {
       out_dirs = dirs.to(torch::kLong);
-      out_opps = _stencil._op.index_select(0, out_dirs).to(torch::kLong);
+      out_opps = _lattice._op.index_select(0, out_dirs).to(torch::kLong);
     }
   };
 
-  cache_dirs(_stencil._left, _left_dirs, _right_dirs);
-  cache_dirs(_stencil._bottom, _bottom_dirs, _top_dirs);
-  cache_dirs(_stencil._front, _front_dirs, _back_dirs);
+  cache_dirs(_lattice._left, _left_dirs, _right_dirs);
+  cache_dirs(_lattice._bottom, _bottom_dirs, _top_dirs);
+  cache_dirs(_lattice._front, _front_dirs, _back_dirs);
 }
 
 torch::Tensor
@@ -73,7 +73,7 @@ LBMNeumannBC::boundaryEquilibrium(const torch::Tensor & velocity, const torch::T
   // equilibrium at the given nodes only (leading dims of velocity), shape [..., Q]
   const unsigned int dim = _domain.getDim();
   const int64_t N = velocity.numel() / velocity.size(-1);
-  const int64_t Q = _stencil._q;
+  const int64_t Q = _lattice._q;
   auto vel_flat = velocity.slice(-1, 0, dim).reshape({N, dim});
 
   // macroscopic variables

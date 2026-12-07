@@ -21,6 +21,21 @@
 
 namespace
 {
+/// factor * the 3-point (wide = false) or 5-point Laplacian, as FiniteDifferenceLaplacian builds it
+Stencil
+laplacianStencil(unsigned int dim, bool wide, const std::vector<Real> & dx, Real factor)
+{
+  return Stencil::centralLaplacianStencil(dim, wide ? 5 : 3, dx, factor);
+}
+
+/// factor * the Laplacian composed with itself, as FiniteDifferenceBiharmonic builds it
+Stencil
+biharmonicStencil(unsigned int dim, bool wide, const std::vector<Real> & dx, Real factor)
+{
+  const auto laplacian = laplacianStencil(dim, wide, dx, 1.0);
+  return laplacian.compose(laplacian).scaled(factor);
+}
+
 /**
  * A partition of n cells per axis over the ranks of MPI_COMM_WORLD: 4 ranks split
  * Marlin axes 0 and 1 in two, any other count splits axis 0. Slab sizes follow
@@ -78,7 +93,7 @@ uniformFaces(Real a, Real b)
   return faces;
 }
 
-/// fill v (on da) with f(x) at the cell centres, x in Marlin axis order on [0, 1)^dim
+/// fill v (on da) with f(x) at the cell centers, x in Marlin axis order on [0, 1)^dim
 void
 fillVec(DM da, Vec v, const std::function<double(const std::array<double, 3> &)> & f)
 {
@@ -129,9 +144,9 @@ TEST(PetscFDHierarchyTest, LevelCount)
   EXPECT_EQ(PetscFD::countLevels(uniformPartition(1, 64), 2), 4u);
 }
 
-// The cell-centred interpolation: every row sums to 1, constants are reproduced, and it
+// The cell-centered interpolation: every row sums to 1, constants are reproduced, and it
 // is exact for linear fields (away from the periodic seam, where a linear field jumps).
-TEST(PetscFDHierarchyTest, CellCentredInterpolation)
+TEST(PetscFDHierarchyTest, CellCenteredInterpolation)
 {
   for (const unsigned int dim : {1u, 2u, 3u})
   {
@@ -164,7 +179,7 @@ TEST(PetscFDHierarchyTest, CellCentredInterpolation)
       fillVec(h.dms[0], expected, linear);
       const auto interior = [&](const std::array<double, 3> & x)
       {
-        // fine cells in the outermost quarter coarse cell of each end use a wrapped neighbour
+        // fine cells in the outermost quarter coarse cell of each end use a wrapped neighbor
         bool inside = true;
         for (const auto d : make_range(dim))
           inside = inside && x[d] > 1.0 / n && x[d] < 1.0 - 1.0 / n;
@@ -245,11 +260,11 @@ TEST(PetscFDHierarchyTest, FineDMDAMatchesMarlinBlock)
   }
 }
 
-// The assembled coarse operator is the stencil rediscretised at the coarse spacing:
+// The assembled coarse operator is the stencil rediscretized at the coarse spacing:
 // a sum of single-axis periodic modes is mapped to the sum of the modes, each scaled
 // by the discrete symbol of its axis at that spacing. Unequal domain lengths and mode
 // numbers per axis catch any axis mix-up.
-TEST(PetscFDHierarchyTest, AssembledOperatorIsRediscretisation)
+TEST(PetscFDHierarchyTest, AssembledOperatorIsRediscretization)
 {
   const double pi = M_PI;
   // domain lengths and mode numbers per Marlin axis
@@ -270,7 +285,7 @@ TEST(PetscFDHierarchyTest, AssembledOperatorIsRediscretisation)
         std::vector<Real> dx(dim);
         for (const auto d : make_range(dim))
           dx[d] = L[d] / nc;
-        const auto stencil = FiniteDifferenceLaplacian::buildStencil(dim, wide, dx, -1.0);
+        const auto stencil = laplacianStencil(dim, wide, dx, -1.0);
 
         Mat B = PetscFD::createStencilMatrix(h.dms[1], stencil);
         PetscFD::assembleStencilOperator(h.dms[1], stencil, 1.0, {}, {}, B);
@@ -334,7 +349,7 @@ TEST(PetscFDHierarchyTest, AssembledOperatorAddsWrappedOffsets)
 
     const int64_t nc = n / 2;
     const std::vector<Real> dx{1.0 / nc};
-    const auto stencil = FiniteDifferenceBiharmonic::buildStencil(1, true, dx, 1.0);
+    const auto stencil = biharmonicStencil(1, true, dx, 1.0);
 
     Mat B = PetscFD::createStencilMatrix(h.dms[1], stencil);
     PetscFD::assembleStencilOperator(h.dms[1], stencil, 1.0, {}, {}, B);
@@ -380,7 +395,7 @@ TEST(PetscFDHierarchyTest, StencilMatrixStoresOnlyTheStencil)
     PetscFD::buildHierarchy(partition, comm, 1, 4, true, {}, h);
 
     const std::vector<Real> dx(3, 1.0 / n);
-    const auto stencil = FiniteDifferenceBiharmonic::buildStencil(3, true, dx, 1.0);
+    const auto stencil = biharmonicStencil(3, true, dx, 1.0);
     Mat B = PetscFD::createStencilMatrix(h.dms[0], stencil);
     PetscFD::assembleStencilOperator(h.dms[0], stencil, 1.0, {}, {}, B);
 
@@ -415,11 +430,11 @@ TEST(PetscFDHierarchyTest, StencilMatrixStoresOnlyTheStencil)
   MPI_Comm_free(&comm);
 }
 
-// With boundary faces, the coarse level is still cell-centred (n -> n/2) and the
-// interpolation folds the neighbour outside a face onto the parent: with Neumann faces
+// With boundary faces, the coarse level is still cell-centered (n -> n/2) and the
+// interpolation folds the neighbor outside a face onto the parent: with Neumann faces
 // P reproduces constants (rows sum to 1), with Dirichlet faces it is exact next to the
 // lower faces for multilinear fields that are odd about them.
-TEST(PetscFDHierarchyTest, CellCentredInterpolationWithFaces)
+TEST(PetscFDHierarchyTest, CellCenteredInterpolationWithFaces)
 {
   for (const unsigned int dim : {1u, 2u, 3u})
   {
@@ -482,7 +497,7 @@ TEST(PetscFDHierarchyTest, CellCentredInterpolationWithFaces)
 }
 
 // The coarse operator with Dirichlet (Neumann) faces maps sin (cos) modes of the
-// cell-centred grid to the periodic symbol: their odd (even) mirror is exactly the
+// cell-centered grid to the periodic symbol: their odd (even) mirror is exactly the
 // homogeneous ghost of every layer, for the 3- and the 5-point stencil.
 TEST(PetscFDHierarchyTest, AssembledOperatorWithFaces)
 {
@@ -502,7 +517,7 @@ TEST(PetscFDHierarchyTest, AssembledOperatorWithFaces)
 
           const int64_t nc = n / 2;
           const std::vector<Real> dx(dim, 1.0 / nc);
-          const auto stencil = FiniteDifferenceLaplacian::buildStencil(dim, wide, dx, -1.0);
+          const auto stencil = laplacianStencil(dim, wide, dx, -1.0);
           Mat B = PetscFD::createStencilMatrix(h.dms[1], stencil);
           PetscFD::assembleStencilOperator(h.dms[1], stencil, 1.0, faces, dx, B);
 
@@ -557,7 +572,7 @@ TEST(PetscFDHierarchyTest, AssembledOperatorWithRobinFace)
     PetscFD::Hierarchy h;
     PetscFD::buildHierarchy(partition, comm, 1, 1, false, faces, h);
     const std::vector<Real> dx{1.0 / n};
-    const auto stencil = FiniteDifferenceLaplacian::buildStencil(1, false, dx, -1.0);
+    const auto stencil = laplacianStencil(1, false, dx, -1.0);
     Mat B = PetscFD::createStencilMatrix(h.dms[0], stencil);
     PetscFD::assembleStencilOperator(h.dms[0], stencil, 1.0, faces, dx, B);
 
@@ -590,7 +605,7 @@ TEST(PetscFDHierarchyTest, JacobiSpectrumBoundWithFaces)
 {
   const int64_t n = 16;
   const std::vector<Real> dx{1.0 / n};
-  const auto stencil = FiniteDifferenceLaplacian::buildStencil(1, true, dx, -1.0);
+  const auto stencil = laplacianStencil(1, true, dx, -1.0);
   for (const bool faces_present : {false, true})
   {
     const auto partition = boundedPartition(1, n, {!faces_present, true, true});
@@ -623,8 +638,8 @@ TEST(PetscFDHierarchyTest, FoldedBiharmonicIsSquaredLaplacian)
   const auto partition = boundedPartition(2, n, {false, false, true});
   MPI_Comm comm = PetscFD::dmdaComm(partition);
   {
-    const auto laplacian = FiniteDifferenceLaplacian::buildStencil(2, false, dx, 1.0);
-    const auto biharmonic = FiniteDifferenceBiharmonic::buildStencil(2, false, dx, 1.0);
+    const auto laplacian = laplacianStencil(2, false, dx, 1.0);
+    const auto biharmonic = biharmonicStencil(2, false, dx, 1.0);
     PetscFD::Hierarchy h;
     PetscFD::buildHierarchy(partition, comm, 1, 2, true, faces, h);
     Mat L = PetscFD::createStencilMatrix(h.dms[0], laplacian);
@@ -666,9 +681,8 @@ TEST(PetscFDHierarchyTest, FoldedDiagonalMatchesAssembled)
       const auto partition = boundedPartition(2, n, {false, periodic_y, true});
       MPI_Comm comm = PetscFD::dmdaComm(partition);
       {
-        const auto stencil = biharmonic
-                                 ? FiniteDifferenceBiharmonic::buildStencil(2, false, dx, 1.0)
-                                 : FiniteDifferenceLaplacian::buildStencil(2, false, dx, -1.0);
+        const auto stencil = biharmonic ? biharmonicStencil(2, false, dx, 1.0)
+                                        : laplacianStencil(2, false, dx, -1.0);
         PetscFD::Hierarchy h;
         PetscFD::buildHierarchy(partition,
                                 comm,
@@ -738,7 +752,7 @@ TEST(PetscFDHierarchyTest, StencilFieldScalesRows)
   const auto partition = boundedPartition(2, n, {false, false, true});
   MPI_Comm comm = PetscFD::dmdaComm(partition);
   {
-    const auto stencil = FiniteDifferenceLaplacian::buildStencil(2, false, dx, -1.0);
+    const auto stencil = laplacianStencil(2, false, dx, -1.0);
     PetscFD::Hierarchy h;
     PetscFD::buildHierarchy(partition, comm, 1, 1, false, faces, h);
     Vec f;
@@ -762,9 +776,7 @@ TEST(PetscFDHierarchyTest, StencilFieldScalesRows)
                                         torch::TensorOptions().dtype(torch::kFloat64))
                            .clone();
     PetscCallAbort(PETSC_COMM_WORLD, VecRestoreArrayRead(f, &fa));
-    auto weighted = stencil;
-    for (auto & entry : weighted)
-      entry.field = field;
+    const auto weighted = stencil.withField(field);
 
     Mat A = PetscFD::createStencilMatrix(h.dms[0], stencil);
     PetscFD::assembleStencilOperator(h.dms[0], stencil, 1.0, faces, dx, A);
@@ -812,11 +824,11 @@ TEST(PetscFDHierarchyTest, StencilFieldScalesRows)
 
 // The coarse FiniteDifferenceDivGrad levels as the solver builds them: D restricted level by
 // level as the mean over the 2^dim children (restrictCellMean), read with one halo layer
-// (ownedWithHalo, D_0 outside a domain face) and rediscretised with the fine face rule. On
+// (ownedWithHalo, D_0 outside a domain face) and rediscretized with the fine face rule. On
 // the level two below the fine one, B v must equal sum_faces D_f (v_i - v_j) / h^2 for D_f the
 // face mean of the mean of D over each coarse cell's 16 fine cells, the ghost v_j folded with
 // the face's factor, and B must be symmetric.
-TEST(PetscFDHierarchyTest, DivGradCoarseLevelIsRediscretisation)
+TEST(PetscFDHierarchyTest, DivGradCoarseLevelIsRediscretization)
 {
   const int64_t n = 32;
   const unsigned int k = 2;
@@ -860,7 +872,7 @@ TEST(PetscFDHierarchyTest, DivGradCoarseLevelIsRediscretisation)
           PetscCallAbort(PETSC_COMM_WORLD, MatIsSymmetric(B, 1e-12, &symmetric));
           EXPECT_TRUE(symmetric) << "periodic_y " << periodic_y << " D " << c;
 
-          // the coarse cell (i0, i1) in Marlin axes: the mean of D at its fine cell centres
+          // the coarse cell (i0, i1) in Marlin axes: the mean of D at its fine cell centers
           const int64_t r = int64_t(1) << k;
           const auto coarse_D = [&](int64_t i0, int64_t i1)
           {

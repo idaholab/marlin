@@ -12,7 +12,7 @@
   floating_precision=SINGLE
 []
 
-[Stencil]
+[Lattice]
   [d3q19]
     type = LBMD3Q19
   []

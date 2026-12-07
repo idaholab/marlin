@@ -4,7 +4,7 @@
 
 ## Overview
 
-Computes `factor` times $\nabla\cdot(D\nabla u)$ in real space for a cell-centred
+Computes `factor` times $\nabla\cdot(D\nabla u)$ in real space for a cell-centered
 coefficient buffer $D$
 ([!param](/TensorComputes/Solve/FiniteDifferenceDivGrad/coefficient)), as the
 difference of the face fluxes on each axis:
@@ -65,14 +65,14 @@ is the 3-point Laplacian's with one coefficient per cell and offset, so the
 torch Jacobi preconditioner and the assembled PETSc levels use the cell-wise
 diagonal. On each coarser PETSc multigrid level $D$ is the mean of $D$ over the
 $2^{\mathrm{dim}}$ cells it covers on the finer level, and the operator is
-rediscretised from it with the same face rule (including the boundary cell's own
+rediscretized from it with the same face rule (including the boundary cell's own
 $D$ on a domain face). This affects only the preconditioner. The coarse levels
 are reassembled whenever $D$ changes.
 
 The averaged coarse $D$ keeps the multigrid iterations independent of the grid
 size for smooth coefficients and for moderate jumps (a jump of 100 takes about
 twice the iterations of a constant $D$). For extreme contrasts, such as metal
-modelled as $\varepsilon_r = 10^9$ inside the domain, the averaged coarse levels
+modeled as $\varepsilon_r = 10^9$ inside the domain, the averaged coarse levels
 fail to represent the operator and PCMG needs thousands of iterations, growing
 with the grid size; the torch Jacobi PCG is then much faster.
 

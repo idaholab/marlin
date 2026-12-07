@@ -16,8 +16,8 @@ CoefficientTimeDerivativeOperator::validParams()
 {
   InputParameters params = TimeDerivativeOperator::validParams();
   params.addRequiredParam<TensorInputBufferName>("coefficient",
-                                                 "The cell-centred coefficient buffer a >= 0");
-  params.addClassDescription("Time derivative term a du/dt with a cell-centred coefficient a for "
+                                                 "The cell-centered coefficient buffer a >= 0");
+  params.addClassDescription("Time derivative term a du/dt with a cell-centered coefficient a for "
                              "implicit solves, backward Euler or BDF2.");
   return params;
 }
@@ -96,22 +96,26 @@ CoefficientTimeDerivativeOperator::stencilOffsets() const
   return {std::vector<int>(_dim, 0)};
 }
 
-std::vector<FDStencilEntry>
+Stencil
 CoefficientTimeDerivativeOperator::stencilAt(const std::vector<Real> & /*grid_spacing*/) const
 {
   // the a of the step's right-hand side, checked there (both solver paths form it first)
   mooseAssert(_step_coefficient.defined(),
               "The stencil was requested before the right-hand side of the step was formed.");
-  return {
-      {std::vector<int>(_dim, 0), _w0 / _tensor_problem.subDt(), _step_coefficient.contiguous()}};
+  Stencil stencil(_dim);
+  stencil.add(
+      std::vector<int>(_dim, 0), _w0 / _tensor_problem.subDt(), _step_coefficient.contiguous());
+  return stencil;
 }
 
-std::vector<FDStencilEntry>
+Stencil
 CoefficientTimeDerivativeOperator::stencilFromCoefficient(
     const torch::Tensor & coefficient, const std::vector<Real> & /*grid_spacing*/) const
 {
   auto a = coefficient;
   for (const auto d : make_range(_dim))
     a = a.narrow(d, 1, a.size(d) - 2);
-  return {{std::vector<int>(_dim, 0), _w0 / _tensor_problem.subDt(), a.contiguous()}};
+  Stencil stencil(_dim);
+  stencil.add(std::vector<int>(_dim, 0), _w0 / _tensor_problem.subDt(), a.contiguous());
+  return stencil;
 }

@@ -12,7 +12,7 @@
   periodic_directions = 'X Y Z'
 []
 
-[Stencil]
+[Lattice]
   [d3q19]
     type = LBMD3Q19
   []

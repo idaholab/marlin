@@ -175,10 +175,10 @@ public:
     return it == _bcs.end() ? nullptr : it->second.get();
   }
 
-  /// fill the ghost layers of buffer_name from the neighbouring ranks, periodic images and the
+  /// fill the ghost layers of buffer_name from the neighboring ranks, periodic images and the
   /// boundary conditions. With face_axis >= 0, buffer_name is face data (a boundary condition's
   /// c along a face normal to face_axis) and only its halo along the other axes is filled: from
-  /// the neighbouring ranks and periodic images, and with the nearest owned value on a
+  /// the neighboring ranks and periodic images, and with the nearest owned value on a
   /// non-periodic boundary
   void exchangeGhostLayers(const std::string & buffer_name,
                            unsigned int ghost_layers,

@@ -38,8 +38,8 @@ LBMPressureCorrectedEquilibrium::computeBuffer()
 {
   const unsigned int dim = _domain.getDim();
 
-  const int64_t N = _u.numel() / _stencil._q;
-  const int Q = _stencil._q;
+  const int64_t N = _u.numel() / _lattice._q;
+  const int Q = _lattice._q;
 
   auto vel_flat = _velocity.slice(/*dim=*/-1, /*start=*/0, /*end=*/dim).reshape({N, dim});
   auto rho_flat = _rho.reshape({N, 1});

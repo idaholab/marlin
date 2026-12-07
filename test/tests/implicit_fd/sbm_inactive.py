@@ -1,8 +1,8 @@
 """Gold of sbm_inactive.i: smoothed boundary diffusion psi u_t = div(psi D grad u) on the
-periodic n x n cell-centred grid of the unit square, by sparse direct solves of the
+periodic n x n cell-centered grid of the unit square, by sparse direct solves of the
 variable-step BDF2 steps on the active cells alone.
 
-The discretisation is that of CoefficientTimeDerivativeOperator and FiniteDifferenceDivGrad
+The discretization is that of CoefficientTimeDerivativeOperator and FiniteDifferenceDivGrad
 (face_mean = arithmetic, factor = -1):
 
     psi_i (w0 u_i^{n+1} + w1 u_i^n + w2 u_i^{n-1}) / dt
@@ -30,9 +30,9 @@ n = 32
 times = [0.0, 0.01, 0.02, 0.04, 0.05, 0.065, 0.0725, 0.0875, 0.1175]
 
 h = 1.0 / n
-centres = (np.arange(n) + 0.5) * h
+centers = (np.arange(n) + 0.5) * h
 # Marlin axis order: the first index is x
-x, y = np.meshgrid(centres, centres, indexing="ij")
+x, y = np.meshgrid(centers, centers, indexing="ij")
 r = np.abs(x - 0.5)
 psi = np.where(r < 0.2, 1.0, np.where(r < 0.3, 0.5 * (1 + np.cos(np.pi * (r - 0.2) / 0.1)), 0.0))
 u0 = 1 + 0.5 * np.sin(2 * np.pi * x) * np.cos(2 * np.pi * y) + 0.25 * np.cos(4 * np.pi * y)
@@ -42,9 +42,9 @@ psi_D = D * psi
 index = np.arange(n * n).reshape(n, n)
 rows, cols, vals = [], [], []
 for axis in range(2):
-    neighbour = np.roll(index, -1, axis=axis)
+    neighbor = np.roll(index, -1, axis=axis)
     face = 0.5 * (psi_D + np.roll(psi_D, -1, axis=axis)) / h**2
-    for a, b in ((index, neighbour), (neighbour, index)):
+    for a, b in ((index, neighbor), (neighbor, index)):
         rows += [a.ravel(), a.ravel()]
         cols += [a.ravel(), b.ravel()]
         vals += [face.ravel(), -face.ravel()]

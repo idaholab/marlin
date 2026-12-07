@@ -2,7 +2,7 @@
 """Reference for bicrystal.i: the backward Euler (or variable-step BDF2) steps of the two-grain
 Allen-Cahn system, each solved to machine precision by Newton's method with the exact Jacobian.
 
-For both order parameters eta_i on the periodic grid (cell centres, spacing h),
+For both order parameters eta_i on the periodic grid (cell centers, spacing h),
 
     eta_i^{n+1} / dt - L kappa Lap_h eta_i^{n+1} + L dF/deta_i(eta^{n+1}) = eta_i^n / dt,
 

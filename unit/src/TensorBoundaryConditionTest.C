@@ -104,7 +104,7 @@ checkDualPath(Real a, Real b, Real c, Real dx)
 }
 
 // Checks that the second ghost layer satisfies the Robin condition on the pair (u1, ghost2),
-// which is centred on the face and 3*dx apart, on both faces.
+// which is centered on the face and 3*dx apart, on both faces.
 void
 checkSecondGhostLayer(Real a, Real b, Real c, Real dx)
 {
@@ -165,7 +165,7 @@ TEST(TensorBoundaryConditionTest, SecondGhostLayer)
 
 TEST(TensorBoundaryConditionTest, DeepGhostLayers)
 {
-  // three layers (a 7-point stencil): layer l and owned cell l are (2l + 1) dx apart, centred on
+  // three layers (a 7-point stencil): layer l and owned cell l are (2l + 1) dx apart, centered on
   // the face; Dirichlet gives the odd mirror about c, Neumann the even mirror plus the flux
   const int64_t halo = 3;
   const int64_t owned_extent = 4;

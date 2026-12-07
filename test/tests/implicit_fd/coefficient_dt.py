@@ -1,5 +1,5 @@
 """Gold of coefficient_dt.i with a varying coefficient: a u_t = D Laplacian(u) on the periodic
-n x n cell-centred grid of the unit square, with a = 1 + 0.5 sin(2 pi x) sin(2 pi y) and
+n x n cell-centered grid of the unit square, with a = 1 + 0.5 sin(2 pi x) sin(2 pi y) and
 u(0) = sin(2 pi x) sin(2 pi y), by sparse direct solves of the variable-step BDF2 steps
 
     A (w0 u^{n+1} + w1 u^n + w2 u^{n-1}) / dt - D L u^{n+1} = 0,   A = diag(a),
@@ -24,9 +24,9 @@ n = 32
 times = [0.0, 0.01, 0.02, 0.04, 0.05, 0.065, 0.0725, 0.0875, 0.1175]
 
 h = 1.0 / n
-centres = (np.arange(n) + 0.5) * h
+centers = (np.arange(n) + 0.5) * h
 # Marlin axis order: the first index is x
-x, y = np.meshgrid(centres, centres, indexing="ij")
+x, y = np.meshgrid(centers, centers, indexing="ij")
 a = (1 + 0.5 * np.sin(2 * np.pi * x) * np.sin(2 * np.pi * y)).ravel()
 u0 = (np.sin(2 * np.pi * x) * np.sin(2 * np.pi * y)).ravel()
 

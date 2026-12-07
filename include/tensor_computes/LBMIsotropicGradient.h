@@ -9,6 +9,7 @@
 #pragma once
 
 #include "LatticeBoltzmannOperator.h"
+#include "StencilKernel.h"
 
 /**
  * Compute gradient with isotropic discretization scheme
@@ -26,17 +27,15 @@ protected:
   /// the input field, without the trailing unit dimension of 2D buffers
   torch::Tensor scalarField() const;
   torch::Tensor padScalarField(const torch::Tensor & field) const;
+  /// the scalar field with one valid ghost layer on every side (_padding)
   torch::Tensor prepareInputField();
-  torch::Tensor stencilConvolve3D(const torch::Tensor & field,
-                                  const torch::Tensor & kernel_flat) const;
+  /// conv in 2D, shifted views in 3D (the methods the gold files were generated with)
+  static StencilKernel::Method kernelMethod(unsigned int dim);
 
   const torch::Tensor & _scalar_field;
   const int64_t _padding = 1;
   bool _is_interior = false;
 
-  torch::Tensor _kernel;
-
-  /// (ex, ey, ez) of every stencil direction in kernel order (3D only)
-  std::vector<std::array<int64_t, 3>> _offsets;
-  torch::nn::functional::Conv2dFuncOptions _conv2d_options;
+  /// one channel per axis, (1/cs2) sum_i w_i e_i phi(x + e_i)
+  StencilKernel _kernel;
 };

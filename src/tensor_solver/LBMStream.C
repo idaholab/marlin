@@ -8,7 +8,7 @@
 
 #include "LBMStream.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 using namespace torch::indexing;
 
@@ -58,7 +58,7 @@ LBMStream::validParams()
 LBMStream::LBMStream(const InputParameters & parameters)
   : TensorSolver(parameters),
     _lb_problem(dynamic_cast<LatticeBoltzmannProblem &>(_tensor_problem)),
-    _stencil(_lb_problem.getStencil()),
+    _lattice(_lb_problem.getLattice()),
     _radius(_lb_problem.getGhostRadius())
 {
   std::vector<TensorOutputBufferName> output_buffer_names =
@@ -105,12 +105,13 @@ LBMStream::computeBuffer()
     if (ghost > 0)
       _lb_problem.exchangeGhostLayers(buffer_name, ghost);
 
-  // extract the lattice shifts once (item() is a device sync on GPU)
+  // the lattice shifts once, from the host tables (no device sync)
   if (_shifts.empty())
-    for (int i = 0; i < _stencil._q; i++)
-      _shifts.push_back({_stencil._ex[i].item<int64_t>(),
-                         _stencil._ey[i].item<int64_t>(),
-                         _stencil._ez[i].item<int64_t>()});
+  {
+    const auto & h = _lattice.host();
+    for (int i = 0; i < _lattice._q; i++)
+      _shifts.push_back({h.ex[i], h.ey[i], h.ez[i]});
+  }
 
   const auto n_old = _variables[0]._f_old.size();
   if (n_old != 0 && _radius == 0)
@@ -121,7 +122,7 @@ LBMStream::computeBuffer()
       auto & [u, f_old] = _variables[v];
       // do not overwrite previous; every entry is written below, so nothing needs copying
       u = nextBuffer(v, u);
-      for (int i = 0; i < _stencil._q; i++)
+      for (int i = 0; i < _lattice._q; i++)
         periodicShiftInto(u.select(3, i), f_old[0].select(3, i), _shifts[i]);
       _lb_problem.maskedFillSolids(u, 0);
     }
@@ -145,7 +146,7 @@ LBMStream::computeBuffer()
       for (unsigned int d = 0; d < _dim; d++)
         u_owned = u_owned.narrow(d, halo, owned[d]);
 
-      for (int i = 0; i < _stencil._q; i++)
+      for (int i = 0; i < _lattice._q; i++)
       {
         // stream via slicing with pre-extracted shifts
         auto f_shifted = f_old[0];

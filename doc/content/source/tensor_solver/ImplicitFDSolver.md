@@ -61,8 +61,8 @@ solve applies them itself.
 
 The `PETSC` linear solver (the default except on MPS) is PETSc's conjugate gradient method
 preconditioned by geometric multigrid (`KSPCG` + `PCMG`), in double precision on CPU or CUDA. The
-fine level applies the operators matrix-free; the coarse levels are the operators rediscretised on
-grids coarsened by two per axis and assembled, connected by cell-centred multilinear interpolation.
+fine level applies the operators matrix-free; the coarse levels are the operators rediscretized on
+grids coarsened by two per axis and assembled, connected by cell-centered multilinear interpolation.
 Every level but the coarsest, which is solved by LU, is smoothed by two sweeps of the `smoother`.
 The default, `CHEBYSHEV`, is PCMG's default Chebyshev smoother, preconditioned by SOR on the coarse
 levels on CPU and by Jacobi on the matrix-free fine level and on every level on CUDA (PETSc's SOR
@@ -163,7 +163,7 @@ An operator with a coefficient per cell ([FiniteDifferenceDivGrad.md],
 [CoefficientTimeDerivativeOperator.md]) gives the solver one stencil field per offset. The torch
 Jacobi preconditioner and the smoothers use the cell-wise diagonal, which varies with the
 coefficient. On the PETSc coarse levels the coefficient is the mean over each coarse cell's
-children, and the operator is rediscretised from it. The coarse levels are reassembled when the
+children, and the operator is rediscretized from it. The coarse levels are reassembled when the
 coefficient changes.
 
 ## Inactive cells

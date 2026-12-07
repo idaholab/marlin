@@ -13,12 +13,12 @@ registerMooseObject("MarlinApp", LBMD3Q19);
 InputParameters
 LBMD3Q19::validParams()
 {
-  InputParameters params = LatticeBoltzmannStencilBase::validParams();
-  params.addClassDescription("LBMD3Q19 Stencil object.");
+  InputParameters params = Lattice::validParams();
+  params.addClassDescription("LBMD3Q19 lattice (velocity set).");
   return params;
 }
 
-LBMD3Q19::LBMD3Q19(const InputParameters & parameters) : LatticeBoltzmannStencilBase(parameters)
+LBMD3Q19::LBMD3Q19(const InputParameters & parameters) : Lattice(parameters)
 {
   _q = 19;
   // LBMD3Q19 lattice

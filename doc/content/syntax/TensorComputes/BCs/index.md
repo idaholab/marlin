@@ -8,7 +8,7 @@ under the [Boundary](syntax/TensorComputes/Boundary/index.md) system).
 
 Each object fills the ghost cells of one buffer on one face (`left`, `right`, `bottom`,
 `top`, `back`, `front`) of a non-periodic axis, before any compute that reads the ghost
-cells runs. All of them impose the cell-centred Robin condition
+cells runs. All of them impose the cell-centered Robin condition
 
 !equation
 a u + b \frac{\partial u}{\partial n} = c
@@ -23,11 +23,11 @@ The coefficients $a$ and $b$ are constants. The value $c$ (`value` and `flux` in
 presets) is a constant, or varies along the face, given by at most one of
 
 - a function (`c_function`, `value_function`, `flux_function`), evaluated at the face
-  position and the cell centres along the face, at the time of the solve: the current
+  position and the cell centers along the face, at the time of the solve: the current
   time for explicit solvers, the new time for [ImplicitFDSolver.md], or
 - a buffer (`c_buffer`, `value_buffer`, `flux_buffer`), whose first owned cell layer next
   to the face holds $c$. The compute that writes it must evaluate $c$ at the face
-  position, not at the cell centres. Its values are those the compute last wrote: for
+  position, not at the cell centers. Its values are those the compute last wrote: for
   [ImplicitFDSolver.md], whose explicit computes run at the start of the time step, they lag
   the new time by one time step, unless its `nonlinear_solve` is on: its explicit computes then
   run at every iterate and at the new time, and the values are those at the iterate. A buffer that no compute or initial condition writes is

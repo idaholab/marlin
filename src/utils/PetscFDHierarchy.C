@@ -119,7 +119,7 @@ foldIndex(PetscInt & c,
 
 /// an entry's offset in DMDA axis order
 std::array<PetscInt, 3>
-dmdaOffset(const FDStencilEntry & entry, unsigned int dim)
+dmdaOffset(const StencilEntry & entry, unsigned int dim)
 {
   std::array<PetscInt, 3> offset{{0, 0, 0}};
   for (const auto a : make_range(dim))
@@ -129,7 +129,7 @@ dmdaOffset(const FDStencilEntry & entry, unsigned int dim)
 
 /// the constant-coefficient entries merged by offset, in DMDA axis order
 std::map<std::array<PetscInt, 3>, PetscScalar>
-mergedStencil(const std::vector<FDStencilEntry> & stencil, unsigned int dim, PetscReal scale)
+mergedStencil(const Stencil & stencil, unsigned int dim, PetscReal scale)
 {
   std::map<std::array<PetscInt, 3>, PetscScalar> merged;
   for (const auto & entry : stencil)
@@ -148,7 +148,7 @@ struct FieldEntry
 
 /// the entries with a per-cell field (scaled), each field checked against the owned block
 std::vector<FieldEntry>
-fieldEntries(const std::vector<FDStencilEntry> & stencil, const DMDAInfo & info, PetscReal scale)
+fieldEntries(const Stencil & stencil, const DMDAInfo & info, PetscReal scale)
 {
   const auto dim = unsigned(info.dim);
   PetscInt cells = 1;
@@ -213,7 +213,7 @@ representativeRows(const DMDAInfo & info, const std::array<bool, 3> & periodic, 
 template <typename RowFn>
 void
 forEachFoldedRow(DM da,
-                 const std::vector<FDStencilEntry> & stencil,
+                 const Stencil & stencil,
                  PetscReal scale,
                  const FaceGhosts & faces,
                  const std::vector<Real> & h,
@@ -320,22 +320,15 @@ dmdaComm(const Partition & partition)
 }
 
 PetscInt
-stencilWidth(const std::vector<FDStencilEntry> & stencil)
+stencilWidth(const Stencil & stencil)
 {
-  PetscInt width = 1;
-  for (const auto & entry : stencil)
-    for (const auto o : entry.offset)
-      width = std::max(width, PetscInt(std::abs(o)));
-  return width;
+  return std::max(PetscInt(1), PetscInt(stencil.radius()));
 }
 
 bool
-needsBoxStencil(const std::vector<FDStencilEntry> & stencil)
+needsBoxStencil(const Stencil & stencil)
 {
-  for (const auto & entry : stencil)
-    if (std::count_if(entry.offset.begin(), entry.offset.end(), [](int o) { return o != 0; }) > 1)
-      return true;
-  return false;
+  return stencil.isBox();
 }
 
 unsigned int
@@ -434,9 +427,9 @@ buildHierarchy(const Partition & partition,
                                 counts[1].data(),
                                 counts[2].data(),
                                 &fine));
-  // DMCoarsen halves a non-periodic axis cell-centred (n -> n/2, as a periodic one) only
-  // for Q0 interpolation; otherwise vertex-centred (n -> 1 + (n-1)/2). The interpolation
-  // itself is cellCentredInterpolation, not the DMDA's.
+  // DMCoarsen halves a non-periodic axis cell-centered (n -> n/2, as a periodic one) only
+  // for Q0 interpolation; otherwise vertex-centered (n -> 1 + (n-1)/2). The interpolation
+  // itself is cellCenteredInterpolation, not the DMDA's.
   PetscCallAbort(comm, DMDASetInterpolationType(fine, DMDA_Q0));
   PetscCallAbort(comm, DMSetUp(fine));
   hierarchy.dms.push_back(fine);
@@ -456,7 +449,7 @@ buildHierarchy(const Partition & partition,
   PetscCheckAbort(
       owned_match, comm, PETSC_ERR_PLIB, "The DMDA ownership differs from Marlin's partition");
 
-  // coarse levels and the interpolations between neighbouring levels
+  // coarse levels and the interpolations between neighboring levels
   std::vector<DM> coarse(levels - 1);
   if (levels > 1)
     PetscCallAbort(comm, DMCoarsenHierarchy(fine, levels - 1, coarse.data()));
@@ -468,13 +461,13 @@ buildHierarchy(const Partition & partition,
     for (const auto d : make_range(dim))
       h_coarse[d] = partition.h[d] * Real(2 << l);
     hierarchy.interpolations.push_back(
-        cellCentredInterpolation(coarse[l], hierarchy.dms[l], faces, h_coarse));
+        cellCenteredInterpolation(coarse[l], hierarchy.dms[l], faces, h_coarse));
   }
 }
 
 void
 assembleStencilOperator(DM da,
-                        const std::vector<FDStencilEntry> & stencil,
+                        const Stencil & stencil,
                         PetscReal scale,
                         const FaceGhosts & faces,
                         const std::vector<Real> & h,
@@ -543,14 +536,13 @@ addIdentityOnZeroRows(Mat B)
 
 Real
 jacobiSpectrumBound(DM da,
-                    const std::vector<FDStencilEntry> & stencil,
+                    const Stencil & stencil,
                     const FaceGhosts & faces,
                     const std::vector<Real> & h)
 {
   // without per-cell fields every owned row is a copy of a representative one, so the maximum
   // over those is the maximum over all owned rows; a per-cell field makes the rows differ
-  const bool has_field = std::any_of(
-      stencil.begin(), stencil.end(), [](const auto & entry) { return entry.field.defined(); });
+  const bool has_field = stencil.hasFields();
   const auto info = getInfo(da);
   const auto rows = has_field ? ownedRows(info)
                               : representativeRows(info, periodicAxes(da), stencilWidth(stencil));
@@ -579,7 +571,7 @@ jacobiSpectrumBound(DM da,
                                       [](const auto & a, const auto & b)
                                       { return a.first < b.first; });
                      const std::array<PetscInt, 3> diagonal{{row.i, row.j, row.k}};
-                     Real centre = 0.0, off_diagonal = 0.0;
+                     Real center = 0.0, off_diagonal = 0.0;
                      for (std::size_t q = 0; q < row_values.size();)
                      {
                        const auto & col = row_values[q].first;
@@ -587,21 +579,21 @@ jacobiSpectrumBound(DM da,
                        for (; q < row_values.size() && row_values[q].first == col; ++q)
                          value += row_values[q].second;
                        if (col == diagonal)
-                         centre += value;
+                         center += value;
                        else
                          off_diagonal += std::abs(value);
                      }
                      // an inactive cell's zero row becomes an identity row (bound 1)
-                     bound = centre == 0.0 && off_diagonal == 0.0
+                     bound = center == 0.0 && off_diagonal == 0.0
                                  ? std::max(bound, 1.0)
-                                 : std::max(bound, 1.0 + off_diagonal / centre);
+                                 : std::max(bound, 1.0 + off_diagonal / center);
                    });
   MPI_Allreduce(MPI_IN_PLACE, &bound, 1, MPI_DOUBLE, MPI_MAX, PetscObjectComm((PetscObject)da));
   return bound;
 }
 
 torch::Tensor
-foldedDiagonal(const std::vector<FDStencilEntry> & stencil,
+foldedDiagonal(const Stencil & stencil,
                unsigned int dim,
                const std::array<int64_t, 3> & n,
                const std::array<bool, 3> & periodic,
@@ -647,7 +639,7 @@ foldedDiagonal(const std::vector<FDStencilEntry> & stencil,
 }
 
 Mat
-createStencilMatrix(DM da, const std::vector<FDStencilEntry> & stencil)
+createStencilMatrix(DM da, const Stencil & stencil)
 {
   const MPI_Comm comm = PetscObjectComm((PetscObject)da);
 
@@ -682,11 +674,8 @@ createStencilMatrix(DM da, const std::vector<FDStencilEntry> & stencil)
   FaceGhosts unit_faces;
   for (auto & ab : unit_faces.ab)
     ab = {0.0, 1.0};
-  auto columns = stencil;
-  for (auto & entry : columns)
-    entry.field = torch::Tensor();
   assembleStencilOperator(
-      da, columns, 1.0, unit_faces, std::vector<Real>(info.dim, 1.0), preallocator);
+      da, stencil.withoutFields(), 1.0, unit_faces, std::vector<Real>(info.dim, 1.0), preallocator);
 
   // preallocate exactly those columns and insert zeros there; any other column is an error
   PetscCallAbort(comm, MatPreallocatorPreallocate(preallocator, PETSC_TRUE, B));
@@ -751,10 +740,10 @@ ownedWithHalo(DM da, Vec v)
 }
 
 Mat
-cellCentredInterpolation(DM coarse,
-                         DM fine,
-                         const FaceGhosts & faces,
-                         const std::vector<Real> & h_coarse)
+cellCenteredInterpolation(DM coarse,
+                          DM fine,
+                          const FaceGhosts & faces,
+                          const std::vector<Real> & h_coarse)
 {
   const MPI_Comm comm = PetscObjectComm((PetscObject)fine);
   const auto fine_info = getInfo(fine);
@@ -829,7 +818,7 @@ cellCentredInterpolation(DM coarse,
       for (PetscInt i = start[0]; i < start[0] + size[0]; ++i, ++row)
       {
         const std::array<PetscInt, 3> f{{i, j, k}};
-        // tensor product of the per-axis parent and neighbour weights; a neighbour
+        // tensor product of the per-axis parent and neighbor weights; a neighbor
         // outside a boundary face is the coarse ghost, factor * parent, so its weight
         // goes to the parent
         for (const auto e : make_range(entries))
@@ -839,16 +828,16 @@ cellCentredInterpolation(DM coarse,
           for (const auto a : make_range(dim))
           {
             const PetscInt parent = f[a] / 2;
-            const bool neighbour = (e >> a) & 1;
-            c[a] = neighbour ? (f[a] % 2 ? parent + 1 : parent - 1) : parent;
-            w *= neighbour ? 0.25 : 0.75;
+            const bool neighbor = (e >> a) & 1;
+            c[a] = neighbor ? (f[a] % 2 ? parent + 1 : parent - 1) : parent;
+            w *= neighbor ? 0.25 : 0.75;
             w *=
                 foldIndex(c[a], coarse_info.M[a], periodic[a], faces, marlinAxis(dim, a), h_coarse);
           }
           cols[e] = global_column(c);
           vals[e] = w;
         }
-        // folded neighbours share the parent's column
+        // folded neighbors share the parent's column
         PetscCallAbort(comm,
                        MatSetValues(P, 1, &row, entries, cols.data(), vals.data(), ADD_VALUES));
       }

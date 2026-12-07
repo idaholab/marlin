@@ -59,7 +59,7 @@ LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParame
   // plain BGK (no projection, constant tau) is a single lerp and needs no fneq buffer
   if (!(coll_dyn == 0 && !_projection && !_is_dynamic_relaxation))
     _fneq = torch::zeros(
-        {_shape_with_ghost[0], _shape_with_ghost[1], _shape_with_ghost[2], _stencil._q},
+        {_shape_with_ghost[0], _shape_with_ghost[1], _shape_with_ghost[2], _lattice._q},
         MooseTensor::floatTensorOptions());
 
   const int64_t N = _shape_with_ghost[0] * _shape_with_ghost[1] * _shape_with_ghost[2];
@@ -67,12 +67,12 @@ LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParame
   // Hermite Pre-allocations
   if (_projection)
   {
-    torch::Tensor e_xyz = torch::stack({_stencil._ex, _stencil._ey, _stencil._ez}, 0)
+    torch::Tensor e_xyz = torch::stack({_lattice._ex, _lattice._ey, _lattice._ez}, 0)
                               .to(MooseTensor::floatTensorOptions());
-    _C_mat = (e_xyz.t().unsqueeze(2) * e_xyz.t().unsqueeze(1)).view({_stencil._q, 9});
+    _C_mat = (e_xyz.t().unsqueeze(2) * e_xyz.t().unsqueeze(1)).view({_lattice._q, 9});
     auto identity_flat = torch::eye(3, MooseTensor::floatTensorOptions()).flatten().unsqueeze(0);
     torch::Tensor H2 = _C_mat / _lb_problem._cs2 - identity_flat;
-    _P_mat = ((1.0 / (2.0 * _lb_problem._cs2)) * _stencil._weights.unsqueeze(0) * H2.t()).clone();
+    _P_mat = ((1.0 / (2.0 * _lb_problem._cs2)) * _lattice._weights.unsqueeze(0) * H2.t()).clone();
 
     _pi_neq_flat = torch::empty({N, 9}, MooseTensor::floatTensorOptions());
   }
@@ -80,12 +80,12 @@ LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParame
   // MRT Pre-allocations
   if (coll_dyn == 1 || coll_dyn == 3)
   {
-    _m_neq_flat = torch::empty({N, _stencil._q}, MooseTensor::floatTensorOptions());
+    _m_neq_flat = torch::empty({N, _lattice._q}, MooseTensor::floatTensorOptions());
 
     if (!_is_dynamic_relaxation && coll_dyn == 1)
     {
       computeGlobalRelaxationMatrix();
-      auto MSM = torch::mm(torch::mm(_stencil._M_inv, _global_relaxation_matrix), _stencil._M);
+      auto MSM = torch::mm(torch::mm(_lattice._M_inv, _global_relaxation_matrix), _lattice._M);
       _MSM_t = MSM.t().clone();
     }
   }
@@ -93,23 +93,23 @@ LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParame
   // Smagorinsky Pre-allocations
   if (coll_dyn == 2 || coll_dyn == 3)
   {
-    int Q = _stencil._q;
+    int Q = _lattice._q;
     int64_t nz = _shape_with_ghost[2];
     auto zeros_q = torch::zeros({Q}, MooseTensor::intTensorOptions());
     auto ones_q = torch::ones({Q}, MooseTensor::intTensorOptions());
 
     auto ex_vec =
-        torch::stack({_stencil._ex, zeros_q, zeros_q}, 1).to(MooseTensor::floatTensorOptions());
+        torch::stack({_lattice._ex, zeros_q, zeros_q}, 1).to(MooseTensor::floatTensorOptions());
     auto ey_vec =
-        torch::stack({zeros_q, _stencil._ey, zeros_q}, 1).to(MooseTensor::floatTensorOptions());
+        torch::stack({zeros_q, _lattice._ey, zeros_q}, 1).to(MooseTensor::floatTensorOptions());
 
     torch::Tensor ez_vec;
     if (nz == 1)
       ez_vec =
-          torch::stack({ones_q, zeros_q, _stencil._ez}, 1).to(MooseTensor::floatTensorOptions());
+          torch::stack({ones_q, zeros_q, _lattice._ez}, 1).to(MooseTensor::floatTensorOptions());
     else
       ez_vec =
-          torch::stack({zeros_q, zeros_q, _stencil._ez}, 1).to(MooseTensor::floatTensorOptions());
+          torch::stack({zeros_q, zeros_q, _lattice._ez}, 1).to(MooseTensor::floatTensorOptions());
 
     auto outer_products = (ex_vec.unsqueeze(2).unsqueeze(3) * ey_vec.unsqueeze(1).unsqueeze(3) *
                            ez_vec.unsqueeze(1).unsqueeze(2))
@@ -126,8 +126,8 @@ template <int coll_dyn>
 void
 LBMCollisionDynamicsTempl<coll_dyn>::HermiteRegularization()
 {
-  const int64_t N = _fneq.numel() / _stencil._q;
-  const int Q = _stencil._q;
+  const int64_t N = _fneq.numel() / _lattice._q;
+  const int Q = _lattice._q;
 
   auto f_flat = _f.view({N, Q});
   auto feq_flat = _feq.view({N, Q});
@@ -142,9 +142,9 @@ template <int coll_dyn>
 void
 LBMCollisionDynamicsTempl<coll_dyn>::computeRelaxationParameter()
 {
-  const int64_t N = _fneq.numel() / _stencil._q;
-  const int64_t N_owned = ownedView(_f).numel() / _stencil._q;
-  const int Q = _stencil._q;
+  const int64_t N = _fneq.numel() / _lattice._q;
+  const int64_t N_owned = ownedView(_f).numel() / _lattice._q;
+  const int Q = _lattice._q;
 
   auto fneq_flat = _fneq.view({N, Q});
 
@@ -186,15 +186,15 @@ template <int coll_dyn>
 void
 LBMCollisionDynamicsTempl<coll_dyn>::computeLocalRelaxationMatrix()
 {
-  const int64_t N = _fneq.numel() / _stencil._q;
-  const int Q = _stencil._q;
+  const int64_t N = _fneq.numel() / _lattice._q;
+  const int Q = _lattice._q;
 
   // The relaxation matrix is diagonal, so only its diagonal is stored per node: [N, Q]
   if (!_local_relaxation_matrix.defined())
   {
-    _local_relaxation_matrix = _stencil._S.diagonal().unsqueeze(0).expand({N, Q}).contiguous();
-    for (int64_t sh_id = 0; sh_id < _stencil._id_kinematic_visc.size(0); sh_id++)
-      _kinematic_visc_ids.push_back(_stencil._id_kinematic_visc[sh_id].template item<int64_t>());
+    _local_relaxation_matrix = _lattice._S.diagonal().unsqueeze(0).expand({N, Q}).contiguous();
+    for (int64_t sh_id = 0; sh_id < _lattice._id_kinematic_visc.size(0); sh_id++)
+      _kinematic_visc_ids.push_back(_lattice._id_kinematic_visc[sh_id].template item<int64_t>());
   }
 
   auto inv_tau_flat = torch::reciprocal(_local_relaxation_parameter.view({N}));
@@ -209,8 +209,8 @@ LBMCollisionDynamicsTempl<coll_dyn>::computeGlobalRelaxationMatrix()
 {
   if (_lb_problem.getTotalSteps() == 0)
   {
-    _global_relaxation_matrix = _stencil._S.clone();
-    _global_relaxation_matrix.index_put_({_stencil._id_kinematic_visc, _stencil._id_kinematic_visc},
+    _global_relaxation_matrix = _lattice._S.clone();
+    _global_relaxation_matrix.index_put_({_lattice._id_kinematic_visc, _lattice._id_kinematic_visc},
                                          1.0 / _tau_0);
   }
 }
@@ -230,10 +230,10 @@ LBMCollisionDynamicsTempl<0>::BGKDynamics()
   else
   {
     torch::add_out(_u, _feq, _fneq);
-    const int64_t N = _u.numel() / _stencil._q;
+    const int64_t N = _u.numel() / _lattice._q;
     auto tau_flat = _tau_tensor.view({N, 1});
-    auto u_flat = _u.view({N, _stencil._q});
-    auto fneq_flat = _fneq.view({N, _stencil._q});
+    auto u_flat = _u.view({N, _lattice._q});
+    auto fneq_flat = _fneq.view({N, _lattice._q});
 
     u_flat.addcdiv_(fneq_flat, tau_flat, /*value=*/-1.0);
   }
@@ -246,8 +246,8 @@ template <>
 void
 LBMCollisionDynamicsTempl<1>::MRTDynamics()
 {
-  const int64_t N = _fneq.numel() / _stencil._q;
-  const int Q = _stencil._q;
+  const int64_t N = _fneq.numel() / _lattice._q;
+  const int Q = _lattice._q;
 
   auto fneq_flat = _fneq.view({N, Q});
   auto u_flat = _u.view({N, Q});
@@ -268,11 +268,11 @@ LBMCollisionDynamicsTempl<1>::MRTDynamics()
       torch::add_out(_u, _feq, _fneq);
     else
       _u.copy_(_f);
-    torch::mm_out(_m_neq_flat, fneq_flat, _stencil._M.t());
+    torch::mm_out(_m_neq_flat, fneq_flat, _lattice._M.t());
     _m_neq_flat.mul_(_input_relaxation_matrix.view({N, Q}));
-    // u_flat.addmm_(_m_neq_flat, _stencil._M_inv.t(), /*beta=*/1.0, /*alpha=*/-1.0);
+    // u_flat.addmm_(_m_neq_flat, _lattice._M_inv.t(), /*beta=*/1.0, /*alpha=*/-1.0);
     // fneq is no longer needed, reuse it for the correction instead of allocating
-    torch::mm_out(fneq_flat, _m_neq_flat, _stencil._M_inv.t());
+    torch::mm_out(fneq_flat, _m_neq_flat, _lattice._M_inv.t());
     u_flat.sub_(fneq_flat);
   }
 
@@ -308,12 +308,12 @@ LBMCollisionDynamicsTempl<3>::SmagorinskyMRTDynamics()
   computeRelaxationParameter();
   computeLocalRelaxationMatrix();
 
-  const int64_t N = _fneq.numel() / _stencil._q;
-  const int Q = _stencil._q;
+  const int64_t N = _fneq.numel() / _lattice._q;
+  const int Q = _lattice._q;
 
   auto fneq_flat = _fneq.view({N, Q});
 
-  torch::mm_out(_m_neq_flat, fneq_flat, _stencil._M.t());
+  torch::mm_out(_m_neq_flat, fneq_flat, _lattice._M.t());
 
   // diagonal relaxation matrix: relax every moment with its own (local) rate
   _m_neq_flat.mul_(_local_relaxation_matrix);
@@ -323,9 +323,9 @@ LBMCollisionDynamicsTempl<3>::SmagorinskyMRTDynamics()
     torch::add_out(_u, _feq, _fneq);
   else
     _u.copy_(_f);
-  // _u.view({N, Q}).addmm_(_m_neq_flat, _stencil._M_inv.t(), /*beta=*/1.0, /*alpha=*/-1.0);
+  // _u.view({N, Q}).addmm_(_m_neq_flat, _lattice._M_inv.t(), /*beta=*/1.0, /*alpha=*/-1.0);
   // fneq is no longer needed, reuse it for the correction instead of allocating
-  torch::mm_out(fneq_flat, _m_neq_flat, _stencil._M_inv.t());
+  torch::mm_out(fneq_flat, _m_neq_flat, _lattice._M_inv.t());
   _u.view({N, Q}).sub_(fneq_flat);
 
   _u_owned = ownedView(_u);

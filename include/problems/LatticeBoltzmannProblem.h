@@ -10,7 +10,7 @@
 
 #include "TensorProblem.h"
 
-class LatticeBoltzmannStencilBase;
+class Lattice;
 
 /**
  * Problem object for solving lattice Boltzmann problems
@@ -32,11 +32,11 @@ public:
   // main loop
   void execute(const ExecFlagType & exec_type) override;
 
-  void addStencil(const std::string & stencil_name,
+  void addLattice(const std::string & lattice_type,
                   const std::string & name,
                   InputParameters & parameters);
 
-  const LatticeBoltzmannStencilBase & getStencil() const { return *_stencil; }
+  const Lattice & getLattice() const { return *_lattice; }
 
   const int & getTotalSteps() const { return _t_total; }
 
@@ -80,8 +80,8 @@ protected:
   std::vector<int64_t> _shape_extended;
   std::vector<int64_t> _shape_extended_to_q;
 
-  /// LBM stencils object
-  std::shared_ptr<LatticeBoltzmannStencilBase> _stencil;
+  /// LBM lattice (velocity set)
+  std::shared_ptr<Lattice> _lattice;
 
   /// bc objects
   TensorComputeList _bcs;
@@ -95,8 +95,8 @@ protected:
   const Real _A_1 = 0.6;
   const Real _A_2 = 0.9;
 
-  /// used to restrict construction of lbm stencils to only one
-  unsigned int _stencil_counter = 0;
+  /// used to restrict construction of LBM lattices to only one
+  unsigned int _lattice_counter = 0;
 
   /// total number of time steps taken
   int _t_total = 0;

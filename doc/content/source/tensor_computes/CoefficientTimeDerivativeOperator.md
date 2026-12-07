@@ -5,7 +5,7 @@
 ## Overview
 
 The time derivative term $a \, \partial u / \partial t$ of an
-[ImplicitFDSolver](ImplicitFDSolver.md) field, with a cell-centred [!param](/TensorComputes/Solve/CoefficientTimeDerivativeOperator/coefficient) buffer
+[ImplicitFDSolver](ImplicitFDSolver.md) field, with a cell-centered [!param](/TensorComputes/Solve/CoefficientTimeDerivativeOperator/coefficient) buffer
 $a \geq 0$. It is [TimeDerivativeOperator](TimeDerivativeOperator.md) with each row multiplied
 by $a$: with the weights $w_0, w_1, w_2$ of the step (backward Euler, or variable-step BDF2 with
 `order = 2`) the action is $a \, w_0 u / \Delta t$ and the right-hand side contribution is

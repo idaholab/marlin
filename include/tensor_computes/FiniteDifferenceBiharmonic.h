@@ -9,6 +9,7 @@
 
 #include "TensorOperator.h"
 #include "LinearFDOperator.h"
+#include "StencilKernel.h"
 
 /**
  * factor * Laplacian(Laplacian(u)) with the discrete Laplacian of
@@ -26,15 +27,13 @@ public:
 
   virtual void computeBuffer() override;
 
-  virtual std::vector<FDStencilEntry> stencilAt() const override;
-  virtual std::vector<FDStencilEntry>
-  stencilAt(const std::vector<Real> & grid_spacing) const override;
+  virtual void gridChanged() override;
+
+  /// factor * the Laplacian stencil composed with itself (one entry per offset)
+  virtual Stencil stencilAt() const override;
+  virtual Stencil stencilAt(const std::vector<Real> & grid_spacing) const override;
   virtual Definiteness definiteness() const override;
   virtual const std::string & inputBufferName() const override { return _input_name; }
-
-  /// the Laplacian stencil composed with itself, times factor (one entry per offset)
-  static std::vector<FDStencilEntry>
-  buildStencil(unsigned int dim, bool wide, const std::vector<Real> & grid_spacing, Real factor);
 
 protected:
   /// set _w_reflection and _two_stage from the boundary conditions of the input buffer
@@ -48,11 +47,11 @@ protected:
   const torch::Tensor & _u_in;
   /// prefactor
   const Real _factor;
-  /// convolution kernel of the stencil
-  torch::Tensor _kernel;
+  /// the composed stencil at the domain's grid spacing, applied matrix-free
+  StencilKernel _kernel;
   /// per face, the sign of the reflection that sets the ghosts of w = Laplacian(u) on this rank's
   /// domain faces: -1 for a Dirichlet face (Laplacian(u) = 0), +1 for a Neumann face
-  /// (dLaplacian(u)/dn = 0), 0 for none (periodic, a neighbouring rank, or another condition)
+  /// (dLaplacian(u)/dn = 0), 0 for none (periodic, a neighboring rank, or another condition)
   std::vector<int> _w_reflection;
   /// apply the Laplacian twice with the w ghosts above (3-point stencil with such faces only)
   bool _two_stage;

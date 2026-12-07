@@ -54,17 +54,17 @@ TimeDerivativeOperator::computeBuffer()
   _u = _u_in / (_tensor_problem.subDt() / _w0);
 }
 
-std::vector<FDStencilEntry>
+Stencil
 TimeDerivativeOperator::stencilAt() const
 {
   return stencilAt({});
 }
 
-std::vector<FDStencilEntry>
+Stencil
 TimeDerivativeOperator::stencilAt(const std::vector<Real> & /*grid_spacing*/) const
 {
-  // a single centre entry, independent of the grid spacing
-  return {{std::vector<int>(_dim, 0), _w0 / _tensor_problem.subDt(), {}}};
+  // a single center entry, independent of the grid spacing
+  return Stencil::pointStencil(_dim, _w0 / _tensor_problem.subDt());
 }
 
 torch::Tensor

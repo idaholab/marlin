@@ -8,7 +8,7 @@
 
 #include "LBMTensorBuffer.h"
 #include "DomainAction.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 #include "LatticeBoltzmannProblem.h"
 
 #ifdef LIBMESH_HAVE_HDF5
@@ -39,7 +39,7 @@ LBMTensorBuffer::LBMTensorBuffer(const InputParameters & parameters)
     _buffer_type(getParam<std::string>("buffer_type")),
     _lb_problem(dynamic_cast<LatticeBoltzmannProblem &>(
         *getCheckedPointerParam<TensorProblem *>("_tensor_problem"))),
-    _stencil(_lb_problem.getStencil())
+    _lattice(_lb_problem.getLattice())
 {
 }
 
@@ -48,7 +48,7 @@ LBMTensorBuffer::init()
 {
   int64_t dimension = 0;
   if (_buffer_type == "df")
-    dimension = _stencil._q;
+    dimension = _lattice._q;
   else if (_buffer_type == "mv")
     dimension = _domain.getDim();
   else if (_buffer_type == "ms")

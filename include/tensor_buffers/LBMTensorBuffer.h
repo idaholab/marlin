@@ -10,7 +10,7 @@
 
 #include "PlainTensorBuffer.h"
 
-class LatticeBoltzmannStencilBase;
+class Lattice;
 class LatticeBoltzmannProblem;
 
 /**
@@ -31,5 +31,5 @@ public:
 protected:
   const std::string _buffer_type;
   LatticeBoltzmannProblem & _lb_problem;
-  const LatticeBoltzmannStencilBase & _stencil;
+  const Lattice & _lattice;
 };

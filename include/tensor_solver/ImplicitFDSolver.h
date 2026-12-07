@@ -59,7 +59,7 @@ protected:
     /// right-hand side and solution, wrapping the solver's tensors
     Vec b = nullptr, x = nullptr;
     /// fine stencil the coarse levels were last assembled from
-    std::vector<FDStencilEntry> assembled_stencil;
+    Stencil assembled_stencil;
     /// MatMult context of the shell
     ImplicitFDSolver * solver = nullptr;
     Field * field = nullptr;
@@ -92,7 +92,7 @@ protected:
     torch::Tensor _rhs_old;
     /// the fine stencil of sum_i A_i, built once per field solve (solveField) and read by the
     /// Jacobi diagonal and the coarse-level assembly within it
-    std::vector<FDStencilEntry> _stencil;
+    Stencil _stencil;
     /// the inactive cells of the current solve (zero row, zero right-hand side), undefined if
     /// there are none, and the scale of the identity rows the Krylov solve gives them
     torch::Tensor _inactive;

@@ -11,7 +11,7 @@
 #include "TensorSolver.h"
 
 class LatticeBoltzmannProblem;
-class LatticeBoltzmannStencilBase;
+class Lattice;
 
 /**
  * LBM Stream object
@@ -27,7 +27,7 @@ public:
 
 protected:
   LatticeBoltzmannProblem & _lb_problem;
-  const LatticeBoltzmannStencilBase & _stencil;
+  const Lattice & _lattice;
 
   virtual void substep() override {};
 

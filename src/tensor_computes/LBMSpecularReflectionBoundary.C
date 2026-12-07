@@ -9,7 +9,7 @@
 #include "LBMSpecularReflectionBoundary.h"
 #include "LBMBoundaryCondition.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 #include <unordered_map>
 
@@ -111,7 +111,7 @@ LBMSpecularReflectionBoundary::LBMSpecularReflectionBoundary(const InputParamete
     _local_Knudsen_number(getInputBuffer("local_Knudsen_number", _radius)),
     _indices_built(false)
 {
-  if (_stencil._q != 9)
+  if (_lattice._q != 9)
     mooseError("LBMSpecularReflectionBoundary currently only supports D2Q9 stencils.");
 
   if (_lb_problem.isBinaryMedia())
@@ -155,8 +155,8 @@ LBMSpecularReflectionBoundary::buildSpecularIndices()
       for (int bit = 0; bit < 9; bit++)
       {
         int ic = D2Q9_TO_ENCODE_ORDER[bit];
-        int64_t ni = i + _stencil._ex[ic].item<int64_t>();
-        int64_t nj = j + _stencil._ey[ic].item<int64_t>();
+        int64_t ni = i + _lattice._ex[ic].item<int64_t>();
+        int64_t nj = j + _lattice._ey[ic].item<int64_t>();
 
         // ensure preiodicity in y direction
         nj = (nj <= -1) ? nj + ny_part : nj;
@@ -270,7 +270,7 @@ LBMSpecularReflectionBoundary::wallBoundary()
   auto r_entries = _r.index({ix, iy, iz});
 
   // Opposite directions for bounce-back
-  auto ic_opp = _stencil._op.index_select(0, ic);
+  auto ic_opp = _lattice._op.index_select(0, ic);
 
   // Gather incoming distributions: f_old[x, y, z, ic]
   auto f_incoming = _f_old[0].index({ix, iy, iz, ic});

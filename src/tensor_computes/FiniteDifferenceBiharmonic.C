@@ -7,12 +7,9 @@
 /**********************************************************************/
 
 #include "FiniteDifferenceBiharmonic.h"
-#include "FiniteDifferenceLaplacian.h"
 #include "TensorProblem.h"
 #include "TensorRobinBC.h"
 #include "DomainAction.h"
-
-#include <map>
 
 registerMooseObject("MarlinApp", FiniteDifferenceBiharmonic);
 
@@ -40,22 +37,14 @@ FiniteDifferenceBiharmonic::FiniteDifferenceBiharmonic(const InputParameters & p
     _factor(getParam<Real>("factor")),
     _two_stage(false)
 {
-  // convolution kernel from the stencil, offset o at kernel index o + radius; the grid
-  // spacing is fixed once the domain is set up, so it is built here, on the device
-  const int64_t radius = 2 * _laplacian_radius;
-  const int64_t ksize = 2 * radius + 1;
-  std::vector<int64_t> kernel_shape{1, 1};
-  kernel_shape.insert(kernel_shape.end(), _dim, ksize);
-  auto kernel = torch::zeros(kernel_shape, torch::TensorOptions().dtype(torch::kFloat64));
-  auto flat = kernel.view({-1});
-  for (const auto & entry : stencilAt())
-  {
-    int64_t index = 0;
-    for (const auto d : make_range(_dim))
-      index = index * ksize + entry.offset[d] + radius;
-    flat[index] = entry.coefficient;
-  }
-  _kernel = kernel.to(MooseTensor::floatTensorOptions());
+  gridChanged();
+}
+
+void
+FiniteDifferenceBiharmonic::gridChanged()
+{
+  _kernel = StencilKernel(
+      stencilAt(), StencilKernel::Method::CONVOLUTION, MooseTensor::floatTensorOptions());
 }
 
 void
@@ -108,16 +97,11 @@ FiniteDifferenceBiharmonic::computeBuffer()
     const auto laplacian = [this, &dx](const torch::Tensor & t)
     {
       const auto interior = [this, &t](unsigned int axis, int64_t shift)
-      {
-        auto b = t;
-        for (const auto d : make_range(_dim))
-          b = b.narrow(d, 1 + (d == axis ? shift : 0), t.size(d) - 2);
-        return b;
-      };
-      const auto centre = interior(0, 0);
-      auto result = torch::zeros_like(centre);
+      { return shiftedInterior(t, _dim, 1, axis, shift); };
+      const auto center = interior(0, 0);
+      auto result = torch::zeros_like(center);
       for (const auto d : make_range(_dim))
-        result += (interior(d, 1) - 2.0 * centre + interior(d, -1)) / (dx(d) * dx(d));
+        result += (interior(d, 1) - 2.0 * center + interior(d, -1)) / (dx(d) * dx(d));
       return result;
     };
 
@@ -144,23 +128,11 @@ FiniteDifferenceBiharmonic::computeBuffer()
     return;
   }
 
-  const int64_t radius = 2 * _laplacian_radius;
-  std::vector<int64_t> input_view{1, 1};
-  input_view.insert(input_view.end(), _u_in.sizes().begin(), _u_in.sizes().end());
-  // conv1d/2d/3d by dimension of the kernel
-  const auto result = at::convolution(_u_in.view(input_view),
-                                      _kernel,
-                                      {},
-                                      std::vector<int64_t>(_dim, 1),
-                                      std::vector<int64_t>(_dim, radius),
-                                      std::vector<int64_t>(_dim, 1),
-                                      false,
-                                      std::vector<int64_t>(_dim, 0),
-                                      1);
-  _u.copy_(result.view(_u.sizes()));
+  const int64_t halo = _tensor_problem.getMaxGhostLayer();
+  _kernel.apply(_u_in, halo, shiftedInterior(_u, _dim, halo, 0, 0));
 }
 
-std::vector<FDStencilEntry>
+Stencil
 FiniteDifferenceBiharmonic::stencilAt() const
 {
   const auto & grid_spacing = _domain.getGridSpacing();
@@ -170,10 +142,12 @@ FiniteDifferenceBiharmonic::stencilAt() const
   return stencilAt(dx);
 }
 
-std::vector<FDStencilEntry>
+Stencil
 FiniteDifferenceBiharmonic::stencilAt(const std::vector<Real> & grid_spacing) const
 {
-  return buildStencil(_dim, _laplacian_radius == 2, grid_spacing, _factor);
+  const auto laplacian =
+      Stencil::centralLaplacianStencil(_dim, 2 * _laplacian_radius + 1, grid_spacing, 1.0);
+  return laplacian.compose(laplacian).scaled(_factor);
 }
 
 LinearFDOperator::Definiteness
@@ -182,28 +156,4 @@ FiniteDifferenceBiharmonic::definiteness() const
   // the square of the symmetric periodic Laplacian is positive semidefinite with
   // the constants as its nullspace
   return _factor > 0.0 ? Definiteness::POSITIVE_SEMIDEFINITE : Definiteness::OTHER;
-}
-
-std::vector<FDStencilEntry>
-FiniteDifferenceBiharmonic::buildStencil(unsigned int dim,
-                                         bool wide,
-                                         const std::vector<Real> & grid_spacing,
-                                         Real factor)
-{
-  const auto laplacian = FiniteDifferenceLaplacian::buildStencil(dim, wide, grid_spacing, 1.0);
-
-  std::map<std::vector<int>, Real> composed;
-  for (const auto & a : laplacian)
-    for (const auto & b : laplacian)
-    {
-      std::vector<int> offset(dim);
-      for (const auto d : make_range(dim))
-        offset[d] = a.offset[d] + b.offset[d];
-      composed[offset] += a.coefficient * b.coefficient;
-    }
-
-  std::vector<FDStencilEntry> stencil;
-  for (const auto & [offset, coefficient] : composed)
-    stencil.push_back({offset, factor * coefficient, {}});
-  return stencil;
 }

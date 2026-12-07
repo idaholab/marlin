@@ -705,7 +705,7 @@ TensorProblem::checkBoundaryConditions() const
     bc->checkGhostLayers(ghost_layers, _domain.getGridSpacing()(d));
   }
 
-  // along a periodic axis the ghost layers come from the neighbouring rank's owned cells (or this
+  // along a periodic axis the ghost layers come from the neighboring rank's owned cells (or this
   // rank's own, without a split), which must be at least as many
   for (const auto & [buffer_name, ghost_layers] : _buffer_ghost_layers)
     for (const auto d : make_range(_dim))

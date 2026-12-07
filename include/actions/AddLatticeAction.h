@@ -8,16 +8,17 @@
 
 #pragma once
 
-#include "LatticeBoltzmannStencilBase.h"
+#include "MooseObjectAction.h"
 
 /**
- * 3-dimensional 27 velocity lattice configuration
+ * This class adds the LBM lattice object.
  */
 
-class LBMD3Q27 : public LatticeBoltzmannStencilBase
+class AddLatticeAction : public MooseObjectAction
 {
 public:
   static InputParameters validParams();
 
-  LBMD3Q27(const InputParameters & parameters);
+  AddLatticeAction(const InputParameters & parameters);
+  virtual void act() override;
 };

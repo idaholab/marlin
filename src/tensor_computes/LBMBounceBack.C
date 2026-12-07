@@ -8,7 +8,7 @@
 
 #include "LBMBounceBack.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 using namespace torch::indexing;
 
@@ -57,14 +57,14 @@ LBMBounceBack::LBMBounceBack(const InputParameters & parameters)
     if (dirs.size(0) > 0)
     {
       out_dirs = dirs.to(torch::kLong);
-      out_opps = _stencil._op.index_select(0, out_dirs).to(torch::kLong);
+      out_opps = _lattice._op.index_select(0, out_dirs).to(torch::kLong);
     }
   };
 
   // reuse these arrays with flipped assignments to maintain the original physics logic.
-  cache_dirs(_stencil._left, _left_dirs, _left_opp_dirs);
-  cache_dirs(_stencil._bottom, _bottom_dirs, _bottom_opp_dirs);
-  cache_dirs(_stencil._front, _front_dirs, _front_opp_dirs);
+  cache_dirs(_lattice._left, _left_dirs, _left_opp_dirs);
+  cache_dirs(_lattice._bottom, _bottom_dirs, _bottom_opp_dirs);
+  cache_dirs(_lattice._front, _front_dirs, _front_opp_dirs);
 
   if (_lb_problem.isBinaryMedia())
     maskBoundary();
@@ -155,7 +155,7 @@ LBMBounceBack::wallBoundary()
 
     // every bounced-back entry is read from the opposite direction
     _opposite_index = _boundary_index;
-    _opposite_index[3] = _stencil._op.to(torch::kLong).index_select(0, _boundary_index[3].tensor());
+    _opposite_index[3] = _lattice._op.to(torch::kLong).index_select(0, _boundary_index[3].tensor());
 
     // the media copy is not needed once the boundary entries are indexed
     _binary_mesh = torch::Tensor();

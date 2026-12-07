@@ -8,17 +8,16 @@
 
 #pragma once
 
-#include "MooseObjectAction.h"
+#include "Lattice.h"
 
 /**
- * This class adds LBM stencil object.
+ * 3-dimensional 19 velocity lattice configuration
  */
 
-class AddLBMStencilAction : public MooseObjectAction
+class LBMD3Q19 : public Lattice
 {
 public:
   static InputParameters validParams();
 
-  AddLBMStencilAction(const InputParameters & parameters);
-  virtual void act() override;
+  LBMD3Q19(const InputParameters & parameters);
 };

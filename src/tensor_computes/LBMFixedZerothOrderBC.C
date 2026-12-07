@@ -8,7 +8,7 @@
 
 #include "LBMFixedZerothOrderBC.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 using namespace torch::indexing;
 
@@ -67,16 +67,16 @@ LBMFixedZerothOrderBC::leftBoundaryD2Q9()
   auto velocity = torch::add(f3, f6).add_(f7).mul_(2.0).add_(f0).add_(f2).add_(f4);
   velocity.div_(-_value).add_(1.0);
 
-  int left_0 = _stencil.host().left[0];
-  int opp_0 = _stencil.host().op[left_0];
+  int left_0 = _lattice.host().left[0];
+  int opp_0 = _lattice.host().op[left_0];
 
   u_face.select(-1, left_0).copy_(f_face.select(-1, opp_0)).add_(velocity, 2.0 / 3.0 * _value);
 
-  for (unsigned int i = 1; i < _stencil._left.size(0); i++)
+  for (unsigned int i = 1; i < _lattice._left.size(0); i++)
   {
-    int left_i = _stencil.host().left[i];
-    int opp_i = _stencil.host().op[left_i];
-    double ey = _stencil.host().ey[left_i];
+    int left_i = _lattice.host().left[i];
+    int opp_i = _lattice.host().op[left_i];
+    double ey = _lattice.host().ey[left_i];
 
     auto update = f_face.select(-1, opp_i) - 0.5 * ey * (f2 - f4) + (1.0 / 6.0) * _value * velocity;
     u_face.select(-1, left_i).copy_(update);
@@ -86,7 +86,7 @@ LBMFixedZerothOrderBC::leftBoundaryD2Q9()
 void
 LBMFixedZerothOrderBC::leftBoundary()
 {
-  if (_stencil._q == 9)
+  if (_lattice._q == 9)
   {
     leftBoundaryD2Q9();
     return;
@@ -95,25 +95,25 @@ LBMFixedZerothOrderBC::leftBoundary()
   auto f_face = _f_owned.select(0, 0);
   auto u_face = _u_owned.select(0, 0);
 
-  auto safe_neutral_x = (-_stencil._neutral_x).remainder(_stencil._q);
+  auto safe_neutral_x = (-_lattice._neutral_x).remainder(_lattice._q);
   auto f_neutral = f_face.index_select(-1, safe_neutral_x).sum(-1);
-  auto f_right = f_face.index_select(-1, _stencil._right).sum(-1);
+  auto f_right = f_face.index_select(-1, _lattice._right).sum(-1);
 
   auto velocity = (f_neutral + 2.0 * f_right).div_(-_value).add_(1.0);
 
-  int left_0 = _stencil.host().left[0];
-  int right_0 = _stencil.host().right[0];
-  double w_left_0 = _stencil.host().weights[left_0];
+  int left_0 = _lattice.host().left[0];
+  int right_0 = _lattice.host().right[0];
+  double w_left_0 = _lattice.host().weights[left_0];
 
   u_face.select(-1, left_0)
       .copy_(f_face.select(-1, right_0))
       .add_(velocity, 2.0 * w_left_0 / _lb_problem._cs2 * _value);
 
-  for (unsigned int i = 1; i < _stencil._left.size(0); i++)
+  for (unsigned int i = 1; i < _lattice._left.size(0); i++)
   {
-    int left_i = _stencil.host().left[i];
-    int right_i = _stencil.host().right[i];
-    double w_left_i = _stencil.host().weights[left_i];
+    int left_i = _lattice.host().left[i];
+    int right_i = _lattice.host().right[i];
+    double w_left_i = _lattice.host().weights[left_i];
 
     u_face.select(-1, left_i)
         .copy_(f_face.select(-1, right_i))
@@ -137,16 +137,16 @@ LBMFixedZerothOrderBC::rightBoundaryD2Q9()
   auto velocity = torch::add(f1, f5).add_(f8).mul_(2.0).add_(f0).add_(f2).add_(f4);
   velocity.div_(_value).sub_(1.0);
 
-  int left_0 = _stencil.host().left[0];
-  int opp_0 = _stencil.host().op[left_0];
+  int left_0 = _lattice.host().left[0];
+  int opp_0 = _lattice.host().op[left_0];
 
   u_face.select(-1, opp_0).copy_(f_face.select(-1, left_0)).add_(velocity, -2.0 / 3.0 * _value);
 
-  for (unsigned int i = 1; i < _stencil._left.size(0); i++)
+  for (unsigned int i = 1; i < _lattice._left.size(0); i++)
   {
-    int left_i = _stencil.host().left[i];
-    int opp_i = _stencil.host().op[left_i];
-    double ey_opp = _stencil.host().ey[opp_i];
+    int left_i = _lattice.host().left[i];
+    int opp_i = _lattice.host().op[left_i];
+    double ey_opp = _lattice.host().ey[opp_i];
 
     auto update =
         f_face.select(-1, left_i) + 0.5 * ey_opp * (f4 - f2) - (1.0 / 6.0) * _value * velocity;
@@ -157,7 +157,7 @@ LBMFixedZerothOrderBC::rightBoundaryD2Q9()
 void
 LBMFixedZerothOrderBC::rightBoundary()
 {
-  if (_stencil._q == 9)
+  if (_lattice._q == 9)
   {
     rightBoundaryD2Q9();
     return;
@@ -166,25 +166,25 @@ LBMFixedZerothOrderBC::rightBoundary()
   auto f_face = _f_owned.select(0, _shape[0] - 1);
   auto u_face = _u_owned.select(0, _shape[0] - 1);
 
-  auto safe_neutral_x = (-_stencil._neutral_x).remainder(_stencil._q);
+  auto safe_neutral_x = (-_lattice._neutral_x).remainder(_lattice._q);
   auto f_neutral = f_face.index_select(-1, safe_neutral_x).sum(-1);
-  auto f_left = f_face.index_select(-1, _stencil._left).sum(-1);
+  auto f_left = f_face.index_select(-1, _lattice._left).sum(-1);
 
   auto velocity = (f_neutral + 2.0 * f_left).div_(_value).sub_(1.0);
 
-  int right_0 = _stencil.host().right[0];
-  int left_0 = _stencil.host().left[0];
-  double w_right_0 = _stencil.host().weights[right_0];
+  int right_0 = _lattice.host().right[0];
+  int left_0 = _lattice.host().left[0];
+  double w_right_0 = _lattice.host().weights[right_0];
 
   u_face.select(-1, right_0)
       .copy_(f_face.select(-1, left_0))
       .add_(velocity, -2.0 * w_right_0 / _lb_problem._cs2 * _value);
 
-  for (unsigned int i = 1; i < _stencil._right.size(0); i++)
+  for (unsigned int i = 1; i < _lattice._right.size(0); i++)
   {
-    int right_i = _stencil.host().right[i];
-    int left_i = _stencil.host().left[i];
-    double w_right_i = _stencil.host().weights[right_i];
+    int right_i = _lattice.host().right[i];
+    int left_i = _lattice.host().left[i];
+    double w_right_i = _lattice.host().weights[right_i];
 
     u_face.select(-1, right_i)
         .copy_(f_face.select(-1, left_i))
@@ -208,16 +208,16 @@ LBMFixedZerothOrderBC::bottomBoundaryD2Q9()
   auto velocity = torch::add(f4, f7).add_(f8).mul_(2.0).add_(f0).add_(f1).add_(f3);
   velocity.div_(-_value).add_(1.0);
 
-  int bot_0 = _stencil.host().bottom[0];
-  int opp_0 = _stencil.host().op[bot_0];
+  int bot_0 = _lattice.host().bottom[0];
+  int opp_0 = _lattice.host().op[bot_0];
 
   u_face.select(-1, bot_0).copy_(f_face.select(-1, opp_0)).add_(velocity, 2.0 / 3.0 * _value);
 
-  for (unsigned int i = 1; i < _stencil._bottom.size(0); i++)
+  for (unsigned int i = 1; i < _lattice._bottom.size(0); i++)
   {
-    int bot_i = _stencil.host().bottom[i];
-    int opp_i = _stencil.host().op[bot_i];
-    double ex = _stencil.host().ex[bot_i];
+    int bot_i = _lattice.host().bottom[i];
+    int opp_i = _lattice.host().op[bot_i];
+    double ex = _lattice.host().ex[bot_i];
 
     auto update = f_face.select(-1, opp_i) - 0.5 * ex * (f1 - f3) + (1.0 / 6.0) * _value * velocity;
     u_face.select(-1, bot_i).copy_(update);
@@ -227,7 +227,7 @@ LBMFixedZerothOrderBC::bottomBoundaryD2Q9()
 void
 LBMFixedZerothOrderBC::bottomBoundary()
 {
-  if (_stencil._q == 9)
+  if (_lattice._q == 9)
     bottomBoundaryD2Q9();
   else
     mooseError("Bottom boundary is not implemented, but it can be replaced by any other boundary "
@@ -250,16 +250,16 @@ LBMFixedZerothOrderBC::topBoundaryD2Q9()
   auto velocity = torch::add(f2, f5).add_(f6).mul_(2.0).add_(f0).add_(f1).add_(f3);
   velocity.div_(_value).sub_(1.0);
 
-  int bot_0 = _stencil.host().bottom[0];
-  int opp_0 = _stencil.host().op[bot_0];
+  int bot_0 = _lattice.host().bottom[0];
+  int opp_0 = _lattice.host().op[bot_0];
 
   u_face.select(-1, opp_0).copy_(f_face.select(-1, bot_0)).add_(velocity, -2.0 / 3.0 * _value);
 
-  for (unsigned int i = 1; i < _stencil._bottom.size(0); i++)
+  for (unsigned int i = 1; i < _lattice._bottom.size(0); i++)
   {
-    int bot_i = _stencil.host().bottom[i];
-    int opp_i = _stencil.host().op[bot_i];
-    double ex_opp = _stencil.host().ex[opp_i];
+    int bot_i = _lattice.host().bottom[i];
+    int opp_i = _lattice.host().op[bot_i];
+    double ex_opp = _lattice.host().ex[opp_i];
 
     auto update =
         f_face.select(-1, bot_i) + 0.5 * ex_opp * (f3 - f1) - (1.0 / 6.0) * _value * velocity;
@@ -270,7 +270,7 @@ LBMFixedZerothOrderBC::topBoundaryD2Q9()
 void
 LBMFixedZerothOrderBC::topBoundary()
 {
-  if (_stencil._q == 9)
+  if (_lattice._q == 9)
     topBoundaryD2Q9();
   else
     mooseError("Top boundary is not implemented, but it can be replaced by any other boundary by "

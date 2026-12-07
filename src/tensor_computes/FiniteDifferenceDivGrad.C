@@ -8,6 +8,7 @@
 
 #include "FiniteDifferenceDivGrad.h"
 #include "DomainAction.h"
+#include "StencilKernel.h"
 
 registerMooseObject("MarlinApp", FiniteDifferenceDivGrad);
 
@@ -17,7 +18,7 @@ FiniteDifferenceDivGrad::validParams()
   InputParameters params = TensorOperator<torch::Tensor>::validParams();
   params.addRequiredParam<TensorInputBufferName>("input", "The input buffer u");
   params.addRequiredParam<TensorInputBufferName>("coefficient",
-                                                 "The cell-centred coefficient buffer D");
+                                                 "The cell-centered coefficient buffer D");
   params.addParam<Real>("factor", 1, "Pre-factor for div(D grad u)");
   MooseEnum face_mean("harmonic arithmetic", "harmonic");
   params.addParam<MooseEnum>(
@@ -26,7 +27,7 @@ FiniteDifferenceDivGrad::validParams()
       "Mean of the two cells' D on a face: harmonic (exact for a jump in D on a cell face, "
       "requires D_i D_j > 0) or arithmetic (for a D that can reach zero).");
   params.addClassDescription(
-      "Computes div(D grad u) for a cell-centred coefficient D using finite differences.");
+      "Computes div(D grad u) for a cell-centered coefficient D using finite differences.");
   return params;
 }
 
@@ -53,18 +54,13 @@ FiniteDifferenceDivGrad::realSpaceComputeBuffer()
 torch::Tensor
 FiniteDifferenceDivGrad::ownedBlock(const torch::Tensor & t, unsigned int axis, int64_t shift) const
 {
-  const auto halo = int64_t(_tensor_problem.getMaxGhostLayer());
-  const auto & owned = _domain.getLocalGridSize();
-  auto block = t;
-  for (const auto d : make_range(_dim))
-    block = block.narrow(d, halo + (d == axis ? shift : 0), owned[d]);
-  return block;
+  return shiftedInterior(t, _dim, _tensor_problem.getMaxGhostLayer(), axis, shift);
 }
 
 void
 FiniteDifferenceDivGrad::exchangeCoefficient() const
 {
-  // As face data: the halo along every axis (_dim is no axis) from the neighbouring ranks and
+  // As face data: the halo along every axis (_dim is no axis) from the neighboring ranks and
   // periodic images, and the nearest owned value on a domain face, which is D_0 there.
   _tensor_problem.exchangeGhostLayers(_coefficient_name, 1, int(_dim));
 }
@@ -136,7 +132,7 @@ FiniteDifferenceDivGrad::computeBuffer()
   ownedBlock(_u).copy_(_factor * result);
 }
 
-std::vector<FDStencilEntry>
+Stencil
 FiniteDifferenceDivGrad::stencilAt() const
 {
   const auto & grid_spacing = _domain.getGridSpacing();
@@ -146,7 +142,7 @@ FiniteDifferenceDivGrad::stencilAt() const
   return stencilAt(dx);
 }
 
-std::vector<FDStencilEntry>
+Stencil
 FiniteDifferenceDivGrad::stencilAt(const std::vector<Real> & grid_spacing) const
 {
   // the fields are on this rank's owned block of the fine grid
@@ -175,22 +171,22 @@ FiniteDifferenceDivGrad::ownedCoefficient() const
   return ownedBlock(_coefficient);
 }
 
-std::vector<FDStencilEntry>
+Stencil
 FiniteDifferenceDivGrad::stencilFromCoefficient(const torch::Tensor & D,
                                                 const std::vector<Real> & grid_spacing) const
 {
   return buildStencil(D, grid_spacing, _factor, _harmonic);
 }
 
-std::vector<FDStencilEntry>
+Stencil
 FiniteDifferenceDivGrad::buildStencil(const torch::Tensor & D,
                                       const std::vector<Real> & grid_spacing,
                                       Real factor,
                                       bool harmonic)
 {
   const auto dim = unsigned(D.dim());
-  std::vector<FDStencilEntry> stencil;
-  torch::Tensor centre;
+  Stencil stencil(dim);
+  torch::Tensor center;
   for (const auto d : make_range(dim))
   {
     const auto [D_lower, D_upper] = faceCoefficients(D, d, harmonic);
@@ -198,12 +194,12 @@ FiniteDifferenceDivGrad::buildStencil(const torch::Tensor & D,
     std::vector<int> lower(dim, 0), upper(dim, 0);
     lower[d] = -1;
     upper[d] = 1;
-    stencil.push_back({lower, factor / h2, D_lower.contiguous()});
-    stencil.push_back({upper, factor / h2, D_upper.contiguous()});
-    const auto axis_centre = -(D_lower + D_upper) / h2;
-    centre = centre.defined() ? centre + axis_centre : axis_centre;
+    stencil.add(lower, factor / h2, D_lower.contiguous());
+    stencil.add(upper, factor / h2, D_upper.contiguous());
+    const auto axis_center = -(D_lower + D_upper) / h2;
+    center = center.defined() ? center + axis_center : axis_center;
   }
-  stencil.push_back({std::vector<int>(dim, 0), factor, centre.contiguous()});
+  stencil.add(std::vector<int>(dim, 0), factor, center.contiguous());
   return stencil;
 }
 

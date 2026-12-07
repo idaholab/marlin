@@ -27,9 +27,8 @@ public:
 
   virtual void computeBuffer() override;
 
-  virtual std::vector<FDStencilEntry> stencilAt() const override;
-  virtual std::vector<FDStencilEntry>
-  stencilAt(const std::vector<Real> & grid_spacing) const override;
+  virtual Stencil stencilAt() const override;
+  virtual Stencil stencilAt(const std::vector<Real> & grid_spacing) const override;
   virtual Definiteness definiteness() const override { return Definiteness::POSITIVE_DEFINITE; }
   virtual const std::string & inputBufferName() const override { return _input_name; }
 

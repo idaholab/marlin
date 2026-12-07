@@ -19,7 +19,7 @@ amplitude = '${Ny}/100.0'
   periodic_directions = 'X Y'
 []
 
-[Stencil]
+[Lattice]
   [d2q9]
     type = LBMD2Q9
   []

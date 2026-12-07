@@ -8,7 +8,7 @@
 
 #include "LBMConvectiveOutflow.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 #include "DomainAction.h"
 
 using namespace torch::indexing;

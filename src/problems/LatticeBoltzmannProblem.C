@@ -7,7 +7,7 @@
 /**********************************************************************/
 
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 #include "TensorSolver.h"
 #include "TensorOperatorBase.h"
@@ -231,18 +231,18 @@ LatticeBoltzmannProblem::addTensorBoundaryCondition(const std::string & compute_
 }
 
 void
-LatticeBoltzmannProblem::addStencil(const std::string & stencil_name,
+LatticeBoltzmannProblem::addLattice(const std::string & lattice_type,
                                     const std::string & name,
                                     InputParameters & parameters)
 {
-  if (_stencil_counter > 0)
-    mooseError("Problem object LatticeBoltzmannProblem can only have one stencil");
+  if (_lattice_counter > 0)
+    mooseError("Problem object LatticeBoltzmannProblem can only have one lattice");
   // Create the object
-  _stencil = _factory.create<LatticeBoltzmannStencilBase>(stencil_name, name, parameters, 0);
-  _stencil_counter++;
-  logAdd("LatticeBoltzmannStencilBase", name, stencil_name, parameters);
+  _lattice = _factory.create<Lattice>(lattice_type, name, parameters, 0);
+  _lattice_counter++;
+  logAdd("Lattice", name, lattice_type, parameters);
 
-  _shape_extended_to_q.push_back(_stencil->_q);
+  _shape_extended_to_q.push_back(_lattice->_q);
 }
 
 void

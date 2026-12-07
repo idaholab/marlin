@@ -14,7 +14,7 @@
 #include <utility>
 
 /**
- * factor * div(D grad u) with a cell-centred coefficient D, as the difference of the face
+ * factor * div(D grad u) with a cell-centered coefficient D, as the difference of the face
  * fluxes D_face (u_j - u_i) / h on each axis. D_face is the harmonic mean of the two cells'
  * D (the default) or their arithmetic mean. On a domain face D_face is the boundary cell's
  * own D. The stencil is the 3-point Laplacian's, with one coefficient field per offset.
@@ -30,9 +30,8 @@ public:
 
   virtual void computeBuffer() override;
 
-  virtual std::vector<FDStencilEntry> stencilAt() const override;
-  virtual std::vector<FDStencilEntry>
-  stencilAt(const std::vector<Real> & grid_spacing) const override;
+  virtual Stencil stencilAt() const override;
+  virtual Stencil stencilAt(const std::vector<Real> & grid_spacing) const override;
   virtual std::vector<std::vector<int>> stencilOffsets() const override;
   virtual Definiteness definiteness() const override;
   virtual const std::string & inputBufferName() const override { return _input_name; }
@@ -45,15 +44,14 @@ public:
    * halo layer (Marlin axis order), the face rule of the fine level: an implicit solver's
    * coarse levels pass the coarse D.
    */
-  virtual std::vector<FDStencilEntry>
-  stencilFromCoefficient(const torch::Tensor & D,
-                         const std::vector<Real> & grid_spacing) const override;
+  virtual Stencil stencilFromCoefficient(const torch::Tensor & D,
+                                         const std::vector<Real> & grid_spacing) const override;
 
   /// the stencil from D with one halo layer, with the given prefactor and face mean
-  static std::vector<FDStencilEntry> buildStencil(const torch::Tensor & D,
-                                                  const std::vector<Real> & grid_spacing,
-                                                  Real factor,
-                                                  bool harmonic);
+  static Stencil buildStencil(const torch::Tensor & D,
+                              const std::vector<Real> & grid_spacing,
+                              Real factor,
+                              bool harmonic);
 
   /// D on the lower and upper faces of each cell along axis, from D with one halo layer
   static std::pair<torch::Tensor, torch::Tensor>
@@ -63,7 +61,7 @@ protected:
   /// the owned block of a tensor with the halo, shifted by shift cells along axis
   torch::Tensor ownedBlock(const torch::Tensor & t, unsigned int axis = 0, int64_t shift = 0) const;
 
-  /// D's halo: from the neighbouring ranks and periodic images, D_0 on a domain face
+  /// D's halo: from the neighboring ranks and periodic images, D_0 on a domain face
   void exchangeCoefficient() const;
 
   /// D on the owned block with one halo layer (exchangeCoefficient first)

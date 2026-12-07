@@ -17,6 +17,21 @@
 
 namespace
 {
+/// factor * the 3-point (wide = false) or 5-point Laplacian, as FiniteDifferenceLaplacian builds it
+Stencil
+laplacianStencil(unsigned int dim, bool wide, const std::vector<Real> & dx, Real factor)
+{
+  return Stencil::centralLaplacianStencil(dim, wide ? 5 : 3, dx, factor);
+}
+
+/// factor * the Laplacian composed with itself, as FiniteDifferenceBiharmonic builds it
+Stencil
+biharmonicStencil(unsigned int dim, bool wide, const std::vector<Real> & dx, Real factor)
+{
+  const auto laplacian = laplacianStencil(dim, wide, dx, 1.0);
+  return laplacian.compose(laplacian).scaled(factor);
+}
+
 // Sum of stencilAt()'s coefficients applied to u(x) = x^2 (per axis, isotropic)
 // against the known analytic Laplacian 2*dim, as an independent sanity check
 // that stencilAt() produces a consistent discrete Laplacian: for u = sum_axis
@@ -26,7 +41,7 @@ namespace
 // for the 5-pt stencil), independent of the convolution-kernel code path in
 // computeBuffer().
 Real
-applyStencilToQuadratic(const std::vector<FDStencilEntry> & stencil, const std::vector<Real> & dx)
+applyStencilToQuadratic(const Stencil & stencil, const std::vector<Real> & dx)
 {
   Real total = 0.0;
   for (const auto & entry : stencil)
@@ -43,7 +58,7 @@ applyStencilToQuadratic(const std::vector<FDStencilEntry> & stencil, const std::
 TEST(LinearFDOperatorTest, Stencil3pt1D)
 {
   const std::vector<Real> dx{0.1};
-  const auto stencil = FiniteDifferenceLaplacian::buildStencil(1, false, dx, 1.0);
+  const auto stencil = laplacianStencil(1, false, dx, 1.0);
 
   ASSERT_EQ(stencil.size(), 3u);
   EXPECT_NEAR(applyStencilToQuadratic(stencil, dx), 2.0, 1e-10);
@@ -52,7 +67,7 @@ TEST(LinearFDOperatorTest, Stencil3pt1D)
 TEST(LinearFDOperatorTest, Stencil5pt1D)
 {
   const std::vector<Real> dx{0.1};
-  const auto stencil = FiniteDifferenceLaplacian::buildStencil(1, true, dx, 1.0);
+  const auto stencil = laplacianStencil(1, true, dx, 1.0);
 
   ASSERT_EQ(stencil.size(), 5u);
   EXPECT_NEAR(applyStencilToQuadratic(stencil, dx), 2.0, 1e-10);
@@ -61,7 +76,7 @@ TEST(LinearFDOperatorTest, Stencil5pt1D)
 TEST(LinearFDOperatorTest, Stencil3pt2D)
 {
   const std::vector<Real> dx{0.2, 0.3};
-  const auto stencil = FiniteDifferenceLaplacian::buildStencil(2, false, dx, 1.0);
+  const auto stencil = laplacianStencil(2, false, dx, 1.0);
 
   ASSERT_EQ(stencil.size(), 6u);
   EXPECT_NEAR(applyStencilToQuadratic(stencil, dx), 4.0, 1e-10);
@@ -70,7 +85,7 @@ TEST(LinearFDOperatorTest, Stencil3pt2D)
 TEST(LinearFDOperatorTest, Stencil5pt3D)
 {
   const std::vector<Real> dx{0.15, 0.25, 0.35};
-  const auto stencil = FiniteDifferenceLaplacian::buildStencil(3, true, dx, 1.0);
+  const auto stencil = laplacianStencil(3, true, dx, 1.0);
 
   ASSERT_EQ(stencil.size(), 15u);
   EXPECT_NEAR(applyStencilToQuadratic(stencil, dx), 6.0, 1e-10);
@@ -79,7 +94,7 @@ TEST(LinearFDOperatorTest, Stencil5pt3D)
 TEST(LinearFDOperatorTest, StencilAppliesFactor)
 {
   const std::vector<Real> dx{0.1};
-  const auto stencil = FiniteDifferenceLaplacian::buildStencil(1, false, dx, 2.5);
+  const auto stencil = laplacianStencil(1, false, dx, 2.5);
 
   EXPECT_NEAR(applyStencilToQuadratic(stencil, dx), 2.0 * 2.5, 1e-10);
 }
@@ -90,7 +105,7 @@ TEST(LinearFDOperatorTest, StencilAppliesFactor)
 TEST(LinearFDOperatorTest, Stencil3ptMatchesConvKernelCoefficients)
 {
   const std::vector<Real> dx{1.0};
-  const auto stencil = FiniteDifferenceLaplacian::buildStencil(1, false, dx, 1.0);
+  const auto stencil = laplacianStencil(1, false, dx, 1.0);
 
   std::map<int, Real> by_offset;
   for (const auto & entry : stencil)
@@ -104,7 +119,7 @@ TEST(LinearFDOperatorTest, Stencil3ptMatchesConvKernelCoefficients)
 TEST(LinearFDOperatorTest, Stencil5ptMatchesConvKernelCoefficients)
 {
   const std::vector<Real> dx{1.0};
-  const auto stencil = FiniteDifferenceLaplacian::buildStencil(1, true, dx, 1.0);
+  const auto stencil = laplacianStencil(1, true, dx, 1.0);
 
   std::map<int, Real> by_offset;
   for (const auto & entry : stencil)
@@ -117,16 +132,16 @@ TEST(LinearFDOperatorTest, Stencil5ptMatchesConvKernelCoefficients)
   EXPECT_NEAR(by_offset.at(-2), -1.0 / 12.0, 1e-12);
 }
 
-// Coarse multigrid levels rediscretise at spacing 2h: every Laplacian
+// Coarse multigrid levels rediscretize at spacing 2h: every Laplacian
 // coefficient scales as 1/dx^2, so doubling the spacing divides it by 4.
-TEST(LinearFDOperatorTest, StencilRediscretisedAtDoubleSpacing)
+TEST(LinearFDOperatorTest, StencilRediscretizedAtDoubleSpacing)
 {
   for (const bool wide : {false, true})
   {
     const std::vector<Real> dx{0.1, 0.3};
     const std::vector<Real> dx2{0.2, 0.6};
-    const auto fine = FiniteDifferenceLaplacian::buildStencil(2, wide, dx, -1.5);
-    const auto coarse = FiniteDifferenceLaplacian::buildStencil(2, wide, dx2, -1.5);
+    const auto fine = laplacianStencil(2, wide, dx, -1.5);
+    const auto coarse = laplacianStencil(2, wide, dx2, -1.5);
 
     ASSERT_EQ(fine.size(), coarse.size());
     for (const auto i : make_range(fine.size()))
@@ -148,7 +163,7 @@ TEST(LinearFDOperatorTest, BiharmonicStencilOnQuartic)
     {
       const std::vector<Real> dx{0.1, 0.2, 0.3};
       const std::vector<Real> h(dx.begin(), dx.begin() + dim);
-      const auto stencil = FiniteDifferenceBiharmonic::buildStencil(dim, wide, h, 1.0);
+      const auto stencil = biharmonicStencil(dim, wide, h, 1.0);
       Real total = 0.0;
       for (const auto & entry : stencil)
       {
@@ -161,11 +176,11 @@ TEST(LinearFDOperatorTest, BiharmonicStencilOnQuartic)
     }
 }
 
-// 3-point composed stencil in 2D at h = 1: the 13-point stencil (20 centre, -8 axis
-// neighbours, 2 diagonals, 1 at distance 2 on the axes); one entry per offset.
+// 3-point composed stencil in 2D at h = 1: the 13-point stencil (20 center, -8 axis
+// neighbors, 2 diagonals, 1 at distance 2 on the axes); one entry per offset.
 TEST(LinearFDOperatorTest, Biharmonic13PointStencil)
 {
-  const auto stencil = FiniteDifferenceBiharmonic::buildStencil(2, false, {1.0, 1.0}, 1.0);
+  const auto stencil = biharmonicStencil(2, false, {1.0, 1.0}, 1.0);
   ASSERT_EQ(stencil.size(), 13u);
   std::map<std::vector<int>, Real> by_offset;
   for (const auto & entry : stencil)
@@ -179,11 +194,11 @@ TEST(LinearFDOperatorTest, Biharmonic13PointStencil)
   EXPECT_NEAR(by_offset.at({0, -2}), 1.0, 1e-12);
 }
 
-// Coarse levels rediscretise at 2h: every biharmonic coefficient scales as 1/h^4.
-TEST(LinearFDOperatorTest, BiharmonicRediscretisedAtDoubleSpacing)
+// Coarse levels rediscretize at 2h: every biharmonic coefficient scales as 1/h^4.
+TEST(LinearFDOperatorTest, BiharmonicRediscretizedAtDoubleSpacing)
 {
-  const auto fine = FiniteDifferenceBiharmonic::buildStencil(2, true, {0.1, 0.3}, 2.0);
-  const auto coarse = FiniteDifferenceBiharmonic::buildStencil(2, true, {0.2, 0.6}, 2.0);
+  const auto fine = biharmonicStencil(2, true, {0.1, 0.3}, 2.0);
+  const auto coarse = biharmonicStencil(2, true, {0.2, 0.6}, 2.0);
   ASSERT_EQ(fine.size(), coarse.size());
   for (const auto i : make_range(fine.size()))
   {

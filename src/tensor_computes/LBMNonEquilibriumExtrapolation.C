@@ -8,7 +8,7 @@
 
 #include "LBMNonEquilibriumExtrapolation.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 using namespace torch::indexing;
 

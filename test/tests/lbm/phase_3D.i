@@ -27,7 +27,7 @@ D = 4
   periodic_directions = 'X Y Z'
 []
 
-[Stencil]
+[Lattice]
   [d3q27]
     type = LBMD3Q27
   []

@@ -8,16 +8,16 @@
 
 #pragma once
 
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 /**
- * 2-dimensional 9 velocity lattice configuration
+ * 3-dimensional 27 velocity lattice configuration
  */
 
-class LBMD2Q9 : public LatticeBoltzmannStencilBase
+class LBMD3Q27 : public Lattice
 {
 public:
   static InputParameters validParams();
 
-  LBMD2Q9(const InputParameters & parameters);
+  LBMD3Q27(const InputParameters & parameters);
 };

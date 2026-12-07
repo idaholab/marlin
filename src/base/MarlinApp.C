@@ -113,18 +113,18 @@ MarlinApp::registerAll(Factory & f, ActionFactory & af, Syntax & syntax)
   // ComputeDevice Action
   registerSyntax("DomainAction", "Domain");
 
-  // LBM Stencil Actions
-  registerSyntaxTask("AddLBMStencilAction", "Stencil/*", "add_stencil");
-  syntax.registerSyntaxType("Stencil/*", "StencilName");
-  registerMooseObjectTask("add_stencil", LBStencil, false);
-  addTaskDependency("add_stencil", "add_aux_variable");
+  // LBM Lattice Actions
+  registerSyntaxTask("AddLatticeAction", "Lattice/*", "add_lattice");
+  syntax.registerSyntaxType("Lattice/*", "LatticeName");
+  registerMooseObjectTask("add_lattice", Lattice, false);
+  addTaskDependency("add_lattice", "add_aux_variable");
 
   // TensorBuffer Actions
   registerSyntaxTask("AddTensorBufferAction", "TensorBuffers/*", "add_tensor_buffer");
   syntax.registerSyntaxType("TensorBuffers/*", "TensorInputBufferName");
   syntax.registerSyntaxType("TensorBuffers/*", "TensorOutputBufferName");
   registerMooseObjectTask("add_tensor_buffer", TensorBuffer, false);
-  addTaskDependency("add_tensor_buffer", "add_stencil");
+  addTaskDependency("add_tensor_buffer", "add_lattice");
 
   // TensorComputes/Initial Actions
   registerDeep("TensorComputes/Initialize", "add_tensor_ic");

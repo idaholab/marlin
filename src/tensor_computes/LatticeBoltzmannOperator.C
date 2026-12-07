@@ -8,7 +8,7 @@
 
 #include "LatticeBoltzmannOperator.h"
 #include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 InputParameters
 LatticeBoltzmannOperator::validParams()
@@ -27,11 +27,11 @@ LatticeBoltzmannOperator::validParams()
 LatticeBoltzmannOperator::LatticeBoltzmannOperator(const InputParameters & parameters)
   : TensorOperator(parameters),
     _lb_problem(dynamic_cast<LatticeBoltzmannProblem &>(_tensor_problem)),
-    _stencil(_lb_problem.getStencil()),
-    _ex(_stencil._ex.clone().reshape({1, 1, 1, _stencil._q})),
-    _ey(_stencil._ey.clone().reshape({1, 1, 1, _stencil._q})),
-    _ez(_stencil._ez.clone().reshape({1, 1, 1, _stencil._q})),
-    _w(_stencil._weights.clone().reshape({1, 1, 1, _stencil._q})),
+    _lattice(_lb_problem.getLattice()),
+    _ex(_lattice._ex.clone().reshape({1, 1, 1, _lattice._q})),
+    _ey(_lattice._ey.clone().reshape({1, 1, 1, _lattice._q})),
+    _ez(_lattice._ez.clone().reshape({1, 1, 1, _lattice._q})),
+    _w(_lattice._weights.clone().reshape({1, 1, 1, _lattice._q})),
     _shape(_lb_problem.getExtendedShape()),
     _shape_q(_lb_problem.getExtendedShapeQ()),
     _radius(_lb_problem.getGhostRadius()),
@@ -40,11 +40,11 @@ LatticeBoltzmannOperator::LatticeBoltzmannOperator(const InputParameters & param
   if (std::find(_solid_values.begin(), _solid_values.end(), 0) == _solid_values.end())
     paramError("solid_values", "Must contain 0, the value of solid cells.");
   std::vector<torch::Tensor> e_vec;
-  e_vec.push_back(_stencil._ex);
+  e_vec.push_back(_lattice._ex);
   if (_dim > 1)
-    e_vec.push_back(_stencil._ey);
+    e_vec.push_back(_lattice._ey);
   if (_dim > 2)
-    e_vec.push_back(_stencil._ez);
+    e_vec.push_back(_lattice._ez);
 
   _e_mat = torch::stack(e_vec, /*dim=*/1);
   _e_mat = _e_mat.to(MooseTensor::floatTensorOptions());
