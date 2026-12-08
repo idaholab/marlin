@@ -114,7 +114,7 @@ LBMSpecularReflectionBoundary::LBMSpecularReflectionBoundary(const InputParamete
   if (_lattice._q != 9)
     mooseError("LBMSpecularReflectionBoundary currently only supports D2Q9 stencils.");
 
-  if (_lb_problem.isBinaryMedia())
+  if (_tensor_problem.solidMask().active())
     maskBoundary();
   else
     mooseError(
@@ -294,5 +294,5 @@ LBMSpecularReflectionBoundary::computeBuffer()
 
   LBMBoundaryCondition::computeBuffer();
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

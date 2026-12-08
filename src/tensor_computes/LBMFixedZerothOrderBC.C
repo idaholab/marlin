@@ -107,7 +107,7 @@ LBMFixedZerothOrderBC::leftBoundary()
 
   u_face.select(-1, left_0)
       .copy_(f_face.select(-1, right_0))
-      .add_(velocity, 2.0 * w_left_0 / _lb_problem._cs2 * _value);
+      .add_(velocity, 2.0 * w_left_0 / _lattice.cs2() * _value);
 
   for (unsigned int i = 1; i < _lattice._left.size(0); i++)
   {
@@ -117,7 +117,7 @@ LBMFixedZerothOrderBC::leftBoundary()
 
     u_face.select(-1, left_i)
         .copy_(f_face.select(-1, right_i))
-        .add_(velocity, 2.0 * w_left_i / _lb_problem._cs2 * _value);
+        .add_(velocity, 2.0 * w_left_i / _lattice.cs2() * _value);
   }
 }
 
@@ -178,7 +178,7 @@ LBMFixedZerothOrderBC::rightBoundary()
 
   u_face.select(-1, right_0)
       .copy_(f_face.select(-1, left_0))
-      .add_(velocity, -2.0 * w_right_0 / _lb_problem._cs2 * _value);
+      .add_(velocity, -2.0 * w_right_0 / _lattice.cs2() * _value);
 
   for (unsigned int i = 1; i < _lattice._right.size(0); i++)
   {
@@ -188,7 +188,7 @@ LBMFixedZerothOrderBC::rightBoundary()
 
     u_face.select(-1, right_i)
         .copy_(f_face.select(-1, left_i))
-        .add_(velocity, -2.0 * w_right_i / _lb_problem._cs2 * _value);
+        .add_(velocity, -2.0 * w_right_i / _lattice.cs2() * _value);
   }
 }
 
@@ -285,5 +285,5 @@ LBMFixedZerothOrderBC::computeBuffer()
     _f_owned = _f_owned.narrow(d, _radius, _shape[d]);
 
   LBMBoundaryCondition::computeBuffer();
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

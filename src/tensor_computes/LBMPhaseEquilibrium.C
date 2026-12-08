@@ -32,22 +32,8 @@ LBMPhaseEquilibrium::LBMPhaseEquilibrium(const InputParameters & parameters)
 void
 LBMPhaseEquilibrium::computeBuffer()
 {
-  const unsigned int dim = _domain.getDim();
-  const int64_t N = _u.numel() / _lattice._q;
-  const int Q = _lattice._q;
-
-  auto vel_flat = _velocity.slice(-1, 0, dim).reshape({N, dim});
-  auto phi_flat = _phi.reshape({N, 1});
-  auto u_flat = _u.view({N, Q});
-
-  // edotu = vel_flat @ _e_mat.t()
-  torch::mm_out(u_flat, vel_flat, _e_mat.t());
-
-  u_flat.div_(_lb_problem._cs2);
-  u_flat.add_(1.0);
-  u_flat.mul_(_w.view({1, Q}));
-  u_flat.mul_(phi_flat);
+  _lattice.firstOrderEquilibrium(_phi, _velocity, _u);
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

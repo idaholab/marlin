@@ -42,42 +42,22 @@ LBMDirichletBC::LBMDirichletBC(const InputParameters & parameters)
     _boundary_value(getParam<Real>("value"))
 {
 
-  if (isParamValid("region_id") && _lb_problem.isBinaryMedia())
+  if (isParamValid("region_id") && _tensor_problem.solidMask().active())
   {
     _region_id = getParam<int>("region_id");
     if (isBoundaryOwned(_region_id))
       _boundary_rank |= (1 << 7);
   }
-  else if (!isParamValid("region_id") && _lb_problem.isBinaryMedia())
+  else if (!isParamValid("region_id") && _tensor_problem.solidMask().active())
     maskBoundary();
 }
 
 torch::Tensor
 LBMDirichletBC::boundaryEquilibrium(const torch::Tensor & velocity, const torch::Tensor & /*rho*/)
 {
-  // equilibrium at the given nodes only (leading dims of velocity), shape [..., Q]
-  const unsigned int dim = _domain.getDim();
-  const int64_t N = velocity.numel() / velocity.size(-1);
-  const int64_t Q = _lattice._q;
-  auto vel_flat = velocity.slice(-1, 0, dim).reshape({N, dim});
-
-  // macroscopic variables
-  auto usqr = vel_flat.square().sum(-1, /*keepdim=*/true);
-  auto edotu = torch::mm(vel_flat, _e_mat.t());
-
-  // feq_b = w * rho_bc * (1 + edotu/cs2 + edotu^2/2cs4 - usqr/2cs2)
-  auto feq_b = torch::square(edotu).div_(2.0 * _lb_problem._cs4);
-  feq_b.add_(edotu, 1.0 / _lb_problem._cs2);
-  feq_b.sub_(usqr, 1.0 / (2.0 * _lb_problem._cs2));
-  feq_b.add_(1.0);
-  feq_b.mul_(_w.view({1, Q}));
-
-  // Multiply by the scalar boundary density
-  feq_b.mul_(_boundary_value);
-
-  auto shape = velocity.sizes().vec();
-  shape.back() = Q;
-  return feq_b.view(shape);
+  // equilibrium at the given nodes only (leading dims of velocity), shape [..., Q], at the
+  // boundary density
+  return _lattice.equilibrium(torch::Tensor(), velocity).mul_(_boundary_value);
 }
 
 torch::Tensor

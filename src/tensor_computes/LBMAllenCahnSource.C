@@ -44,17 +44,6 @@ LBMAllenCahnSource::LBMAllenCahnSource(const InputParameters & parameters)
     shape_q_with_ghost[2] += 2 * _radius;
 
   _source_term = torch::zeros(shape_q_with_ghost, MooseTensor::floatTensorOptions());
-
-  // Precompute the projection matrix: _P_mat = (weights / cs2) * E
-  std::vector<torch::Tensor> e_vec = {_lattice._ex, _lattice._ey};
-  if (_dim == 3)
-    e_vec.push_back(_lattice._ez);
-
-  torch::Tensor E_mat =
-      torch::stack(e_vec, /*dim=*/0).to(MooseTensor::floatTensorOptions()); // [dim, Q]
-  auto w_flat = _lattice._weights.unsqueeze(0);                             // [1, Q]
-
-  _P_mat = (E_mat * (w_flat / _lb_problem._cs2)).clone();
 }
 
 void
@@ -81,11 +70,11 @@ LBMAllenCahnSource::computeSourceTerm()
 
   auto lambda_factor = 1.0 - phi_flat;
   lambda_factor.mul_(phi_flat);
-  lambda_factor.mul_(_lb_problem._cs2 * 4.0 / _D);
+  lambda_factor.mul_(_lattice.cs2() * 4.0 / _D);
   lambda_factor.div_(mag + 1.0e-16);
 
   A.addcmul_(lambda_factor, grad_flat);
-  torch::mm_out(source_flat, A, _P_mat);
+  torch::mm_out(source_flat, A, _lattice.forceProjection());
 
   phi_u_old_flat.copy_(phi_u);
 }
@@ -102,5 +91,5 @@ LBMAllenCahnSource::computeBuffer()
   u_flat.add_(source_flat, /*alpha=*/1.0 - 1.0 / (2.0 * _tau));
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

@@ -51,22 +51,18 @@ LBMBounceBack::LBMBounceBack(const InputParameters & parameters)
   _z_start = _exclude_corners_z ? 1 : 0;
   _z_end = _exclude_corners_z ? _shape[2] - 1 : _shape[2];
 
-  auto cache_dirs =
-      [&](const torch::Tensor & dirs, torch::Tensor & out_dirs, torch::Tensor & out_opps)
+  // the incoming directions of the lower faces; the upper faces reuse them flipped
+  const auto cache = [&](DomainFace face, torch::Tensor & dirs, torch::Tensor & opposite)
   {
-    if (dirs.size(0) > 0)
-    {
-      out_dirs = dirs.to(torch::kLong);
-      out_opps = _lattice._op.index_select(0, out_dirs).to(torch::kLong);
-    }
+    const auto in = _lattice.incoming(face);
+    dirs = in.dirs;
+    opposite = in.opposite;
   };
+  cache(DomainFace::LEFT, _left_dirs, _left_opp_dirs);
+  cache(DomainFace::BOTTOM, _bottom_dirs, _bottom_opp_dirs);
+  cache(DomainFace::FRONT, _front_dirs, _front_opp_dirs);
 
-  // reuse these arrays with flipped assignments to maintain the original physics logic.
-  cache_dirs(_lattice._left, _left_dirs, _left_opp_dirs);
-  cache_dirs(_lattice._bottom, _bottom_dirs, _bottom_opp_dirs);
-  cache_dirs(_lattice._front, _front_dirs, _front_opp_dirs);
-
-  if (_lb_problem.isBinaryMedia())
+  if (_tensor_problem.solidMask().active())
     maskBoundary();
 }
 
@@ -178,5 +174,5 @@ LBMBounceBack::computeBuffer()
 
   LBMBoundaryCondition::computeBuffer();
 
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

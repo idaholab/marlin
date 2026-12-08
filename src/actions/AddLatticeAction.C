@@ -7,7 +7,7 @@
 /**********************************************************************/
 
 #include "AddLatticeAction.h"
-#include "LatticeBoltzmannProblem.h"
+#include "TensorProblem.h"
 
 registerMooseAction("MarlinApp", AddLatticeAction, "add_lattice");
 
@@ -27,11 +27,10 @@ AddLatticeAction::AddLatticeAction(const InputParameters & parameters)
 void
 AddLatticeAction::act()
 {
-  auto lb_problem = std::dynamic_pointer_cast<LatticeBoltzmannProblem>(_problem);
-  if (!lb_problem)
-    mooseError(
-        "LBM lattices are only supported if the problem class is set to `LatticeBoltzmannProblem`");
+  auto tensor_problem = std::dynamic_pointer_cast<TensorProblem>(_problem);
+  if (!tensor_problem)
+    mooseError("A [Lattice] requires a TensorProblem.");
 
   if (_current_task == "add_lattice")
-    lb_problem->addLattice(_type, _name, _moose_object_pars);
+    tensor_problem->addLattice(_type, _name, _moose_object_pars);
 }

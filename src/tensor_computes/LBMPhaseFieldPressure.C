@@ -61,9 +61,9 @@ LBMPhaseFieldPressure::computeBuffer()
   u_flat.copy_(f_nonzero_sum);
   u_flat.add_(u_dot_grad_phi, /*alpha=*/0.5 * (_rho_l - _rho_g));
   usqr.mul_(rho_flat); // [N] * [N] -> [N]
-  u_flat.add_(usqr, /*alpha=*/-0.5 * w0 / _lb_problem._cs2);
-  u_flat.mul_(_lb_problem._cs2 / (1.0 - w0));
+  u_flat.add_(usqr, /*alpha=*/-0.5 * w0 / _lattice.cs2());
+  u_flat.mul_(_lattice.cs2() / (1.0 - w0));
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

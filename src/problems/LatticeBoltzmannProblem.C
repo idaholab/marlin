@@ -26,13 +26,6 @@ LatticeBoltzmannProblem::validParams()
 {
   InputParameters params = TensorProblem::validParams();
   params.addParam<TensorInputBufferName>(
-      "binary_media",
-      "Integer tensor buffer defining solid/fluid regions for complex geometries. "
-      "Values: 0 = solid (closed cell, no flow), 1 = fluid (open cell, flow allowed). "
-      "Internal solid boundaries must use 'boundary = wall' in boundary conditions. "
-      "Domain edge boundaries (top/bottom/left/right/front/back) are specified separately.");
-
-  params.addParam<TensorInputBufferName>(
       "residual_tensor",
       "Tensor buffer used to monitor convergence (e.g. speed, density, order parameter). "
       "When provided, residual is computed every log_interval substeps as the relative "
@@ -47,7 +40,6 @@ LatticeBoltzmannProblem::validParams()
 
 LatticeBoltzmannProblem::LatticeBoltzmannProblem(const InputParameters & parameters)
   : TensorProblem(parameters),
-    _is_binary_media(isParamValid("binary_media")),
     _is_residual_compute(isParamValid("residual_tensor")),
     _lbm_substeps(getParam<unsigned int>("substeps")),
     _log_interval(getParam<unsigned int>("log_interval")),
@@ -96,18 +88,6 @@ LatticeBoltzmannProblem::init()
   // cache reference to residual monitoring tensor
   if (_is_residual_compute)
     _residual_tensor = getBuffer(getParam<TensorInputBufferName>("residual_tensor"), _ghost_radius);
-
-  // binary mesh if provided
-  if (_is_binary_media)
-  {
-    _binary_media = getBuffer(getParam<TensorInputBufferName>("binary_media"), _ghost_radius);
-
-    _binary_media_owned = _binary_media;
-    for (unsigned int d = 0; d < _dim; d++)
-      _binary_media_owned = _binary_media_owned.narrow(d, _ghost_radius, _shape_extended[d]);
-
-    exchangeGhostLayers(getParam<TensorInputBufferName>("binary_media"), _ghost_radius);
-  }
 }
 
 void
@@ -129,18 +109,7 @@ LatticeBoltzmannProblem::execute(const ExecFlagType & exec_type)
     _sub_time = FEProblem::time();
 
     executeTensorInitialConditions();
-
-    // if the binary mesh is updated at initial conditions
-    // in the future we need a better way to handle this
-    if (_is_binary_media)
-      _binary_media = getBuffer(getParam<TensorInputBufferName>("binary_media"));
-
-    // the media is fixed from here on, so build the solid mask used by maskedFillSolids once
-    if (_is_binary_media)
-    {
-      _solid_mask = (_binary_media_owned == 0);
-      _solid_index = torch::nonzero(_solid_mask.flatten()).squeeze(1);
-    }
+    buildSolidMask();
 
     executeTensorOutputs(EXEC_INITIAL);
   }
@@ -223,71 +192,16 @@ LatticeBoltzmannProblem::computeLBMResidual()
 }
 
 void
+LatticeBoltzmannProblem::latticeAdded()
+{
+  // Q, the trailing axis of the distribution buffers (read by the computes' constructors)
+  _shape_extended_to_q.push_back(getLattice()._q);
+}
+
+void
 LatticeBoltzmannProblem::addTensorBoundaryCondition(const std::string & compute_type,
                                                     const std::string & name,
                                                     InputParameters & parameters)
 {
   addTensorCompute(compute_type, name, parameters, _bcs);
-}
-
-void
-LatticeBoltzmannProblem::addLattice(const std::string & lattice_type,
-                                    const std::string & name,
-                                    InputParameters & parameters)
-{
-  if (_lattice_counter > 0)
-    mooseError("Problem object LatticeBoltzmannProblem can only have one lattice");
-  // Create the object
-  _lattice = _factory.create<Lattice>(lattice_type, name, parameters, 0);
-  _lattice_counter++;
-  logAdd("Lattice", name, lattice_type, parameters);
-
-  _shape_extended_to_q.push_back(_lattice->_q);
-}
-
-void
-LatticeBoltzmannProblem::maskedFillSolids(torch::Tensor & t,
-                                          const int & solid_node,
-                                          const Real & value)
-{
-  if (!_is_binary_media)
-    return;
-
-  // the cached _solid_mask/_solid_index are built for the solid marker 0 only; any other marker
-  // (e.g. solid_values = '0 2' for one fluid of a multi-fluid media) needs its own mask
-  const bool cached = solid_node == 0 && _solid_mask.defined();
-
-  // fast path for contiguous tensors over the owned nodes: fill only the solid rows, so the cost
-  // scales with the number of solid nodes instead of every entry of t
-  if (cached && _solid_index.defined() && t.is_contiguous() && t.dim() >= _solid_mask.dim() &&
-      t.sizes().slice(0, _solid_mask.dim()) == _solid_mask.sizes())
-  {
-    t.view({_solid_mask.numel(), -1}).index_fill_(0, _solid_index, value);
-    return;
-  }
-
-  const auto solid_mask = cached ? _solid_mask : (_binary_media_owned == solid_node);
-
-  if (t.dim() == solid_mask.dim())
-    // 3D
-    t.masked_fill_(solid_mask, value);
-  else
-    // 2D and 1D
-    t.masked_fill_(solid_mask.unsqueeze(-1).expand(t.sizes()), value);
-}
-
-void
-LatticeBoltzmannProblem::maskedFillSolids(torch::Tensor & t,
-                                          const std::vector<int> & solid_nodes,
-                                          const std::vector<Real> & values)
-{
-  if (!_is_binary_media)
-    return;
-
-  if (!values.empty() && values.size() != solid_nodes.size())
-    mooseError("maskedFillSolids: 'values' must be empty or the same size as 'solid_nodes'.");
-
-  // fill with the matching value, or zero when no values are given
-  for (const auto i : index_range(solid_nodes))
-    maskedFillSolids(t, solid_nodes[i], values.empty() ? 0.0 : values[i]);
 }

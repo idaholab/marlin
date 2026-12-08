@@ -123,5 +123,5 @@ LBMIsotropicGradient::computeBuffer()
   _u_owned = ownedView(_u);
   auto out = dim == 2 ? _u_owned.select(2, 0) : _u_owned;
   _kernel.apply(prepareInputField(), _padding, out);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

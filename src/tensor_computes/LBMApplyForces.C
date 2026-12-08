@@ -40,17 +40,6 @@ LBMApplyForces::LBMApplyForces(const InputParameters & parameters)
     _shape_q_with_ghost[2] += 2 * _radius;
 
   _source_term = torch::zeros(_shape_q_with_ghost, MooseTensor::floatTensorOptions());
-
-  // Precompute the force projection matrix: _P_mat = E * (w / cs2)
-  std::vector<torch::Tensor> e_vec = {_lattice._ex, _lattice._ey};
-  if (_dim == 3)
-    e_vec.push_back(_lattice._ez);
-
-  torch::Tensor E_mat =
-      torch::stack(e_vec, /*dim=*/0).to(MooseTensor::floatTensorOptions()); // [dim, Q]
-  auto w_flat = _lattice._weights.unsqueeze(0);                             // [1, Q]
-
-  _P_mat = (E_mat * (w_flat / _lb_problem._cs2)).clone();
 }
 
 void
@@ -65,7 +54,7 @@ LBMApplyForces::computeSourceTerm()
   auto source_flat = _source_term.view({N, Q});
 
   // [N, dim] @ [dim, Q]
-  torch::mm_out(source_flat, F_flat, _P_mat);
+  torch::mm_out(source_flat, F_flat, _lattice.forceProjection());
   source_flat.mul_(rho_flat);
 }
 
@@ -81,5 +70,5 @@ LBMApplyForces::computeBuffer()
   u_flat.add_(source_flat, /*alpha=*/1.0 - 1.0 / (2.0 * _tau));
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

@@ -85,7 +85,7 @@ LBMComputeEffectiveRelaxation::computeBuffer()
   u_flat.select(1, 8).copy_(inv_tau_s.squeeze(-1));
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 
   _last_pore_size = _local_pore_size;
   _last_knudsen = _local_Knudsen_number;

@@ -64,8 +64,8 @@ LBMComputeVelocity::computeBuffer()
   auto f_flat = _f.view({N, Q});
   auto rho_flat = _rho.view({N, 1});
 
-  // u = f @ e_mat
-  torch::mm_out(u_flat, f_flat, _e_mat);
+  // u = f @ E
+  torch::mm_out(u_flat, f_flat, _lattice.velocities());
   u_flat.div_(rho_flat);
 
   if (_enable_forces)
@@ -79,5 +79,5 @@ LBMComputeVelocity::computeBuffer()
   }
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

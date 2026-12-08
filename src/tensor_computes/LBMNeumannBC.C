@@ -42,57 +42,30 @@ LBMNeumannBC::LBMNeumannBC(const InputParameters & parameters)
     _gradient_value(getParam<Real>("gradient"))
 {
 
-  if (isParamValid("region_id") && _lb_problem.isBinaryMedia())
+  if (isParamValid("region_id") && _tensor_problem.solidMask().active())
   {
     _region_id = getParam<int>("region_id");
     if (isBoundaryOwned(_region_id))
       _boundary_rank |= (1 << 7);
   }
-  else if (!isParamValid("region_id") && _lb_problem.isBinaryMedia())
+  else if (!isParamValid("region_id") && _tensor_problem.solidMask().active())
     maskBoundary();
 
-  // Precompute specific incoming direction tensors for O(1) vectorized assignments
-  auto cache_dirs =
-      [&](const torch::Tensor & dirs, torch::Tensor & out_dirs, torch::Tensor & out_opps)
-  {
-    if (dirs.size(0) > 0)
-    {
-      out_dirs = dirs.to(torch::kLong);
-      out_opps = _lattice._op.index_select(0, out_dirs).to(torch::kLong);
-    }
-  };
-
-  cache_dirs(_lattice._left, _left_dirs, _right_dirs);
-  cache_dirs(_lattice._bottom, _bottom_dirs, _top_dirs);
-  cache_dirs(_lattice._front, _front_dirs, _back_dirs);
+  // the incoming directions at each face
+  _left_dirs = _lattice.incoming(DomainFace::LEFT).dirs;
+  _right_dirs = _lattice.incoming(DomainFace::RIGHT).dirs;
+  _bottom_dirs = _lattice.incoming(DomainFace::BOTTOM).dirs;
+  _top_dirs = _lattice.incoming(DomainFace::TOP).dirs;
+  _front_dirs = _lattice.incoming(DomainFace::FRONT).dirs;
+  _back_dirs = _lattice.incoming(DomainFace::BACK).dirs;
 }
 
 torch::Tensor
 LBMNeumannBC::boundaryEquilibrium(const torch::Tensor & velocity, const torch::Tensor & rho)
 {
-  // equilibrium at the given nodes only (leading dims of velocity), shape [..., Q]
-  const unsigned int dim = _domain.getDim();
-  const int64_t N = velocity.numel() / velocity.size(-1);
-  const int64_t Q = _lattice._q;
-  auto vel_flat = velocity.slice(-1, 0, dim).reshape({N, dim});
-
-  // macroscopic variables
-  auto usqr = vel_flat.square().sum(-1, /*keepdim=*/true);
-  auto edotu = torch::mm(vel_flat, _e_mat.t());
-
-  // feq_b = w * rho_bc * (1 + edotu/cs2 + edotu^2/2cs4 - usqr/2cs2)
-  auto feq_b = torch::square(edotu).div_(2.0 * _lb_problem._cs4);
-  feq_b.add_(edotu, 1.0 / _lb_problem._cs2);
-  feq_b.sub_(usqr, 1.0 / (2.0 * _lb_problem._cs2));
-  feq_b.add_(1.0);
-  feq_b.mul_(_w.view({1, Q}));
-
-  // Multiply by the scalar boundary density + gradient
-  feq_b.mul_(torch::add(rho.reshape({N, 1}), _gradient_value));
-
-  auto shape = velocity.sizes().vec();
-  shape.back() = Q;
-  return feq_b.view(shape);
+  // equilibrium at the given nodes only (leading dims of velocity), shape [..., Q], at the
+  // neighbor density plus the gradient
+  return _lattice.equilibrium(torch::add(rho, _gradient_value), velocity);
 }
 
 torch::Tensor

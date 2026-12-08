@@ -16,6 +16,7 @@
 #include "TensorBoundaryCondition.h"
 #include "TensorOutput.h"
 #include "DomainAction.h"
+#include "Lattice.h"
 
 #include "MarlinUtils.h"
 #include "DependencyResolverInterface.h"
@@ -32,6 +33,12 @@ TensorProblem::validParams()
       "A normal Problem object that adds the ability to perform spectral solves.");
   params.set<bool>("skip_nl_system_check") = true;
   params.addParam<bool>("print_debug_output", false, "Show Tensor specific debug outputs");
+  params.addParam<TensorInputBufferName>(
+      "binary_media",
+      "Integer tensor buffer defining solid/fluid regions for complex geometries. "
+      "Values: 0 = solid (closed cell, no flow), 1 = fluid (open cell, flow allowed). "
+      "Internal solid boundaries must use 'boundary = wall' in boundary conditions. "
+      "Domain edge boundaries (top/bottom/left/right/front/back) are specified separately.");
   params.addParam<std::vector<std::string>>("scalar_constant_names", "Scalar constant names");
   params.addParam<std::vector<Real>>("scalar_constant_values", "Scalar constant values");
   return params;
@@ -41,6 +48,8 @@ TensorProblem::TensorProblem(const InputParameters & parameters)
   : FEProblem(parameters),
     DomainInterface(this),
     _options(MooseTensor::floatTensorOptions()),
+    _media_name(isParamValid("binary_media") ? getParam<TensorInputBufferName>("binary_media")
+                                             : TensorInputBufferName()),
     _debug(getParam<bool>("print_debug_output")),
     _dim(_domain.getDim()),
     _grid_spacing(_domain.getGridSpacing()),
@@ -139,6 +148,8 @@ TensorProblem::init()
     }
   }
 
+  attachSolidMask();
+
   // call base class init
   FEProblem::init();
 
@@ -181,6 +192,7 @@ TensorProblem::execute(const ExecFlagType & exec_type)
     _sub_time = FEProblem::time();
 
     executeTensorInitialConditions();
+    buildSolidMask();
 
     executeTensorOutputs(EXEC_INITIAL);
   }
@@ -576,6 +588,49 @@ TensorProblem::addTensorComputeInitialize(const std::string & compute_type,
                                           InputParameters & parameters)
 {
   addTensorCompute(compute_type, compute_name, parameters, _ics);
+}
+
+void
+TensorProblem::addLattice(const std::string & lattice_type,
+                          const std::string & name,
+                          InputParameters & parameters)
+{
+  if (_lattice)
+    mooseError("A problem can only have one lattice; '", name, "' is the second.");
+  _lattice = _factory.create<Lattice>(lattice_type, name, parameters, 0);
+  logAdd("Lattice", name, lattice_type, parameters);
+  latticeAdded();
+}
+
+const Lattice &
+TensorProblem::getLattice() const
+{
+  if (!_lattice)
+    mooseError("No lattice is declared; add one in a [Lattice] block.");
+  return *_lattice;
+}
+
+void
+TensorProblem::attachSolidMask()
+{
+  if (_media_name.empty())
+    return;
+  const auto ghost = getMaxGhostLayer();
+  const auto & media = getBuffer(_media_name, ghost);
+  _solid_mask.attach(media, ownedView(media, _dim, ghost));
+  exchangeGhostLayers(_media_name, ghost);
+}
+
+void
+TensorProblem::buildSolidMask()
+{
+  if (_media_name.empty())
+    return;
+  // an initial condition may have replaced the media buffer's storage
+  const auto ghost = getMaxGhostLayer();
+  const auto & media = getBuffer(_media_name, ghost);
+  _solid_mask.attach(media, ownedView(media, _dim, ghost));
+  _solid_mask.build();
 }
 
 void

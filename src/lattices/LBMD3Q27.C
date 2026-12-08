@@ -21,6 +21,7 @@ LBMD3Q27::validParams()
 LBMD3Q27::LBMD3Q27(const InputParameters & parameters) : Lattice(parameters)
 {
   _q = 27;
+  _dim = 3;
 
   // LBMD3Q27 lattice
   _ex = torch::tensor(

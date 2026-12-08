@@ -71,8 +71,8 @@ LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParame
                               .to(MooseTensor::floatTensorOptions());
     _C_mat = (e_xyz.t().unsqueeze(2) * e_xyz.t().unsqueeze(1)).view({_lattice._q, 9});
     auto identity_flat = torch::eye(3, MooseTensor::floatTensorOptions()).flatten().unsqueeze(0);
-    torch::Tensor H2 = _C_mat / _lb_problem._cs2 - identity_flat;
-    _P_mat = ((1.0 / (2.0 * _lb_problem._cs2)) * _lattice._weights.unsqueeze(0) * H2.t()).clone();
+    torch::Tensor H2 = _C_mat / _lattice.cs2() - identity_flat;
+    _P_mat = ((1.0 / (2.0 * _lattice.cs2())) * _lattice._weights.unsqueeze(0) * H2.t()).clone();
 
     _pi_neq_flat = torch::empty({N, 9}, MooseTensor::floatTensorOptions());
   }
@@ -159,7 +159,7 @@ LBMCollisionDynamicsTempl<coll_dyn>::computeRelaxationParameter()
   if (_domain.comm().size() == 1)
   {
     const auto mean_density = torch::sum(ownedView(_f)) / static_cast<double>(N_owned);
-    Q_mean.div_(mean_density * _lb_problem._cs2);
+    Q_mean.div_(mean_density * _lattice.cs2());
   }
   else
   {
@@ -169,15 +169,15 @@ LBMCollisionDynamicsTempl<coll_dyn>::computeRelaxationParameter()
     _domain.comm().sum(sum_density);
     _domain.comm().sum(num_points);
     _mean_density = sum_density / num_points;
-    Q_mean.div_(_mean_density * _lb_problem._cs2);
+    Q_mean.div_(_mean_density * _lattice.cs2());
   }
 
-  auto t_sgs = sqrt(_C_s) * _delta_x / _lb_problem._cs;
+  auto t_sgs = sqrt(_C_s) * _delta_x / _lattice.cs();
   auto eta = _tau_0 / t_sgs;
 
   auto S = (-eta + torch::sqrt(eta * eta + 4.0 * Q_mean)) / (2.0 * t_sgs);
 
-  auto relaxation_flat = (_tau_0 + _C_s * _delta_x * _delta_x * S / _lb_problem._cs2).unsqueeze(1);
+  auto relaxation_flat = (_tau_0 + _C_s * _delta_x * _delta_x * S / _lattice.cs2()).unsqueeze(1);
 
   _local_relaxation_parameter.view({N, 1}).copy_(relaxation_flat);
 }
@@ -239,7 +239,7 @@ LBMCollisionDynamicsTempl<0>::BGKDynamics()
   }
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }
 
 template <>
@@ -277,7 +277,7 @@ LBMCollisionDynamicsTempl<1>::MRTDynamics()
   }
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }
 
 template <>
@@ -298,7 +298,7 @@ LBMCollisionDynamicsTempl<2>::SmagorinskyDynamics()
   u_owned.addcdiv_(fneq_owned, tau_owned, /*value=*/-1.0);
 
   _u_owned = u_owned;
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }
 
 template <>
@@ -329,7 +329,7 @@ LBMCollisionDynamicsTempl<3>::SmagorinskyMRTDynamics()
   _u.view({N, Q}).sub_(fneq_flat);
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }
 
 template <int coll_dyn>

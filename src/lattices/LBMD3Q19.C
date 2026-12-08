@@ -21,6 +21,7 @@ LBMD3Q19::validParams()
 LBMD3Q19::LBMD3Q19(const InputParameters & parameters) : Lattice(parameters)
 {
   _q = 19;
+  _dim = 3;
   // LBMD3Q19 lattice
   _ex = torch::tensor({0, 0, 0, 0, 0, 1, -1, 0, 0, 0, 0, 1, 1, -1, -1, 1, 1, -1, -1},
                       MooseTensor::intTensorOptions());

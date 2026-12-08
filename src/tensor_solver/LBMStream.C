@@ -124,7 +124,7 @@ LBMStream::computeBuffer()
       u = nextBuffer(v, u);
       for (int i = 0; i < _lattice._q; i++)
         periodicShiftInto(u.select(3, i), f_old[0].select(3, i), _shifts[i]);
-      _lb_problem.maskedFillSolids(u, 0);
+      _tensor_problem.solidMask().fill(u, 0);
     }
   }
   else if (n_old != 0 && _radius > 0)
@@ -156,7 +156,7 @@ LBMStream::computeBuffer()
         u_owned.select(3, i).copy_(f_shifted.select(3, i));
       }
 
-      _lb_problem.maskedFillSolids(u_owned, 0);
+      _tensor_problem.solidMask().fill(u_owned, 0);
     }
   }
 }

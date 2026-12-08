@@ -10,8 +10,6 @@
 
 #include "TensorProblem.h"
 
-class Lattice;
-
 /**
  * Problem object for solving lattice Boltzmann problems
  */
@@ -32,43 +30,17 @@ public:
   // main loop
   void execute(const ExecFlagType & exec_type) override;
 
-  void addLattice(const std::string & lattice_type,
-                  const std::string & name,
-                  InputParameters & parameters);
-
-  const Lattice & getLattice() const { return *_lattice; }
-
   const int & getTotalSteps() const { return _t_total; }
 
   const unsigned int & getGhostRadius() const { return _ghost_radius; }
 
-  const bool & isBinaryMedia() { return _is_binary_media; }
-
-  const torch::Tensor & getBinaryMedia() { return _binary_media; }
-
   const std::vector<int64_t> & getExtendedShape() { return _shape_extended; }
   const std::vector<int64_t> & getExtendedShapeQ() { return _shape_extended_to_q; }
 
-  /// sets tensor to a value (normally zeros) at solid nodes
-  void maskedFillSolids(torch::Tensor & t, const int & solid_node = 0, const Real & value = 0);
-
-  /// sets tensor to values[i] wherever binary media == solid_nodes[i] (zeros if values is empty)
-  void maskedFillSolids(torch::Tensor & t,
-                        const std::vector<int> & solid_nodes,
-                        const std::vector<Real> & values = {});
-
 protected:
+  void latticeAdded() override;
+
   void computeLBMResidual();
-
-  /// LBM mesh/media
-  torch::Tensor _binary_media;
-  torch::Tensor _binary_media_owned;
-  const bool _is_binary_media;
-
-  /// cached (_binary_media_owned == 0), built after initial conditions
-  torch::Tensor _solid_mask;
-  /// flat indices of the solid nodes in _solid_mask
-  torch::Tensor _solid_index;
 
   /// residual monitoring
   const bool _is_residual_compute;
@@ -79,9 +51,6 @@ protected:
   ///
   std::vector<int64_t> _shape_extended;
   std::vector<int64_t> _shape_extended_to_q;
-
-  /// LBM lattice (velocity set)
-  std::shared_ptr<Lattice> _lattice;
 
   /// bc objects
   TensorComputeList _bcs;
@@ -95,9 +64,6 @@ protected:
   const Real _A_1 = 0.6;
   const Real _A_2 = 0.9;
 
-  /// used to restrict construction of LBM lattices to only one
-  unsigned int _lattice_counter = 0;
-
   /// total number of time steps taken
   int _t_total = 0;
 
@@ -109,10 +75,4 @@ protected:
 
   /// lbm convergence tolerance
   const Real _tolerance;
-
-public:
-  /// LBM constants
-  const Real _cs = 1.0 / sqrt(3.0);
-  const Real _cs2 = _cs * _cs;
-  const Real _cs4 = _cs2 * _cs2;
 };

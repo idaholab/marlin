@@ -21,6 +21,7 @@ LBMD2Q9::validParams()
 LBMD2Q9::LBMD2Q9(const InputParameters & parameters) : Lattice(parameters)
 {
   _q = 9;
+  _dim = 2;
   _ex = torch::tensor({0, 1, 0, -1, 0, 1, -1, -1, 1}, MooseTensor::intTensorOptions());
   _ey = torch::tensor({0, 0, 1, 0, -1, 1, 1, -1, -1}, MooseTensor::intTensorOptions());
   _ez = torch::tensor({0, 0, 0, 0, 0, 0, 0, 0, 0}, MooseTensor::intTensorOptions());

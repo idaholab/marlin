@@ -33,9 +33,5 @@ protected:
   // Uninitialized here, allocated in constructor
   torch::Tensor _source_term;
 
-  // --- Precomputed Cache ---
-  /// Projection matrix: (weights / cs2) * e_i -> Shape [dim, Q]
-  torch::Tensor _P_mat;
-
   const Real _tau;
 };

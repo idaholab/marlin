@@ -39,10 +39,10 @@ LBMBoundaryCondition::LBMBoundaryCondition(const InputParameters & parameters)
 
   // for binary media: only wall/regional boundaries need their own (marked) copy of the media,
   // and only until their boundary entries are indexed on the first step
-  if (_lb_problem.isBinaryMedia() &&
+  if (_tensor_problem.solidMask().active() &&
       (_boundary == Boundary::wall || _boundary == Boundary::regional))
   {
-    const torch::Tensor & binary_mesh = _lb_problem.getBinaryMedia();
+    const torch::Tensor & binary_mesh = _tensor_problem.solidMask().media();
     _binary_mesh = binary_mesh.clone();
     // mark 6 (64 in decimal) for wall boundary ownership
     if (isBoundaryOwned(0))
@@ -119,7 +119,7 @@ LBMBoundaryCondition::nonzeroIndex(const torch::Tensor & mask)
 bool
 LBMBoundaryCondition::isBoundaryOwned(const int & value)
 {
-  if (!_lb_problem.isBinaryMedia() || !_binary_mesh.defined())
+  if (!_tensor_problem.solidMask().active() || !_binary_mesh.defined())
     return false;
 
   if (_binary_mesh.sum().item<int64_t>() == 0)

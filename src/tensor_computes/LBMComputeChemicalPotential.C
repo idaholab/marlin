@@ -50,5 +50,5 @@ LBMComputeChemicalPotential::computeBuffer()
   u_flat.sub_(lap_flat, /*alpha=*/1.5 * _D * _sigma); // u = u - 1.5*D*sigma*laplacian_phi
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

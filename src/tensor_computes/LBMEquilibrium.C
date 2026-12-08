@@ -32,26 +32,8 @@ LBMEquilibrium::LBMEquilibrium(const InputParameters & parameters)
 void
 LBMEquilibrium::computeBuffer()
 {
-  const unsigned int dim = _domain.getDim();
-  const int64_t N = _u.numel() / _lattice._q;
-  const int Q = _lattice._q;
-
-  auto vel_flat = _velocity.slice(/*dim=*/-1, /*start=*/0, /*end=*/dim).reshape({N, dim});
-  auto rho_flat = _rho.reshape({N, 1});
-  auto u_flat = _u.view({N, Q});
-  auto w_flat = _w.view({1, Q});
-
-  auto usqr = vel_flat.square().sum(/*dim=*/-1, /*keepdim=*/true);
-  auto edotu = torch::mm(vel_flat, _e_mat.t());
-
-  torch::square_out(u_flat, edotu).div_(2.0 * _lb_problem._cs4);
-  u_flat.add_(edotu, /*alpha=*/1.0 / _lb_problem._cs2);
-  u_flat.sub_(usqr, /*alpha=*/1.0 / (2.0 * _lb_problem._cs2));
-  u_flat.add_(1.0);
-
-  u_flat.mul_(w_flat);
-  u_flat.mul_(rho_flat);
+  _lattice.equilibrium(_rho, _velocity, _u);
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

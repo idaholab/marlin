@@ -17,6 +17,7 @@
 
 // list tensor buffer includes here
 #include "PlainTensorBuffer.h"
+#include "SolidMask.h"
 
 #include "AuxiliarySystem.h"
 #include "libmesh/petsc_vector.h"
@@ -33,6 +34,7 @@
 class UniformTensorMesh;
 class TensorOperatorBase;
 class TensorBoundaryCondition;
+class Lattice;
 class TensorOutput;
 class TensorSolver;
 class CreateTensorSolverAction;
@@ -165,6 +167,18 @@ public:
 
   void runComputeWithGhosts(TensorOperatorBase & compute);
 
+  /// add the lattice (velocity set); at most one per problem
+  void addLattice(const std::string & lattice_type,
+                  const std::string & name,
+                  InputParameters & parameters);
+  /// true if a [Lattice] is declared
+  bool hasLattice() const { return _lattice != nullptr; }
+  /// the lattice (an error if none is declared)
+  const Lattice & getLattice() const;
+
+  /// the solid cells of the media buffer (`binary_media`); inactive if there is none
+  const SolidMask & solidMask() const { return _solid_mask; }
+
   /// the boundary condition of buffer_name on a face (null if none)
   const TensorBoundaryCondition * getBoundaryCondition(const std::string & buffer_name,
                                                        unsigned int face) const
@@ -212,8 +226,17 @@ protected:
                                 InputParameters & parameters,
                                 TensorComputeList & list);
 
+  /// called once addLattice has created the lattice
+  virtual void latticeAdded() {}
+
   /// execute initial conditionobjects
   void executeTensorInitialConditions();
+
+  /// fetch the media buffer (with the problem's ghost layers), exchange its ghosts and attach it
+  /// to the solid mask; call once all ghost requests are registered
+  void attachSolidMask();
+  /// cache the solid cells; call after the initial conditions
+  void buildSolidMask();
 
   /// perform output tasks
   void executeTensorOutputs(const ExecFlagType & exec_type);
@@ -238,6 +261,13 @@ protected:
 
   /// tensor options
   const torch::TensorOptions _options;
+
+  /// the lattice (velocity set), if a [Lattice] is declared
+  std::shared_ptr<Lattice> _lattice;
+
+  /// media buffer name (empty if none), and its solid cells
+  const TensorInputBufferName _media_name;
+  SolidMask _solid_mask;
 
   /// show debug ouput
   const bool _debug;

@@ -48,11 +48,6 @@ LBMForceDistribution::LBMForceDistribution(const InputParameters & parameters)
   if (_dim == 3)
     shape_q_with_ghost[2] += 2 * _radius;
   _source_term = torch::zeros(shape_q_with_ghost, MooseTensor::floatTensorOptions());
-
-  // lattice velocity components as floating point [1, 1, 1, Q]
-  _e_q = {_ex.to(MooseTensor::floatTensorOptions()),
-          _ey.to(MooseTensor::floatTensorOptions()),
-          _ez.to(MooseTensor::floatTensorOptions())};
 }
 
 void
@@ -62,25 +57,18 @@ LBMForceDistribution::computeSourceTerm()
   if (dim != 2 && dim != 3)
     mooseError("Unsupported dimension for LBMForceDistribution");
 
-  // c_i . v for all Q directions, accumulated in place in the original order
-  // (e_x v_x + e_y v_y) + e_z v_z. The lattice components are -1, 0 or 1, so every product is
-  // exact and addcmul_ rounds exactly like the separate multiply + add.
+  // c_i . v for all Q directions, [Nx, Ny, Nz, Q]
+  const auto & e = _lattice.velocities();
   const auto ci_dot = [&](const torch::Tensor & v)
-  {
-    auto r = _e_q[0] * v.select(3, 0).unsqueeze(-1);
-    r.addcmul_(_e_q[1], v.select(3, 1).unsqueeze(-1));
-    if (dim == 3)
-      r.addcmul_(_e_q[2], v.select(3, 2).unsqueeze(-1));
-    return r;
-  };
+  { return torch::matmul(v.slice(-1, 0, dim), e.t()); };
 
   const Real drho = _rho_l - _rho_g;
 
   // ci_dot_F / cs2  [Nx, Ny, Nz, Q]
-  auto source = ci_dot(_forces).div_(_lb_problem._cs2);
+  auto source = ci_dot(_forces).div_(_lattice.cs2());
 
   // tensor_term = drho / cs2 * (ci_dot_u * ci_dot_grad_phi)
-  source.add_(ci_dot(_velocity).mul_(drho / _lb_problem._cs2).mul_(ci_dot(_grad_phi)));
+  source.add_(ci_dot(_velocity).mul_(drho / _lattice.cs2()).mul_(ci_dot(_grad_phi)));
 
   torch::mul_out(_source_term, _w, source);
 }
@@ -100,5 +88,5 @@ LBMForceDistribution::computeBuffer()
   }
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

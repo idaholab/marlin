@@ -53,9 +53,9 @@ LBMNonEquilibriumExtrapolation::LBMNonEquilibriumExtrapolation(const InputParame
   : LBMBoundaryCondition(parameters),
     _prescribe_type(getParam<MooseEnum>("prescribe_type")),
     _order(getParam<MooseEnum>("order") == "second" ? 2 : 1),
-    _prescribed_ux(_lb_problem.getConstant<Real>(getParam<std::string>("ux"))),
-    _prescribed_uy(_lb_problem.getConstant<Real>(getParam<std::string>("uy"))),
-    _prescribed_uz(_lb_problem.getConstant<Real>(getParam<std::string>("uz"))),
+    _prescribed_u({_lb_problem.getConstant<Real>(getParam<std::string>("ux")),
+                   _lb_problem.getConstant<Real>(getParam<std::string>("uy")),
+                   _lb_problem.getConstant<Real>(getParam<std::string>("uz"))}),
     _prescribed_rho(_lb_problem.getConstant<Real>(getParam<std::string>("prescribed_rho")))
 {
 }
@@ -66,119 +66,55 @@ LBMNonEquilibriumExtrapolation::computeDensitySlice(const torch::Tensor & f_slic
   return f_slice.sum(-1, /*keepdim=*/true);
 }
 
-void
-LBMNonEquilibriumExtrapolation::computeVelocitySlice(const torch::Tensor & f_slice,
-                                                     const torch::Tensor & rho_slice,
-                                                     torch::Tensor & ux,
-                                                     torch::Tensor & uy,
-                                                     torch::Tensor & uz) const
-{
-  ux = (f_slice * _ex).sum(-1, /*keepdim=*/true) / rho_slice;
-  uy = (f_slice * _ey).sum(-1, /*keepdim=*/true) / rho_slice;
-  if (_dim == 3)
-    uz = (f_slice * _ez).sum(-1, /*keepdim=*/true) / rho_slice;
-  else
-    uz = torch::zeros_like(ux);
-}
-
 torch::Tensor
-LBMNonEquilibriumExtrapolation::computeEquilibriumSlice(const torch::Tensor & rho_b,
-                                                        const torch::Tensor & ux_b,
-                                                        const torch::Tensor & uy_b,
-                                                        const torch::Tensor & uz_b) const
+LBMNonEquilibriumExtrapolation::computeVelocitySlice(const torch::Tensor & f_slice,
+                                                     const torch::Tensor & rho_slice) const
 {
-  auto rho_4d = rho_b.dim() == 3 ? rho_b.unsqueeze(-1) : rho_b;
-  auto ux_4d = ux_b.dim() == 3 ? ux_b.unsqueeze(-1) : ux_b;
-  auto uy_4d = uy_b.dim() == 3 ? uy_b.unsqueeze(-1) : uy_b;
-  auto uz_4d = uz_b.dim() == 3 ? uz_b.unsqueeze(-1) : uz_b;
-
-  auto edotu = _ex * ux_4d + _ey * uy_4d + _ez * uz_4d;
-  auto edotu_sqr = edotu * edotu;
-  auto usqr = ux_4d * ux_4d + uy_4d * uy_4d + uz_4d * uz_4d;
-  auto second_order = edotu / _lb_problem._cs2 + 0.5 * edotu_sqr / _lb_problem._cs4;
-  auto third_order = 0.5 * usqr / _lb_problem._cs2;
-  return _w * rho_4d * (1.0 + second_order - third_order);
+  // u = sum_i f_i e_i / rho, [..., dim]
+  return torch::matmul(f_slice, _lattice.velocities()).div_(rho_slice);
 }
 
 void
 LBMNonEquilibriumExtrapolation::applyNEE(int dim, int64_t b_idx, int64_t n1_idx, int64_t n2_idx)
 {
-  // Compute density and velocity at interior neighbor n1
-  auto f_n1 = _u_owned.select(dim, n1_idx).unsqueeze(dim);
-  auto rho_n1 = computeDensitySlice(f_n1);
-  torch::Tensor ux_n1, uy_n1, uz_n1;
-  computeVelocitySlice(f_n1, rho_n1, ux_n1, uy_n1, uz_n1);
+  // density, velocity and non-equilibrium part at the interior neighbor n1 (and n2), each slice
+  // keeping a size-1 axis along dim
+  const auto f_n1 = _u_owned.narrow(dim, n1_idx, 1);
+  const auto rho_n1 = computeDensitySlice(f_n1);
+  const auto u_n1 = computeVelocitySlice(f_n1, rho_n1);
+  const auto f_neq_n1 = f_n1 - _lattice.equilibrium(rho_n1, u_n1);
 
-  // Compute feq at n1
-  auto feq_n1 = computeEquilibriumSlice(rho_n1, ux_n1, uy_n1, uz_n1);
-  auto f_neq_n1 = f_n1 - feq_n1;
+  torch::Tensor f_n2, rho_n2, u_n2;
+  if (_order == 2)
+  {
+    f_n2 = _u_owned.narrow(dim, n2_idx, 1);
+    rho_n2 = computeDensitySlice(f_n2);
+    u_n2 = computeVelocitySlice(f_n2, rho_n2);
+  }
 
-  torch::Tensor rho_b, ux_b, uy_b, uz_b;
-
+  // boundary density and velocity: one prescribed, the other extrapolated from the interior
+  torch::Tensor rho_b, u_b;
   if (_prescribe_type == "velocity")
   {
-    // Extrapolate density from the interior; prescribe velocity components.
-    if (_order == 1)
-      rho_b = rho_n1;
-    else if (_order == 2)
-    {
-      auto f_n2 = _u_owned.select(dim, n2_idx).unsqueeze(dim);
-      auto rho_n2 = computeDensitySlice(f_n2);
-      rho_b = 2.0 * rho_n1 - rho_n2;
-    }
-    else
-      mooseError("Invalid extrapolation order for NEE boundary condition");
-    // Build prescribed velocity tensors matching the boundary slice shape.
-    ux_b = torch::full_like(rho_n1, _prescribed_ux);
-    uy_b = torch::full_like(rho_n1, _prescribed_uy);
-    uz_b = torch::full_like(rho_n1, _prescribed_uz);
+    rho_b = _order == 1 ? rho_n1 : 2.0 * rho_n1 - rho_n2;
+    u_b = torch::empty_like(u_n1);
+    for (const auto d : make_range(_lattice.dim()))
+      u_b.select(-1, d).fill_(_prescribed_u[d]);
   }
   else if (_prescribe_type == "density")
   {
-    // Prescribed density; extrapolate velocity from the interior.
     rho_b = torch::full_like(rho_n1, _prescribed_rho);
-
-    if (_order == 1)
-    {
-      ux_b = ux_n1;
-      uy_b = uy_n1;
-      uz_b = uz_n1;
-    }
-    else if (_order == 2)
-    {
-      auto f_n2 = _u_owned.select(dim, n2_idx).unsqueeze(dim);
-      auto rho_n2 = computeDensitySlice(f_n2);
-      torch::Tensor ux_n2, uy_n2, uz_n2;
-      computeVelocitySlice(f_n2, rho_n2, ux_n2, uy_n2, uz_n2);
-      ux_b = 2.0 * ux_n1 - ux_n2;
-      uy_b = 2.0 * uy_n1 - uy_n2;
-      uz_b = 2.0 * uz_n1 - uz_n2;
-    }
-    else
-      mooseError("Invalid extrapolation order for NEE boundary condition");
+    u_b = _order == 1 ? u_n1 : 2.0 * u_n1 - u_n2;
   }
   else
     mooseError("Invalid prescribe_type for NEE boundary condition");
 
-  // Equilibrium at boundary using prescribed/extrapolated moments
-  auto feq_b = computeEquilibriumSlice(rho_b, ux_b, uy_b, uz_b);
-
-  // Non-equilibrium extrapolation
-  torch::Tensor result;
+  // equilibrium at the boundary plus the extrapolated non-equilibrium part
+  auto result = _lattice.equilibrium(rho_b, u_b);
   if (_order == 1)
-    result = feq_b + f_neq_n1;
-  else if (_order == 2)
-  {
-    // Compute f_neq at n2
-    auto f_n2 = _u_owned.select(dim, n2_idx).unsqueeze(dim);
-    auto rho_n2 = computeDensitySlice(f_n2);
-    torch::Tensor ux_n2, uy_n2, uz_n2;
-    computeVelocitySlice(f_n2, rho_n2, ux_n2, uy_n2, uz_n2);
-    auto feq_n2 = computeEquilibriumSlice(rho_n2, ux_n2, uy_n2, uz_n2);
-    result = feq_b + 2.0 * f_neq_n1 - (f_n2 - feq_n2);
-  }
+    result += f_neq_n1;
   else
-    mooseError("Invalid extrapolation order for NEE boundary condition");
+    result += 2.0 * f_neq_n1 - (f_n2 - _lattice.equilibrium(rho_n2, u_n2));
 
   // Write into the boundary plane of the output tensor.
   _u_owned.narrow(dim, b_idx, 1).copy_(result);
@@ -230,5 +166,5 @@ void
 LBMNonEquilibriumExtrapolation::computeBuffer()
 {
   LBMBoundaryCondition::computeBuffer();
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

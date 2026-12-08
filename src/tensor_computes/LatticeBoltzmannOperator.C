@@ -39,15 +39,14 @@ LatticeBoltzmannOperator::LatticeBoltzmannOperator(const InputParameters & param
 {
   if (std::find(_solid_values.begin(), _solid_values.end(), 0) == _solid_values.end())
     paramError("solid_values", "Must contain 0, the value of solid cells.");
-  std::vector<torch::Tensor> e_vec;
-  e_vec.push_back(_lattice._ex);
-  if (_dim > 1)
-    e_vec.push_back(_lattice._ey);
-  if (_dim > 2)
-    e_vec.push_back(_lattice._ez);
-
-  _e_mat = torch::stack(e_vec, /*dim=*/1);
-  _e_mat = _e_mat.to(MooseTensor::floatTensorOptions());
+  if (_lattice.dim() != _dim)
+    mooseError("The ",
+               _lattice.dim(),
+               "D lattice '",
+               _lattice.name(),
+               "' does not match the ",
+               _dim,
+               "D domain.");
 }
 
 torch::Tensor
