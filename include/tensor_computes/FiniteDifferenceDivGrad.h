@@ -58,9 +58,6 @@ public:
   faceCoefficients(const torch::Tensor & D, unsigned int axis, bool harmonic);
 
 protected:
-  /// the owned block of a tensor with the halo, shifted by shift cells along axis
-  torch::Tensor ownedBlock(const torch::Tensor & t, unsigned int axis = 0, int64_t shift = 0) const;
-
   /// D's halo: from the neighboring ranks and periodic images, D_0 on a domain face
   void exchangeCoefficient() const;
 

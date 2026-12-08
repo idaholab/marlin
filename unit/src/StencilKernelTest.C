@@ -180,13 +180,13 @@ TEST(StencilKernelTest, RejectsTooFewGhostLayersAndWrongOutput)
   EXPECT_ANY_THROW(kernel.apply(in2, 2, torch::empty({3, 3}, f64)));
 }
 
-TEST(StencilKernelTest, ShiftedInteriorViews)
+TEST(StencilKernelTest, OwnedViews)
 {
   const auto t = torch::arange(5 * 6, f64).reshape({5, 6});
-  const auto v = shiftedInterior(t, 1, {1, -1});
+  const auto v = ownedView(t, 1, {1, -1});
   ASSERT_EQ(v.sizes(), (std::vector<int64_t>{3, 4}));
   EXPECT_DOUBLE_EQ(v[0][0].item<double>(), t[2][0].item<double>());
-  const auto w = shiftedInterior(t, 2, 1, 1, 1);
+  const auto w = ownedView(t, 2, 1, 1, 1);
   EXPECT_DOUBLE_EQ(w[0][0].item<double>(), t[1][2].item<double>());
 }
 

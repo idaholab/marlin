@@ -61,9 +61,6 @@ FiniteDifferenceBiharmonic::setFaceReflections()
   _w_reflection.assign(2 * _dim, 0);
   if (_laplacian_radius != 1 || !_domain.isRealSpaceMode())
     return;
-  std::array<int64_t, 3> begin, end;
-  _domain.getLocalBounds(_domain.comm().rank(), begin, end);
-  const auto & n = _domain.getGridSize();
   const auto & periodic = _domain.getPeriodicDirections();
   for (const auto face : make_range(2 * _dim))
   {
@@ -74,7 +71,7 @@ FiniteDifferenceBiharmonic::setFaceReflections()
       continue;
     // the face is a domain face of every rank's problem; the reflection is on its ranks only
     _two_stage = true;
-    if (face % 2 == 0 ? begin[d] == 0 : end[d] == n[d])
+    if (_domain.ownsFace(static_cast<DomainFace>(face)))
       _w_reflection[face] = bc->b() == 0.0 ? -1 : 1;
   }
 }
@@ -97,7 +94,7 @@ FiniteDifferenceBiharmonic::computeBuffer()
     const auto laplacian = [this, &dx](const torch::Tensor & t)
     {
       const auto interior = [this, &t](unsigned int axis, int64_t shift)
-      { return shiftedInterior(t, _dim, 1, axis, shift); };
+      { return ownedView(t, _dim, 1, axis, shift); };
       const auto center = interior(0, 0);
       auto result = torch::zeros_like(center);
       for (const auto d : make_range(_dim))
@@ -129,7 +126,7 @@ FiniteDifferenceBiharmonic::computeBuffer()
   }
 
   const int64_t halo = _tensor_problem.getMaxGhostLayer();
-  _kernel.apply(_u_in, halo, shiftedInterior(_u, _dim, halo, 0, 0));
+  _kernel.apply(_u_in, halo, ownedView(_u, _dim, halo));
 }
 
 Stencil

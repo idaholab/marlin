@@ -51,12 +51,6 @@ FiniteDifferenceDivGrad::realSpaceComputeBuffer()
   _tensor_problem.runComputeWithGhosts(*this);
 }
 
-torch::Tensor
-FiniteDifferenceDivGrad::ownedBlock(const torch::Tensor & t, unsigned int axis, int64_t shift) const
-{
-  return shiftedInterior(t, _dim, _tensor_problem.getMaxGhostLayer(), axis, shift);
-}
-
 void
 FiniteDifferenceDivGrad::exchangeCoefficient() const
 {

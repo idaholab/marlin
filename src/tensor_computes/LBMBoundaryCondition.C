@@ -26,23 +26,16 @@ LBMBoundaryCondition::LBMBoundaryCondition(const InputParameters & parameters)
     _boundary(getParam<MooseEnum>("boundary").getEnum<Boundary>())
 {
 
-  auto r = _domain.comm().rank();
-  std::array<int64_t, 3> begin, end;
-  _domain.getLocalBounds(r, begin, end);
-  auto n_global = _domain.getGridSize();
-
-  if (end[1] == n_global[1])
-    _boundary_rank |= (1 << 0); // Mark as TOP
-  if (begin[1] == 0)
-    _boundary_rank |= (1 << 1); // Mark as BOTTOM
-  if (begin[0] == 0)
-    _boundary_rank |= (1 << 2); // Mark as LEFT
-  if (end[0] == n_global[0])
-    _boundary_rank |= (1 << 3); // Mark as RIGHT
-  if (begin[2] == 0)
-    _boundary_rank |= (1 << 4); // Mark as FRONT
-  if (end[2] == n_global[2])
-    _boundary_rank |= (1 << 5); // Mark as BACK
+  // bit b is set if this rank owns the face of Boundary value b
+  constexpr std::array<DomainFace, 6> faces = {DomainFace::TOP,
+                                               DomainFace::BOTTOM,
+                                               DomainFace::LEFT,
+                                               DomainFace::RIGHT,
+                                               DomainFace::FRONT,
+                                               DomainFace::BACK};
+  for (const auto b : index_range(faces))
+    if (_domain.ownsFace(faces[b]))
+      _boundary_rank |= (1 << b);
 
   // for binary media: only wall/regional boundaries need their own (marked) copy of the media,
   // and only until their boundary entries are indexed on the first step

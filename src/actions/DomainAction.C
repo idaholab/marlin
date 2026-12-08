@@ -1643,6 +1643,14 @@ DomainAction::getKSquare() const
   return _k_square;
 }
 
+bool
+DomainAction::ownsFace(DomainFace face) const
+{
+  const auto d = faceAxis(face);
+  const auto rank = comm().rank();
+  return isUpperFace(face) ? _local_end[d][rank] == _n_global[d] : _local_begin[d][rank] == 0;
+}
+
 void
 DomainAction::getLocalBounds(unsigned int rank,
                              std::array<int64_t, 3> & begin,

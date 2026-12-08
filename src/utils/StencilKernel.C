@@ -13,25 +13,6 @@
 #include <algorithm>
 #include <map>
 
-torch::Tensor
-shiftedInterior(const torch::Tensor & t, int64_t halo, const std::vector<int> & offset)
-{
-  auto view = t;
-  for (const auto d : index_range(offset))
-    view = view.narrow(d, halo + offset[d], t.size(d) - 2 * halo);
-  return view;
-}
-
-torch::Tensor
-shiftedInterior(
-    const torch::Tensor & t, unsigned int dim, int64_t halo, unsigned int axis, int64_t shift)
-{
-  auto view = t;
-  for (const auto d : make_range(dim))
-    view = view.narrow(d, halo + (d == axis ? shift : 0), t.size(d) - 2 * halo);
-  return view;
-}
-
 StencilKernel::StencilKernel(const std::vector<Stencil> & channels,
                              Method method,
                              const torch::TensorOptions & options)
@@ -151,7 +132,7 @@ StencilKernel::accumulate(const std::vector<Term> & terms,
   bool first = true;
   for (const auto & term : terms)
   {
-    const auto view = shiftedInterior(source, r, term.offset);
+    const auto view = ownedView(source, r, term.offset);
     if (term.field.defined())
     {
       const auto field = term.field.view(out.sizes());

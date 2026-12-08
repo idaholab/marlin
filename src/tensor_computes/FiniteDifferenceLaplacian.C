@@ -51,7 +51,7 @@ void
 FiniteDifferenceLaplacian::computeBuffer()
 {
   const int64_t halo = _tensor_problem.getMaxGhostLayer();
-  _kernel.apply(_u_in, halo, shiftedInterior(_u, _dim, halo, 0, 0));
+  _kernel.apply(_u_in, halo, ownedView(_u, _dim, halo));
 }
 
 Stencil

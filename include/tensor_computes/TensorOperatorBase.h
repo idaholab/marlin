@@ -14,6 +14,7 @@
 #include "DependencyResolverInterface.h"
 #include "MarlinConstantInterface.h"
 #include "TraceableUtils.h"
+#include "GridHelpers.h"
 
 #include <map>
 #include <torch/torch.h>
@@ -104,6 +105,13 @@ public:
   const std::map<std::string, unsigned int> & getInputGhostLayers() const
   {
     return _input_buffer_ghost_layers;
+  }
+
+  /// the owned block of a buffer padded with the problem's ghost layers, shifted by shift cells
+  /// along axis (see ownedView)
+  torch::Tensor ownedBlock(const torch::Tensor & t, unsigned int axis = 0, int64_t shift = 0) const
+  {
+    return ownedView(t, _dim, _tensor_problem.getMaxGhostLayer(), axis, shift);
   }
 
   std::set<std::string> _requested_buffers;

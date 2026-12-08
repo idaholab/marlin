@@ -53,17 +53,12 @@ LatticeBoltzmannOperator::LatticeBoltzmannOperator(const InputParameters & param
 torch::Tensor
 LatticeBoltzmannOperator::ownedView(const torch::Tensor & t)
 {
-  torch::Tensor t_owned = t;
-  for (unsigned int d = 0; d < _dim; d++)
-    t_owned = t_owned.narrow(d, _radius, _shape[d]);
-  return t_owned;
+  return ::ownedView(t, _dim, _radius);
 }
 
 void
 LatticeBoltzmannOperator::realSpaceComputeBuffer()
 {
-  _u_owned = _u;
-  for (unsigned int d = 0; d < _dim; d++)
-    _u_owned = _u_owned.narrow(d, _radius, _shape[d]);
+  _u_owned = ownedView(_u);
   _lb_problem.runComputeWithGhosts(*this);
 }

@@ -38,13 +38,10 @@ LBMIsotropicGradient::LBMIsotropicGradient(const InputParameters & parameters)
     components.push_back(_lattice.isotropicGradientStencil(dim, axis));
   _kernel = StencilKernel(components, kernelMethod(dim), MooseTensor::floatTensorOptions());
 
-  // determine the position of partition
-  const auto real_space_index = _domain.getRealSpaceIndex();
-  const auto real_space_parts = _domain.getRealSpacePartitions();
-
+  // a rank on no domain face has every ghost layer from its neighbors
   _is_interior = true;
-  for (unsigned int d = 0; d < dim; d++)
-    if (real_space_index[d] == 0 || real_space_index[d] == real_space_parts[d] - 1)
+  for (const auto d : make_range(dim))
+    if (_domain.ownsFace(domainFace(d, false)) || _domain.ownsFace(domainFace(d, true)))
       _is_interior = false;
 }
 
@@ -90,8 +87,6 @@ LBMIsotropicGradient::prepareInputField()
   // Parallel boundary partitions: replicate ghost edges
   if (!_is_interior)
   {
-    const auto & idx = _domain.getRealSpaceIndex();
-    const auto & parts = _domain.getRealSpacePartitions();
     auto field = scalar_field.clone();
 
     for (unsigned int d = 0; d < dim; d++)
@@ -103,9 +98,9 @@ LBMIsotropicGradient::prepareInputField()
       hi[d] = (int64_t)-1;
       hi_src[d] = (int64_t)-2;
 
-      if (idx[d] == 0)
+      if (_domain.ownsFace(domainFace(d, false)))
         field.index_put_(lo, field.index(lo_src));
-      if (idx[d] == parts[d] - 1)
+      if (_domain.ownsFace(domainFace(d, true)))
         field.index_put_(hi, field.index(hi_src));
     }
     return field;

@@ -15,6 +15,7 @@
 #include <mpi.h>
 
 #include <torch/torch.h>
+#include "GridHelpers.h"
 
 /**
  * The DomainAction manages the [Domain] syntax and simulation domain parameters.
@@ -104,6 +105,9 @@ public:
   void getLocalBounds(unsigned int rank,
                       std::array<int64_t, 3> & begin,
                       std::array<int64_t, 3> & end) const;
+
+  /// true if this rank's owned block touches the domain face (periodic or not)
+  bool ownsFace(DomainFace face) const;
 
   /// check if debugging is enabled
   bool debug() const { return _debug; }

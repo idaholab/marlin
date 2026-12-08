@@ -112,9 +112,7 @@ Stencil
 CoefficientTimeDerivativeOperator::stencilFromCoefficient(
     const torch::Tensor & coefficient, const std::vector<Real> & /*grid_spacing*/) const
 {
-  auto a = coefficient;
-  for (const auto d : make_range(_dim))
-    a = a.narrow(d, 1, a.size(d) - 2);
+  const auto a = ownedView(coefficient, _dim, 1);
   Stencil stencil(_dim);
   stencil.add(std::vector<int>(_dim, 0), _w0 / _tensor_problem.subDt(), a.contiguous());
   return stencil;

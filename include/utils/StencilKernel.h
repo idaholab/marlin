@@ -9,6 +9,7 @@
 #pragma once
 
 #include "Stencil.h"
+#include "GridHelpers.h"
 
 #include <torch/torch.h>
 #include <vector>
@@ -97,14 +98,3 @@ private:
                   const torch::Tensor & source,
                   torch::Tensor out) const;
 };
-
-/**
- * The view of t with `halo` cells trimmed from both sides of each of the leading `dim` axes,
- * shifted by offset (|offset| <= halo per axis): t[x + offset] for every owned cell x.
- */
-torch::Tensor
-shiftedInterior(const torch::Tensor & t, int64_t halo, const std::vector<int> & offset);
-
-/// shiftedInterior with the same halo on dim axes and a shift along one axis only
-torch::Tensor shiftedInterior(
-    const torch::Tensor & t, unsigned int dim, int64_t halo, unsigned int axis, int64_t shift);

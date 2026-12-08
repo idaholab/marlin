@@ -25,23 +25,15 @@ public:
   TensorBoundaryCondition(const InputParameters & parameters);
 
   /// which face of the domain this BC instance is attached to
-  enum class Face : unsigned int
-  {
-    LEFT = 0,   // -X
-    RIGHT = 1,  // +X
-    BOTTOM = 2, // -Y
-    TOP = 3,    // +Y
-    FRONT = 4,  // -Z
-    BACK = 5    // +Z
-  };
+  using Face = DomainFace;
 
   Face getFace() const { return _face; }
 
   /// spatial dimension index (0=X, 1=Y, 2=Z) that _face lies along
-  unsigned int faceDim() const { return static_cast<unsigned int>(_face) / 2; }
+  unsigned int faceDim() const { return faceAxis(_face); }
 
   /// true if _face is the upper (+) side of faceDim(), false if lower (-)
-  bool isUpperFace() const { return static_cast<unsigned int>(_face) % 2 == 1; }
+  bool isUpperFace() const { return ::isUpperFace(_face); }
 
   /// name of the TensorBuffer field this BC applies to
   const TensorInputBufferName & getVariableName() const { return _variable_name; }
