@@ -99,7 +99,7 @@ dt = 1e-4
       order = 2
     []
     [divgrad]
-      type = FiniteDifferenceDivGrad
+      type = CentralDivGrad
       buffer = divgrad_u
       input = u
       coefficient = psi_D

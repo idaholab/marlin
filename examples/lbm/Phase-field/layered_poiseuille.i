@@ -125,9 +125,9 @@ Gx = 2.53e-07 #  '${uc} * (${mu_l}  + ${mu_g}) / (${h}^2)'
 
 [TensorComputes/Initialize]
   [grad_phi_init]
-    type = LBMIsotropicGradient
+    type = IsotropicGradient
     buffer = grad_phi
-    scalar_field = phi
+    input = phi
   []
   [rho_init]
     type = ParsedCompute
@@ -196,14 +196,14 @@ Gx = 2.53e-07 #  '${uc} * (${mu_l}  + ${mu_g}) / (${h}^2)'
     f = h
   []
   [grad_phi]
-    type = LBMIsotropicGradient
+    type = IsotropicGradient
     buffer = grad_phi
-    scalar_field = phi
+    input = phi
   []
   [laplacian_phi]
-    type = LBMIsotropicLaplacian
+    type = IsotropicLaplacian
     buffer = laplacian_phi
-    scalar_field = phi
+    input = phi
   []
   [potential]
     type = LBMComputeChemicalPotential

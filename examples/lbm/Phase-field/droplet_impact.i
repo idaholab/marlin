@@ -124,9 +124,9 @@ D = 5
   []
 
   [grad_phi_init]
-    type = LBMIsotropicGradient
+    type = IsotropicGradient
     buffer = grad_phi
-    scalar_field = phi
+    input = phi
   []
   [rho_init]
     type = ParsedCompute
@@ -189,14 +189,14 @@ D = 5
     f = h
   []
   [grad_phi]
-    type = LBMIsotropicGradient
+    type = IsotropicGradient
     buffer = grad_phi
-    scalar_field = phi
+    input = phi
   []
   [laplacian_phi]
-    type = LBMIsotropicLaplacian
+    type = IsotropicLaplacian
     buffer = laplacian_phi
-    scalar_field = phi
+    input = phi
   []
   [potential]
     type = LBMComputeChemicalPotential

@@ -3,6 +3,8 @@
 # eigenvalue -lambda_h, so of the discrete biharmonic with eigenvalue lambda_h^2,
 # and every implicit step must multiply it by exactly
 # g = 1 / (1 + dt M kappa lambda_h^2), up to the linear solver tolerance.
+# stencil = 3 or 5 (the central Laplacian, with stencil_width = 5 for 5) or 0 (the isotropic
+# Laplacian of the D2Q9 lattice, with discretization = isotropic).
 
 Mkappa = 1e-3
 dt = 0.01
@@ -12,7 +14,9 @@ stencil = 3
 # Symbol of -Laplacian per axis for the wavenumber 2 pi, h = 1/n (see be_mode.i)
 lambda3 = '${fparse n^2 * (2 - 2 * cos(2 * pi / n))}'
 lambda5 = '${fparse n^2 * (5 / 2 - 8 / 3 * cos(2 * pi / n) + 1 / 6 * cos(4 * pi / n))}'
-lambda = '${fparse 2 * if(stencil = 3, lambda3, lambda5)}'
+# and of the isotropic -Laplacian (2 / (cs^2 h^2)) sum_i w_i (1 - cos(2 pi e_ix h) cos(2 pi e_iy h))
+lambda_iso = '${fparse 6 * n^2 * (4 / 9 * (1 - cos(2 * pi / n)) + 1 / 9 * (1 - cos(2 * pi / n)^2))}'
+lambda = '${fparse if(stencil = 0, lambda_iso, 2 * if(stencil = 3, lambda3, lambda5))}'
 
 [Domain]
   dim = 2
@@ -22,6 +26,12 @@ lambda = '${fparse 2 * if(stencil = 3, lambda3, lambda5)}'
   ymax = 1
   parallel_mode = REAL_SPACE
   periodic_directions = 'X Y'
+[]
+
+[Lattice]
+  [d2q9]
+    type = LBMD2Q9
+  []
 []
 
 [TensorBuffers]
@@ -53,11 +63,10 @@ lambda = '${fparse 2 * if(stencil = 3, lambda3, lambda5)}'
       input = u
     []
     [bih]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = bih_u
       input = u
       factor = ${Mkappa}
-      stencil_width = ${stencil}
     []
   []
   [Postprocess]

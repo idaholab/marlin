@@ -6,8 +6,8 @@
 /*                        ALL RIGHTS RESERVED                         */
 /**********************************************************************/
 
-#include "FiniteDifferenceLaplacian.h"
-#include "FiniteDifferenceBiharmonic.h"
+#include "LaplacianOperator.h"
+#include "BiharmonicOperator.h"
 #include "gtest/gtest.h"
 
 #include "libmesh/int_range.h"
@@ -17,14 +17,14 @@
 
 namespace
 {
-/// factor * the 3-point (wide = false) or 5-point Laplacian, as FiniteDifferenceLaplacian builds it
+/// factor * the 3-point (wide = false) or 5-point Laplacian, as the central Laplacian builds it
 Stencil
 laplacianStencil(unsigned int dim, bool wide, const std::vector<Real> & dx, Real factor)
 {
   return Stencil::centralLaplacianStencil(dim, wide ? 5 : 3, dx, factor);
 }
 
-/// factor * the Laplacian composed with itself, as FiniteDifferenceBiharmonic builds it
+/// factor * the Laplacian composed with itself, as CentralBiharmonic builds it
 Stencil
 biharmonicStencil(unsigned int dim, bool wide, const std::vector<Real> & dx, Real factor)
 {
@@ -101,7 +101,7 @@ TEST(LinearFDOperatorTest, StencilAppliesFactor)
 
 // Direct coefficient-for-coefficient check against the literal values
 // computeBuffer() uses to build its convolution kernel (see
-// FiniteDifferenceLaplacian.C), so the two cannot silently diverge.
+// LaplacianOperator.C), so the two cannot silently diverge.
 TEST(LinearFDOperatorTest, Stencil3ptMatchesConvKernelCoefficients)
 {
   const std::vector<Real> dx{1.0};

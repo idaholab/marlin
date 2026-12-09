@@ -14,7 +14,7 @@
 
 /**
  * Mixin interface for TensorComputes whose action is a linear, known
- * finite-difference stencil (e.g. FiniteDifferenceLaplacian). This is NOT a
+ * finite-difference stencil (e.g. CentralLaplacian). This is NOT a
  * TensorOperatorBase subclass; it is multiply-inherited alongside
  * TensorOperator<T> by operators that can expose their stencil for uses
  * beyond matrix-free evaluation (e.g. assembling a preconditioner matrix).
@@ -53,6 +53,20 @@ public:
   };
 
   virtual Definiteness definiteness() const = 0;
+
+  /// How the operator closes a non-periodic domain face of its input
+  enum class FaceClosure
+  {
+    /// it applies its stencil to the ghost layers the boundary condition fills
+    GHOSTS,
+    /// it applies a Laplacian twice and reflects the intermediate Laplacian's ghosts (the
+    /// biharmonic's face pairs), which a Dirichlet or Neumann face supports, not a Robin face
+    LAPLACIAN_PAIRS,
+    /// none: the operator supports periodic domains only (in an implicit solve)
+    PERIODIC_ONLY
+  };
+
+  virtual FaceClosure faceClosure() const { return FaceClosure::GHOSTS; }
 
   /// Name of the buffer the operator acts on
   virtual const std::string & inputBufferName() const = 0;

@@ -10,7 +10,7 @@ face.
 A lattice also provides the isotropic finite-difference stencils
 $\partial_a \phi \approx \frac{1}{c_s^2}\sum_i w_i e_{i,a}\,\phi(\mathbf{x}+\mathbf{e}_i)$ and
 $\nabla^2 \phi \approx \frac{2}{c_s^2}\sum_i w_i\,[\phi(\mathbf{x}+\mathbf{e}_i) - \phi(\mathbf{x})]$,
-which [LBMIsotropicGradient.md] and [LBMIsotropicLaplacian.md] apply.
+which `IsotropicGradient` and `IsotropicLaplacian` ([GradientOperator.md], [LaplacianOperator.md]) apply.
 
 ## Example Input File Syntax
 

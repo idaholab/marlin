@@ -14,7 +14,7 @@ where the $A_i$ are the finite-difference operators listed in
 $r_i$ their right-hand side contributions, and $f$ the optional explicit
 [!param](/TensorSolver/ImplicitFDSolver/source). Backward Euler diffusion
 $\partial_t u = D \nabla^2 u + f$ is written with a [TimeDerivativeOperator.md] (action
-$u/\Delta t$, contribution $u^n/\Delta t$) and a [FiniteDifferenceLaplacian.md] with `factor = -D`;
+$u/\Delta t$, contribution $u^n/\Delta t$) and a [LaplacianOperator.md] with `factor = -D`;
 the time derivative's `order = 2` gives variable-step BDF2 instead.
 
 The operator is applied matrix-free with each operator's own kernel. The system must be symmetric
@@ -149,8 +149,8 @@ error: the data must balance on the grid. Supported are:
 - the Laplacian, with Dirichlet, Neumann and Robin faces for the 3-point stencil and Dirichlet
   and Neumann faces for the 5-point stencil, whose second ghost layer makes a Robin operator
   nonsymmetric;
-- [FiniteDifferenceDivGrad.md], with Dirichlet, Neumann and Robin faces;
-- the 3-point [FiniteDifferenceBiharmonic.md], with Dirichlet faces ($u = g$, $\nabla^2 u = 0$)
+- [DivGradOperator.md], with Dirichlet, Neumann and Robin faces;
+- the 3-point [BiharmonicOperator.md], with Dirichlet faces ($u = g$, $\nabla^2 u = 0$)
   and Neumann faces ($\partial u/\partial n = q$, $\partial(\nabla^2 u)/\partial n = 0$).
 
 A Robin face with $a b < 0$ is an error: its ghost term $a / (a/2 + b/\Delta x)$ turns negative
@@ -159,7 +159,7 @@ the problem, so whether it could be solved would depend on the grid.
 
 ## Variable coefficients
 
-An operator with a coefficient per cell ([FiniteDifferenceDivGrad.md],
+An operator with a coefficient per cell ([DivGradOperator.md],
 [CoefficientTimeDerivativeOperator.md]) gives the solver one stencil field per offset. The torch
 Jacobi preconditioner and the smoothers use the cell-wise diagonal, which varies with the
 coefficient. On the PETSc coarse levels the coefficient is the mean over each coarse cell's

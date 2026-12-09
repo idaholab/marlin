@@ -152,7 +152,7 @@ x_f = '${fparse t + d1 / 2}'
   []
   [Solve]
     [divgrad]
-      type = FiniteDifferenceDivGrad
+      type = CentralDivGrad
       buffer = divgrad_phi
       input = phi
       coefficient = eps
@@ -167,7 +167,7 @@ x_f = '${fparse t + d1 / 2}'
       inputs = 'phi'
     []
     [divgrad_psi]
-      type = FiniteDifferenceDivGrad
+      type = CentralDivGrad
       buffer = divgrad_psi
       input = psi
       coefficient = eps

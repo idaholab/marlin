@@ -41,7 +41,7 @@
   []
   [Solve]
     [lap_compute]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       input = u
       buffer = lap
     []

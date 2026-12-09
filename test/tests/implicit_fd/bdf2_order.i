@@ -51,7 +51,7 @@ t_end = 0.12
       order = 2
     []
     [lap]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_u
       input = u
       factor = '${fparse -D}'

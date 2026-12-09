@@ -1,16 +1,22 @@
-# FiniteDifferenceBiharmonic
+# BiharmonicOperator
 
-!syntax description /TensorComputes/Solve/FiniteDifferenceBiharmonic
+!syntax description /TensorComputes/Solve/CentralBiharmonic
 
 ## Overview
 
-Computes `factor` times the biharmonic $\nabla^2\nabla^2 u$ of the input buffer
-in real space. The stencil is the discrete Laplacian of
-[FiniteDifferenceLaplacian.md] composed with itself
-([!param](/TensorComputes/Solve/FiniteDifferenceBiharmonic/stencil_width) selects
-the 3-point or 5-point Laplacian), which in 2D with the 3-point Laplacian is
-the 13-point stencil. It reaches twice as far as the Laplacian, so two (3-point)
-or four (5-point) ghost layers are exchanged before it is applied.
+Computes `factor` times the biharmonic $\nabla^2\nabla^2 u$ of the input buffer. One template
+provides three objects, one per discretization:
+
+- `CentralBiharmonic`: the central Laplacian of [LaplacianOperator.md] composed with itself
+  ([!param](/TensorComputes/Solve/CentralBiharmonic/stencil_width) selects the 3-point or 5-point
+  Laplacian), which in 2D with the 3-point Laplacian is the 13-point stencil.
+- `IsotropicBiharmonic`: the isotropic Laplacian of the [`[Lattice]`](syntax/Lattice/index.md)
+  composed with itself (the 25-point stencil in 2D for D2Q9). It reads two cells, more than a
+  lattice Boltzmann grid provides, so it is for the other grids only.
+- `SpectralBiharmonic`: $k^4$ in Fourier space. It needs an FFT parallel mode.
+
+The composed stencil reaches twice as far as the Laplacian, so two (3-point and isotropic) or
+four (5-point) ghost layers are exchanged before it is applied.
 
 The operator also exposes its stencil for implicit solvers. On a periodic grid
 the square of the symmetric Laplacian is positive semidefinite with the
@@ -18,8 +24,8 @@ constants as its nullspace, so with `factor > 0` the operator can be solved
 implicitly with [ImplicitFDSolver.md], for example as the $M\kappa\nabla^4 c$
 term of the Cahn-Hilliard equation.
 
-On a non-periodic domain the 3-point biharmonic imposes two conditions on each
-face, set by one boundary condition on $u$, wherever it is used (explicitly, in
+On a non-periodic domain the 3-point and the isotropic biharmonic impose two conditions on
+each face, set by one boundary condition on $u$, wherever it is used (explicitly, in
 [ImplicitFDSolver.md], or as a postprocessing compute):
 
 - a [TensorNeumannBC.md] gives $\partial u/\partial n = q$ and
@@ -44,8 +50,8 @@ With no-flux faces (PFHub benchmark 1b):
 
 !listing test/tests/implicit_fd/pfhub_1b.i block=TensorComputes/BCs
 
-!syntax parameters /TensorComputes/Solve/FiniteDifferenceBiharmonic
+!syntax parameters /TensorComputes/Solve/CentralBiharmonic
 
-!syntax inputs /TensorComputes/Solve/FiniteDifferenceBiharmonic
+!syntax inputs /TensorComputes/Solve/CentralBiharmonic
 
-!syntax children /TensorComputes/Solve/FiniteDifferenceBiharmonic
+!syntax children /TensorComputes/Solve/CentralBiharmonic

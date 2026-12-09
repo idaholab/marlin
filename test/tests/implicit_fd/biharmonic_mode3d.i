@@ -56,7 +56,7 @@ lambda = '${fparse 3 * if(stencil = 3, lambda3, lambda5)}'
       input = u
     []
     [bih]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = bih_u
       input = u
       factor = ${Mkappa}

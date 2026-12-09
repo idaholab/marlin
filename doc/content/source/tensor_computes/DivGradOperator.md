@@ -1,12 +1,12 @@
-# FiniteDifferenceDivGrad
+# DivGradOperator
 
-!syntax description /TensorComputes/Solve/FiniteDifferenceDivGrad
+!syntax description /TensorComputes/Solve/CentralDivGrad
 
 ## Overview
 
 Computes `factor` times $\nabla\cdot(D\nabla u)$ in real space for a cell-centered
 coefficient buffer $D$
-([!param](/TensorComputes/Solve/FiniteDifferenceDivGrad/coefficient)), as the
+([!param](/TensorComputes/Solve/CentralDivGrad/coefficient)), as the
 difference of the face fluxes on each axis:
 
 !equation
@@ -15,11 +15,11 @@ difference of the face fluxes on each axis:
 
 It serves diffusion with a variable diffusivity, Poisson problems with a variable
 permittivity and variable mobility alike. With a constant $D$ it is
-$D$ times the 3-point [FiniteDifferenceLaplacian.md].
+$D$ times the 3-point [LaplacianOperator.md].
 
 ### Face coefficient
 
-[!param](/TensorComputes/Solve/FiniteDifferenceDivGrad/face_mean) selects $D$ on
+[!param](/TensorComputes/Solve/CentralDivGrad/face_mean) selects $D$ on
 the face between cells $i$ and $j$:
 
 - `harmonic` (the default), $2D_iD_j/(D_i + D_j)$: the exact series conductance
@@ -84,8 +84,8 @@ A capacitor with two dielectric slabs, solved implicitly for the potential:
 
 !listing test/tests/implicit_fd/capacitor.i block=TensorComputes/Solve TensorSolver
 
-!syntax parameters /TensorComputes/Solve/FiniteDifferenceDivGrad
+!syntax parameters /TensorComputes/Solve/CentralDivGrad
 
-!syntax inputs /TensorComputes/Solve/FiniteDifferenceDivGrad
+!syntax inputs /TensorComputes/Solve/CentralDivGrad
 
-!syntax children /TensorComputes/Solve/FiniteDifferenceDivGrad
+!syntax children /TensorComputes/Solve/CentralDivGrad

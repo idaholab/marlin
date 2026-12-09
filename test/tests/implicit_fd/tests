@@ -1,5 +1,5 @@
 [Tests]
-  design = 'ImplicitFDSolver.md TimeDerivativeOperator.md FiniteDifferenceBiharmonic.md CoefficientTimeDerivativeOperator.md'
+  design = 'ImplicitFDSolver.md TimeDerivativeOperator.md BiharmonicOperator.md CoefficientTimeDerivativeOperator.md'
   issues = '#184'
 
   [backward_euler]
@@ -175,6 +175,31 @@
     []
   []
 
+  [poisson_isotropic]
+    requirement = 'The system shall solve the singular steady periodic Poisson problem with implicit finite differences on the isotropic Laplacian stencil of the D2Q9 lattice, to second order (the max error falls by 3.90, 4.01 and 4.00 from n = 16 to 128, and matches the exact discrete solution to 1e-11),'
+    [torch_pcg]
+      type = CSVDiff
+      input = poisson_mms.i
+      cli_args = 'Lattice/d2q9/type=LBMD2Q9 TensorComputes/Solve/lap/type=IsotropicLaplacian '
+                 'TensorSolver/linear_solver=TORCH_PCG Outputs/file_base=poisson_mms_isotropic'
+      csvdiff = poisson_mms_isotropic.csv
+      compute_devices = 'cpu cuda'
+      min_slots = 2 # memory heavy
+      detail = 'with the torch preconditioned conjugate gradient solver, and'
+    []
+    [petsc]
+      type = CSVDiff
+      input = poisson_mms.i
+      cli_args = 'Lattice/d2q9/type=LBMD2Q9 TensorComputes/Solve/lap/type=IsotropicLaplacian '
+                 'TensorSolver/linear_solver=PETSC Outputs/file_base=poisson_mms_isotropic'
+      csvdiff = poisson_mms_isotropic.csv
+      prereq = 'poisson_isotropic/torch_pcg'
+      compute_devices = 'cpu'
+      max_parallel = 4
+      detail = 'with the PETSc conjugate gradient solver with geometric multigrid.'
+    []
+  []
+
   [poisson_petsc_uneven_ranks]
     requirement = 'The system shall solve the singular steady periodic Poisson problem with the PETSc multigrid preconditioned solver on ranks that own unequal numbers of cells'
     [3pt]
@@ -330,7 +355,7 @@
     [5pt_torch]
       type = CSVDiff
       input = biharmonic_mode.i
-      cli_args = 'TensorSolver/linear_solver=TORCH_PCG stencil=5 Outputs/file_base=biharmonic_mode_5pt'
+      cli_args = 'TensorSolver/linear_solver=TORCH_PCG stencil=5 TensorComputes/Solve/bih/stencil_width=5 Outputs/file_base=biharmonic_mode_5pt'
       csvdiff = biharmonic_mode_5pt.csv
       abs_zero = 1e-8
       compute_devices = 'cpu cuda'
@@ -362,7 +387,7 @@
     [5pt_petsc]
       type = CSVDiff
       input = biharmonic_mode.i
-      cli_args = 'TensorSolver/linear_solver=PETSC stencil=5 Outputs/file_base=biharmonic_mode_5pt'
+      cli_args = 'TensorSolver/linear_solver=PETSC stencil=5 TensorComputes/Solve/bih/stencil_width=5 Outputs/file_base=biharmonic_mode_5pt'
       csvdiff = biharmonic_mode_5pt.csv
       abs_zero = 1e-8
       prereq = 'biharmonic/5pt_torch'
@@ -499,6 +524,53 @@
     []
   []
 
+  [biharmonic_isotropic]
+    requirement = 'The system shall solve the implicit biharmonic with the isotropic Laplacian of the D2Q9 lattice composed with itself, with'
+    [mode]
+      type = CSVDiff
+      input = biharmonic_mode.i
+      cli_args = 'stencil=0 TensorComputes/Solve/bih/type=IsotropicBiharmonic '
+                 'TensorSolver/linear_solver=TORCH_PCG Outputs/file_base=biharmonic_mode_isotropic'
+      csvdiff = biharmonic_mode_isotropic.csv
+      # the gold is the exact amplification of the squared D2Q9 symbol; max_error is the solve error
+      abs_zero = 1e-8
+      compute_devices = 'cpu cuda'
+      min_slots = 2 # memory heavy
+      detail = 'a periodic Fourier mode, reproducing the exact discrete amplification factor in every step,'
+    []
+    # the explicit two-stage operator (torch PCG) and the folded composed stencil (PETSc) agree to
+    # 1e-9; the max_error falls at order 2 (9.79e-5, 2.48e-5, 6.22e-6 at n = 16, 32, 64), with
+    # Dirichlet faces as with Neumann faces
+    [neumann_torch]
+      type = CSVDiff
+      input = biharmonic_bc_mms.i
+      cli_args = 'faces=neumann TensorComputes/BCs/active="neumann_left neumann_right neumann_bottom neumann_top" '
+                 'Lattice/d2q9/type=LBMD2Q9 TensorComputes/Solve/bih/type=IsotropicBiharmonic '
+                 'Outputs/file_base=biharmonic_bc_be_neumann_isotropic'
+      csvdiff = biharmonic_bc_be_neumann_isotropic.csv
+      rel_err = 1e-6
+      # the mass is 0 up to round-off
+      abs_zero = 1e-12
+      compute_devices = 'cpu cuda'
+      min_slots = 2 # memory heavy
+      detail = 'Neumann faces, imposing du/dn and dLaplacian(u)/dn = 0, with the torch preconditioned conjugate gradient solver, and'
+    []
+    [neumann_petsc]
+      type = CSVDiff
+      input = biharmonic_bc_mms.i
+      cli_args = 'linear_solver=PETSC faces=neumann TensorComputes/BCs/active="neumann_left neumann_right neumann_bottom neumann_top" '
+                 'Lattice/d2q9/type=LBMD2Q9 TensorComputes/Solve/bih/type=IsotropicBiharmonic '
+                 'Outputs/file_base=biharmonic_bc_be_neumann_isotropic'
+      csvdiff = biharmonic_bc_be_neumann_isotropic.csv
+      rel_err = 1e-6
+      abs_zero = 1e-12
+      prereq = 'biharmonic_isotropic/neumann_torch'
+      compute_devices = 'cpu'
+      max_parallel = 4
+      detail = 'with the PETSc multigrid solver.'
+    []
+  []
+
   [biharmonic_bcs]
     requirement = 'The system shall solve the implicit biharmonic on a non-periodic domain, imposing u and Laplacian(u) = 0 on a Dirichlet face and du/dn and dLaplacian(u)/dn = 0 on a Neumann face, matching an independent sparse direct solve of the same discretization, with'
     # golds checked against an independent SciPy assembly of M L0 (L_u u + g_u) (the homogeneous
@@ -593,7 +665,7 @@
   []
 
   [divgrad]
-    design = 'FiniteDifferenceDivGrad.md ImplicitFDSolver.md'
+    design = 'DivGradOperator.md ImplicitFDSolver.md'
     requirement = 'The system shall solve a variable-coefficient problem -div(D grad u) = f implicitly with Dirichlet, Neumann and Robin faces, matching a SciPy sparse solve of the same discretization (second order in h), with'
     # the golds agree with SciPy sparse solves of the same discretization to 11 digits (12 for
     # the Robin face and the jump, which switches D at the start of the second step), and on 4
@@ -661,7 +733,7 @@
   []
 
   [divgrad_petsc]
-    design = 'FiniteDifferenceDivGrad.md ImplicitFDSolver.md'
+    design = 'DivGradOperator.md ImplicitFDSolver.md'
     requirement = 'The system shall solve a variable-coefficient problem -div(D grad u) = f implicitly with the PETSc multigrid preconditioned solver, its coarse levels rediscretized from the mean of D over each coarse cell, matching the torch solve, with'
     # 1e-11 relative to the torch golds measured, on 1 and 4 ranks
     [steady_harmonic]
@@ -812,7 +884,7 @@
   []
 
   [capacitor]
-    design = 'FiniteDifferenceDivGrad.md ImplicitFDSolver.md'
+    design = 'DivGradOperator.md ImplicitFDSolver.md'
     requirement = 'The system shall compute the charge on the plates of a capacitor filled with two dielectric slabs (relative permittivities 1 and 100, the interface on a cell face) equal to the exact series value eps0 V / (d1/eps1 + d2/eps2) to 1e-10 relative, measured at both plates and inside a slab, with the potential equal to the exact piecewise-linear one, with'
     # the errors are 1e-14 measured (abs_zero makes the gate on them 1e-10); with
     # face_mean = arithmetic they are 6e-2
@@ -853,13 +925,13 @@
   []
 
   [divgrad_errors]
-    design = 'FiniteDifferenceDivGrad.md ImplicitFDSolver.md'
-    requirement = 'The system shall report an error in the implicit solve with a FiniteDifferenceDivGrad when'
+    design = 'DivGradOperator.md ImplicitFDSolver.md'
+    requirement = 'The system shall report an error in the implicit solve with a DivGrad when'
     [negative]
       type = RunException
       input = divgrad_mms.i
       cli_args = 'face_mean=arithmetic Functions/D_func/expression="x - 0.5 + 0*y"'
-      expect_err = "The coefficient 'D' of FiniteDifferenceDivGrad 'divgrad' must be nonnegative in "
+      expect_err = "The coefficient 'D' of CentralDivGrad 'divgrad' must be nonnegative in "
                    "an implicit solve"
       detail = 'the coefficient is negative somewhere,'
     []
@@ -1483,15 +1555,15 @@
     [biharmonic_5pt_bc]
       type = RunException
       input = biharmonic_mode.i
-      cli_args = 'stencil=5 Domain/periodic_directions=Y TensorComputes/BCs/left/type=TensorNeumannBC TensorComputes/BCs/left/variable=u TensorComputes/BCs/left/boundary=left TensorComputes/BCs/right/type=TensorNeumannBC TensorComputes/BCs/right/variable=u TensorComputes/BCs/right/boundary=right'
-      expect_err = 'is a 5-point FiniteDifferenceBiharmonic, which ImplicitFDSolver supports on periodic domains only'
+      cli_args = 'stencil=5 TensorComputes/Solve/bih/stencil_width=5 Domain/periodic_directions=Y TensorComputes/BCs/left/type=TensorNeumannBC TensorComputes/BCs/left/variable=u TensorComputes/BCs/left/boundary=left TensorComputes/BCs/right/type=TensorNeumannBC TensorComputes/BCs/right/variable=u TensorComputes/BCs/right/boundary=right'
+      expect_err = 'supports periodic domains only in ImplicitFDSolver \(a 5-point biharmonic: use stencil_width = 3\)'
       detail = 'with a 5-point biharmonic operator on a non-periodic domain,'
     []
     [biharmonic_robin]
       type = RunException
       input = biharmonic_bc_mms.i
       cli_args = 'TensorComputes/BCs/dirichlet_left/type=TensorRobinBC TensorComputes/BCs/dirichlet_left/a=1 TensorComputes/BCs/dirichlet_left/b=1 TensorComputes/BCs/dirichlet_left/c_function=dirichlet_value TensorComputes/BCs/dirichlet_left/value_function=""'
-      expect_err = 'is a Robin condition \(a and b nonzero\), which ImplicitFDSolver does not support with a FiniteDifferenceBiharmonic'
+      expect_err = 'is a Robin condition \(a and b nonzero\), which ImplicitFDSolver does not support with a biharmonic'
       detail = 'with a biharmonic operator and a Robin face,'
     []
     [not_fd_operator]

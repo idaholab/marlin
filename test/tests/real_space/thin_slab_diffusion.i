@@ -46,7 +46,7 @@
   []
   [Solve]
     [dt]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       input = u
       buffer = dudt
       factor = 1

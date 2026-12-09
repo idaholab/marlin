@@ -58,7 +58,7 @@ lambda = '${fparse dim * if(stencil = 3, lambda3, lambda5)}'
       input = u
     []
     [lap]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_u
       input = u
       factor = '${fparse -D}'

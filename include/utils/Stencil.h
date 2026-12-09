@@ -101,6 +101,13 @@ public:
                                          const std::vector<Real> & dx,
                                          Real factor);
 
+  /**
+   * Builds the stencil of the central-difference first derivative along axis, 3-point (width 3,
+   * second order) or 5-point (width 5, fourth order), at grid spacing dx. It does not apply it.
+   */
+  static Stencil
+  centralGradientStencil(unsigned int dim, unsigned int axis, unsigned int width, Real dx);
+
 private:
   unsigned int _dim = 0;
   std::vector<StencilEntry> _entries;

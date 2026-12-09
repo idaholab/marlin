@@ -266,6 +266,7 @@
       csvdiff = etdrk4_order_H.csv
       cli_args = 'h=0.1 steps=10 Outputs/file_base=etdrk4_order_H'
       compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
       detail = 'the step h = 0.1 and'
     []
     [H_half]
@@ -274,6 +275,7 @@
       csvdiff = etdrk4_order_H_half.csv
       cli_args = 'h=0.05 steps=20 Outputs/file_base=etdrk4_order_H_half'
       compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
       detail = 'the step h = 0.05.'
     []
   []
@@ -289,6 +291,7 @@
       csvdiff = ab5_order_H.csv
       cli_args = 'h=0.1 steps=10 Outputs/file_base=ab5_order_H'
       compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
       detail = 'the step h = 0.1 and'
     []
     [H_half]
@@ -297,6 +300,7 @@
       csvdiff = ab5_order_H_half.csv
       cli_args = 'h=0.05 steps=20 Outputs/file_base=ab5_order_H_half'
       compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
       detail = 'the step h = 0.05.'
     []
   []

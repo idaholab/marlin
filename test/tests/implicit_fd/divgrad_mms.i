@@ -140,7 +140,7 @@ D_jump_ymin = -1
       input = u
     []
     [divgrad]
-      type = FiniteDifferenceDivGrad
+      type = CentralDivGrad
       buffer = divgrad_u
       input = u
       coefficient = D

@@ -6,14 +6,14 @@
 /*                        ALL RIGHTS RESERVED                         */
 /**********************************************************************/
 
-#include "FiniteDifferenceDivGrad.h"
+#include "DivGradOperator.h"
 #include "DomainAction.h"
 #include "StencilKernel.h"
 
-registerMooseObject("MarlinApp", FiniteDifferenceDivGrad);
+registerMooseObject("MarlinApp", CentralDivGrad);
 
 InputParameters
-FiniteDifferenceDivGrad::validParams()
+CentralDivGrad::validParams()
 {
   InputParameters params = TensorOperator<torch::Tensor>::validParams();
   params.addRequiredParam<TensorInputBufferName>("input", "The input buffer u");
@@ -31,7 +31,7 @@ FiniteDifferenceDivGrad::validParams()
   return params;
 }
 
-FiniteDifferenceDivGrad::FiniteDifferenceDivGrad(const InputParameters & parameters)
+CentralDivGrad::CentralDivGrad(const InputParameters & parameters)
   : TensorOperator<torch::Tensor>(parameters),
     _input_name(getParam<TensorInputBufferName>("input")),
     _u_in(getInputBufferByName(_input_name, 1)),
@@ -42,17 +42,17 @@ FiniteDifferenceDivGrad::FiniteDifferenceDivGrad(const InputParameters & paramet
     _harmonic(getParam<MooseEnum>("face_mean") == "harmonic")
 {
   if (!_domain.isRealSpaceMode())
-    mooseError("FiniteDifferenceDivGrad requires parallel_mode = REAL_SPACE.");
+    mooseError("CentralDivGrad requires parallel_mode = REAL_SPACE.");
 }
 
 void
-FiniteDifferenceDivGrad::realSpaceComputeBuffer()
+CentralDivGrad::realSpaceComputeBuffer()
 {
   _tensor_problem.runComputeWithGhosts(*this);
 }
 
 void
-FiniteDifferenceDivGrad::exchangeCoefficient() const
+CentralDivGrad::exchangeCoefficient() const
 {
   // As face data: the halo along every axis (_dim is no axis) from the neighboring ranks and
   // periodic images, and the nearest owned value on a domain face, which is D_0 there.
@@ -60,7 +60,7 @@ FiniteDifferenceDivGrad::exchangeCoefficient() const
 }
 
 torch::Tensor
-FiniteDifferenceDivGrad::coefficientWithHalo() const
+CentralDivGrad::coefficientWithHalo() const
 {
   const auto halo = int64_t(_tensor_problem.getMaxGhostLayer());
   const auto & owned = _domain.getLocalGridSize();
@@ -71,7 +71,7 @@ FiniteDifferenceDivGrad::coefficientWithHalo() const
 }
 
 std::pair<torch::Tensor, torch::Tensor>
-FiniteDifferenceDivGrad::faceCoefficients(const torch::Tensor & D, unsigned int axis, bool harmonic)
+CentralDivGrad::faceCoefficients(const torch::Tensor & D, unsigned int axis, bool harmonic)
 {
   const auto block = [&D](unsigned int shift_axis, int64_t shift)
   {
@@ -87,7 +87,7 @@ FiniteDifferenceDivGrad::faceCoefficients(const torch::Tensor & D, unsigned int 
 }
 
 void
-FiniteDifferenceDivGrad::computeBuffer()
+CentralDivGrad::computeBuffer()
 {
   // D is checked once per change (an implicit solve applies the operator once per iteration):
   // the halo exchange below is its only write in between
@@ -107,7 +107,7 @@ FiniteDifferenceDivGrad::computeBuffer()
           torch::any(D0 * ownedBlock(_coefficient, d, 1) <= 0).item<bool>())
         mooseError("The coefficient '",
                    _coefficient_name,
-                   "' of FiniteDifferenceDivGrad '",
+                   "' of CentralDivGrad '",
                    name(),
                    "' has D_i D_j <= 0 on a face, where the harmonic mean is undefined. Use "
                    "face_mean = arithmetic for a coefficient that changes sign or reaches zero.");
@@ -127,7 +127,7 @@ FiniteDifferenceDivGrad::computeBuffer()
 }
 
 Stencil
-FiniteDifferenceDivGrad::stencilAt() const
+CentralDivGrad::stencilAt() const
 {
   const auto & grid_spacing = _domain.getGridSpacing();
   std::vector<Real> dx(_dim);
@@ -137,20 +137,20 @@ FiniteDifferenceDivGrad::stencilAt() const
 }
 
 Stencil
-FiniteDifferenceDivGrad::stencilAt(const std::vector<Real> & grid_spacing) const
+CentralDivGrad::stencilAt(const std::vector<Real> & grid_spacing) const
 {
   // the fields are on this rank's owned block of the fine grid
   const auto & fine_spacing = _domain.getGridSpacing();
   for (const auto d : make_range(_dim))
     if (grid_spacing[d] != fine_spacing(d))
-      mooseError("FiniteDifferenceDivGrad '", name(), "' has no coarse-level stencil.");
+      mooseError("CentralDivGrad '", name(), "' has no coarse-level stencil.");
 
   // an implicit solve needs a semidefinite operator: D > 0 (D >= 0 with the arithmetic mean)
   const auto D0 = ownedBlock(_coefficient);
   if (_harmonic ? torch::any(D0 <= 0).item<bool>() : torch::any(D0 < 0).item<bool>())
     mooseError("The coefficient '",
                _coefficient_name,
-               "' of FiniteDifferenceDivGrad '",
+               "' of CentralDivGrad '",
                name(),
                _harmonic ? "' must be positive in an implicit solve with the harmonic face mean."
                          : "' must be nonnegative in an implicit solve.");
@@ -160,23 +160,23 @@ FiniteDifferenceDivGrad::stencilAt(const std::vector<Real> & grid_spacing) const
 }
 
 torch::Tensor
-FiniteDifferenceDivGrad::ownedCoefficient() const
+CentralDivGrad::ownedCoefficient() const
 {
   return ownedBlock(_coefficient);
 }
 
 Stencil
-FiniteDifferenceDivGrad::stencilFromCoefficient(const torch::Tensor & D,
-                                                const std::vector<Real> & grid_spacing) const
+CentralDivGrad::stencilFromCoefficient(const torch::Tensor & D,
+                                       const std::vector<Real> & grid_spacing) const
 {
   return buildStencil(D, grid_spacing, _factor, _harmonic);
 }
 
 Stencil
-FiniteDifferenceDivGrad::buildStencil(const torch::Tensor & D,
-                                      const std::vector<Real> & grid_spacing,
-                                      Real factor,
-                                      bool harmonic)
+CentralDivGrad::buildStencil(const torch::Tensor & D,
+                             const std::vector<Real> & grid_spacing,
+                             Real factor,
+                             bool harmonic)
 {
   const auto dim = unsigned(D.dim());
   Stencil stencil(dim);
@@ -198,7 +198,7 @@ FiniteDifferenceDivGrad::buildStencil(const torch::Tensor & D,
 }
 
 std::vector<std::vector<int>>
-FiniteDifferenceDivGrad::stencilOffsets() const
+CentralDivGrad::stencilOffsets() const
 {
   std::vector<std::vector<int>> offsets{std::vector<int>(_dim, 0)};
   for (const auto d : make_range(_dim))
@@ -212,7 +212,7 @@ FiniteDifferenceDivGrad::stencilOffsets() const
 }
 
 LinearFDOperator::Definiteness
-FiniteDifferenceDivGrad::definiteness() const
+CentralDivGrad::definiteness() const
 {
   // with D >= 0 (checked by stencilAt) div(D grad u) is symmetric negative semidefinite on a
   // periodic grid, the constants in its nullspace (larger with the arithmetic mean when shut

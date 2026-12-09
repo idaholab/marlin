@@ -19,12 +19,12 @@
  * D (the default) or their arithmetic mean. On a domain face D_face is the boundary cell's
  * own D. The stencil is the 3-point Laplacian's, with one coefficient field per offset.
  */
-class FiniteDifferenceDivGrad : public TensorOperator<torch::Tensor>, public LinearFDOperator
+class CentralDivGrad : public TensorOperator<torch::Tensor>, public LinearFDOperator
 {
 public:
   static InputParameters validParams();
 
-  FiniteDifferenceDivGrad(const InputParameters & parameters);
+  CentralDivGrad(const InputParameters & parameters);
 
   virtual void realSpaceComputeBuffer() override;
 

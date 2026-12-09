@@ -270,7 +270,7 @@ linear_solver = TORCH_PCG
       input = u
     []
     [bih]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = bih_u
       input = u
       factor = ${M}

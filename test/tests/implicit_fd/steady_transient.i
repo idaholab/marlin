@@ -112,13 +112,13 @@ B = '${fparse 1 - A}'
       input = c
     []
     [lap_c_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_c
       input = c
       factor = '${fparse -D}'
     []
     [lap_phi_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_phi
       input = phi
       factor = -1

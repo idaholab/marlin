@@ -172,6 +172,29 @@ Stencil::pointStencil(unsigned int dim, Real c)
 }
 
 Stencil
+Stencil::centralGradientStencil(unsigned int dim, unsigned int axis, unsigned int width, Real dx)
+{
+  if (width != 3 && width != 5)
+    mooseError("Stencil::centralGradientStencil supports widths 3 and 5, not ", width, ".");
+  if (axis >= dim)
+    mooseError("Stencil::centralGradientStencil: axis ", axis, " of a ", dim, "D stencil.");
+
+  // (offset, coefficient) at unit spacing
+  static const std::vector<std::pair<int, double>> three{{1, 0.5}, {-1, -0.5}};
+  static const std::vector<std::pair<int, double>> five{
+      {1, 2.0 / 3.0}, {-1, -2.0 / 3.0}, {2, -1.0 / 12.0}, {-2, 1.0 / 12.0}};
+
+  Stencil result(dim);
+  for (const auto & [o, c] : width == 5 ? five : three)
+  {
+    std::vector<int> offset(dim, 0);
+    offset[axis] = o;
+    result.add(offset, static_cast<Real>(c / dx));
+  }
+  return result;
+}
+
+Stencil
 Stencil::centralLaplacianStencil(unsigned int dim,
                                  unsigned int width,
                                  const std::vector<Real> & dx,

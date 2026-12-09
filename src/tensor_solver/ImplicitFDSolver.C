@@ -15,7 +15,6 @@
 #include "TransientBase.h"
 #include "TensorSolveIterationAdaptiveDT.h"
 #include "TensorRobinBC.h"
-#include "FiniteDifferenceBiharmonic.h"
 
 #include "PetscSupport.h"
 
@@ -357,20 +356,19 @@ ImplicitFDSolver::ImplicitFDSolver(const InputParameters & parameters)
                      "Operator '",
                      op_name,
                      "' is not symmetric positive (semi)definite, which the conjugate gradient "
-                     "solve requires. For -D*Laplacian(u) use FiniteDifferenceLaplacian with "
-                     "factor = -D.");
+                     "solve requires. For -D*Laplacian(u) use CentralLaplacian "
+                     "with factor = -D.");
       }
 
-      // the 5-point biharmonic applies its composed stencil to the ghosts of u directly, without
-      // the face pairs the 3-point one imposes on the intermediate Laplacian
-      // (FiniteDifferenceBiharmonic::setFaceReflections); not supported next to a face yet
-      if (has_boundaries && dynamic_cast<const FiniteDifferenceBiharmonic *>(fd_op) &&
-          PetscFD::stencilWidth(fd_op->stencilAt()) > 2)
+      // e.g. the 5-point biharmonic applies its composed stencil to the ghosts of u directly,
+      // without the face pairs the others impose on the intermediate Laplacian
+      // (BiharmonicOperatorTempl::setFaceReflections); not supported next to a face yet
+      if (has_boundaries && fd_op->faceClosure() == LinearFDOperator::FaceClosure::PERIODIC_ONLY)
         paramError("operators",
                    "Operator '",
                    op_name,
-                   "' is a 5-point FiniteDifferenceBiharmonic, which ImplicitFDSolver supports on "
-                   "periodic domains only. Use stencil_width = 3.");
+                   "' supports periodic domains only in ImplicitFDSolver (a 5-point "
+                   "biharmonic: use stencil_width = 3).");
 
       field._operators.push_back(&op);
       field._fd_operators.push_back(fd_op);
@@ -423,14 +421,14 @@ ImplicitFDSolver::ImplicitFDSolver(const InputParameters & parameters)
       // and the operator is the square of the folded Laplacian. With a Robin face it is not.
       if (a != 0.0 && b != 0.0)
         for (const auto * fd_op : field._fd_operators)
-          if (dynamic_cast<const FiniteDifferenceBiharmonic *>(fd_op))
+          if (fd_op->faceClosure() == LinearFDOperator::FaceClosure::LAPLACIAN_PAIRS)
             paramError("buffer",
                        "Boundary condition '",
                        bc->name(),
                        "' of field '",
                        buffers[i],
                        "' is a Robin condition (a and b nonzero), which ImplicitFDSolver does not "
-                       "support with a FiniteDifferenceBiharmonic. Use Dirichlet or Neumann "
+                       "support with a biharmonic. Use Dirichlet or Neumann "
                        "faces.");
 
       if (a != 0.0 && b != 0.0)
@@ -599,7 +597,7 @@ faceGhosts(const std::vector<const TensorRobinBC *> & face_bcs)
 ImplicitFDSolver::SolveResult
 ImplicitFDSolver::solveField(Field & field, torch::Tensor & b, torch::Tensor & x)
 {
-  // the operators' stencil for this solve (for a FiniteDifferenceDivGrad, building it exchanges
+  // the operators' stencil for this solve (for a CentralDivGrad, building it exchanges
   // the coefficient's halo), and its Jacobi diagonal, built once and read by the eigenvalue, the
   // inactive cells and the Krylov preconditioners
   field._stencil = fieldStencil(field._fd_operators);
@@ -734,7 +732,7 @@ ImplicitFDSolver::findInactiveCells(Field & field,
     mooseError("The operator of field '",
                field._name,
                "' has a zero diagonal in some cells where the right-hand side is nonzero, so the "
-               "equations there have no solution (e.g. a FiniteDifferenceDivGrad coefficient "
+               "equations there have no solution (e.g. a CentralDivGrad coefficient "
                "that is zero on every face of a cell, without a time derivative, and a nonzero "
                "source).");
   // the operator is symmetric, so the inactive rows are zero if their columns are: A applied to
@@ -1106,7 +1104,7 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
   PetscCallAbort(comm, PetscObjectTypeCompare((PetscObject)pc, PCMG, &is_mg));
   const bool set_weights = is_mg && _damped_jacobi;
 
-  // a variable coefficient (e.g. FiniteDifferenceDivGrad's D) on hierarchy level k > 0 is its
+  // a variable coefficient (e.g. CentralDivGrad's D) on hierarchy level k > 0 is its
   // mean over the 2^dim children on level k - 1, and the coarse operator is rediscretized from it
   std::vector<std::vector<Vec>> coefficients(field._fd_operators.size());
   for (const auto i : index_range(field._fd_operators))
@@ -1135,7 +1133,7 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
     for (const auto d : make_range(_dim))
       spacing[d] = grid_spacing(d) * Real(1 << k);
     // the fine level's stencil is the field's (stencilAt() is stencilAt at the fine spacing),
-    // so it is not rebuilt (for a FiniteDifferenceDivGrad: no second halo exchange)
+    // so it is not rebuilt (for a CentralDivGrad: no second halo exchange)
     Stencil level_stencil;
     if (k == 0)
       level_stencil = stencil;

@@ -6,9 +6,9 @@
 /*                        ALL RIGHTS RESERVED                         */
 /**********************************************************************/
 #include "PetscFDHierarchy.h"
-#include "FiniteDifferenceLaplacian.h"
-#include "FiniteDifferenceBiharmonic.h"
-#include "FiniteDifferenceDivGrad.h"
+#include "LaplacianOperator.h"
+#include "BiharmonicOperator.h"
+#include "DivGradOperator.h"
 #include "RobinGhost.h"
 #include "gtest/gtest.h"
 
@@ -21,14 +21,14 @@
 
 namespace
 {
-/// factor * the 3-point (wide = false) or 5-point Laplacian, as FiniteDifferenceLaplacian builds it
+/// factor * the 3-point (wide = false) or 5-point Laplacian, as the central Laplacian builds it
 Stencil
 laplacianStencil(unsigned int dim, bool wide, const std::vector<Real> & dx, Real factor)
 {
   return Stencil::centralLaplacianStencil(dim, wide ? 5 : 3, dx, factor);
 }
 
-/// factor * the Laplacian composed with itself, as FiniteDifferenceBiharmonic builds it
+/// factor * the Laplacian composed with itself, as CentralBiharmonic builds it
 Stencil
 biharmonicStencil(unsigned int dim, bool wide, const std::vector<Real> & dx, Real factor)
 {
@@ -822,7 +822,7 @@ TEST(PetscFDHierarchyTest, StencilFieldScalesRows)
   MPI_Comm_free(&comm);
 }
 
-// The coarse FiniteDifferenceDivGrad levels as the solver builds them: D restricted level by
+// The coarse CentralDivGrad levels as the solver builds them: D restricted level by
 // level as the mean over the 2^dim children (restrictCellMean), read with one halo layer
 // (ownedWithHalo, D_0 outside a domain face) and rediscretized with the fine face rule. On
 // the level two below the fine one, B v must equal sum_faces D_f (v_i - v_j) / h^2 for D_f the
@@ -863,7 +863,7 @@ TEST(PetscFDHierarchyTest, DivGradCoarseLevelIsRediscretization)
             PetscCallAbort(PETSC_COMM_WORLD, DMCreateGlobalVector(hier.dms[l], &D[l]));
             PetscFD::restrictCellMean(hier, l, D[l - 1], D[l]);
           }
-          const auto stencil = FiniteDifferenceDivGrad::buildStencil(
+          const auto stencil = CentralDivGrad::buildStencil(
               PetscFD::ownedWithHalo(hier.dms[k], D[k]), spacing, -1.0, harmonic);
           Mat B = PetscFD::createStencilMatrix(hier.dms[k], stencil);
           PetscFD::assembleStencilOperator(hier.dms[k], stencil, 1.0, faces, spacing, B);

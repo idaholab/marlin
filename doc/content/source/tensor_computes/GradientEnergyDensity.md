@@ -3,7 +3,7 @@
 !syntax description /TensorComputes/Solve/GradientEnergyDensity
 
 GradientEnergyDensity computes the gradient energy density of a set of order parameters from
-their gradient vector buffers (e.g. as produced by [GradientVector.md]).
+their gradient vector buffers (e.g. as produced by [GradientOperator.md]).
 
 ## Overview
 
@@ -16,7 +16,7 @@ parameter, each with trailing component dimension `3` and matching spatial shape
 
 where the sum runs over the listed buffers and $\kappa$ is the `kappa` parameter. No FFT is
 performed by this object; it operates directly on gradient buffers already computed elsewhere
-(typically by [GradientVector.md]), so it adds no redundant transforms when those buffers already
+(typically by [GradientOperator.md]), so it adds no redundant transforms when those buffers already
 exist.
 
 ## Example Input File Syntax

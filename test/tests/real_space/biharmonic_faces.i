@@ -66,14 +66,14 @@
   []
   [Solve]
     [bs]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = b1
       input = u
     []
   []
   [Postprocess]
     [bp]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = b2
       input = u
     []

@@ -2,7 +2,7 @@
 periodic n x n cell-centered grid of the unit square, by sparse direct solves of the
 variable-step BDF2 steps on the active cells alone.
 
-The discretization is that of CoefficientTimeDerivativeOperator and FiniteDifferenceDivGrad
+The discretization is that of CoefficientTimeDerivativeOperator and CentralDivGrad
 (face_mean = arithmetic, factor = -1):
 
     psi_i (w0 u_i^{n+1} + w1 u_i^n + w2 u_i^{n-1}) / dt

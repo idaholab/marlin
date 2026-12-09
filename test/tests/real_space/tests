@@ -1,7 +1,7 @@
 [Tests]
   [laplacian]
     issues = '#122'
-    design = FiniteDifferenceLaplacian.md
+    design = LaplacianOperator.md
     requirement = 'The system shall be able to compute a Laplacian in real space '
     [2d_3x3]
       type = CSVDiff
@@ -41,7 +41,7 @@
 
   [diffusion]
     issues = '#122'
-    design = FiniteDifferenceLaplacian.md
+    design = LaplacianOperator.md
     requirement = 'The system shall be able to solve a transient diffusion problem in real space '
     [2d_3x3]
       type = CSVDiff
@@ -301,7 +301,7 @@
 
   [divgrad]
     issues = '#184'
-    design = FiniteDifferenceDivGrad.md
+    design = DivGradOperator.md
     requirement = 'The system shall compute div(D grad u) in real space for a cell-centered coefficient D, with Dirichlet and Neumann faces and the boundary cell D on a domain face, and'
     # the harmonic and arithmetic golds agree with a NumPy evaluation to 11 digits
     [harmonic]
@@ -418,11 +418,11 @@
     type = RunException
     input = divgrad.i
     cli_args = 'Domain/parallel_mode=NONE'
-    expect_err = 'FiniteDifferenceDivGrad requires parallel_mode = REAL_SPACE.'
+    expect_err = 'CentralDivGrad requires parallel_mode = REAL_SPACE.'
     # parallel_mode = NONE runs in serial only
     max_parallel = 1
     issues = '#184'
-    design = FiniteDifferenceDivGrad.md
+    design = DivGradOperator.md
     requirement = 'The system shall report an error for a variable-coefficient divergence operator outside the real-space parallel mode'
     compute_devices = 'cpu'
   []
@@ -435,7 +435,7 @@
     rel_err = 1e-8
     # the difference is 0 exactly
     abs_zero = 1e-9
-    design = 'FiniteDifferenceBiharmonic.md'
+    design = 'BiharmonicOperator.md'
     requirement = 'The system shall apply the 3-point biharmonic explicitly with Dirichlet faces whose data vary along the faces, imposing u = g and Laplacian(u) = 0 there, in the Solve and in the Postprocess computes alike.'
   []
 []

@@ -59,7 +59,7 @@ steps = 100
       input = u
     []
     [lap]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_u
       input = u
       factor = -1

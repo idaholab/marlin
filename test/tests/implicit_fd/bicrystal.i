@@ -118,13 +118,13 @@ dt = 0.5
       input = eta2
     []
     [lap_eta1_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_eta1
       input = eta1
       factor = '${fparse -L * kappa}'
     []
     [lap_eta2_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_eta2
       input = eta2
       factor = '${fparse -L * kappa}'

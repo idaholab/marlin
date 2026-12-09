@@ -115,7 +115,7 @@ source_expression = '0'
       order = ${order}
     []
     [divgrad]
-      type = FiniteDifferenceDivGrad
+      type = CentralDivGrad
       buffer = divgrad_u
       input = u
       coefficient = psi_D

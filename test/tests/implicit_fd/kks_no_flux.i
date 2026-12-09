@@ -147,7 +147,7 @@ num_steps = 10
       input = c
     []
     [lap_c_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_c
       input = c
       factor = '${fparse -M * 2 * rho_sq}'
@@ -158,7 +158,7 @@ num_steps = 10
       input = eta
     []
     [lap_eta_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_eta
       input = eta
       factor = '${fparse -L * kappa_eta}'
@@ -180,7 +180,7 @@ num_steps = 10
         inputs = 'mu c'
       []
       [rhs_c_compute]
-        type = FiniteDifferenceLaplacian
+        type = CentralLaplacian
         buffer = rhs_c
         input = g
         factor = ${M}
@@ -198,7 +198,7 @@ num_steps = 10
   [Postprocess]
     # with zero-flux faces sum |grad eta|^2 = -sum eta Laplacian(eta) (summation by parts)
     [lap_eta_pp]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_eta_pp
       input = eta
     []

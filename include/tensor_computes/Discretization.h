@@ -8,17 +8,16 @@
 
 #pragma once
 
-#include "LBMIsotropicGradient.h"
-
 /**
- * Compute gradient with isotropic discretization scheme
+ * The discretization of a differential operator, the template parameter of the operator
+ * families (CentralLaplacian, IsotropicGradient, SpectralBiharmonic, ...):
+ * - CENTRAL: central-difference stencils
+ * - ISOTROPIC: the isotropic stencils of the problem's [Lattice]
+ * - SPECTRAL: the symbol in Fourier space (FFT parallel modes)
  */
-class LBMIsotropicLaplacian : public LBMIsotropicGradient
+enum class Discretization
 {
-public:
-  static InputParameters validParams();
-
-  LBMIsotropicLaplacian(const InputParameters & parameters);
-
-  virtual void computeBuffer() override;
+  CENTRAL,
+  ISOTROPIC,
+  SPECTRAL
 };

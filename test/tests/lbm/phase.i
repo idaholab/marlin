@@ -112,9 +112,9 @@ D = 4
     expression = '0.3333 + 0.01*sin((12.9898*x + 78.233*y)*2*pi)'
   []
   [grad_phi_init]
-    type = LBMIsotropicGradient
+    type = IsotropicGradient
     buffer = grad_phi
-    scalar_field = phi
+    input = phi
   []
   [rho_init]
     type = ParsedCompute
@@ -179,14 +179,14 @@ D = 4
     f = h
   []
   [grad_phi]
-    type = LBMIsotropicGradient
+    type = IsotropicGradient
     buffer = grad_phi
-    scalar_field = phi
+    input = phi
   []
   [laplacian_phi]
-    type = LBMIsotropicLaplacian
+    type = IsotropicLaplacian
     buffer = laplacian_phi
-    scalar_field = phi
+    input = phi
   []
   [potential]
     type = LBMComputeChemicalPotential

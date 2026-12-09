@@ -270,27 +270,32 @@ f0 = '((gr0^4/4 - gr0^2/2) + (gr1^4/4 - gr1^2/2) + (gr2^4/4 - gr2^2/2) + (gr3^4/
         []
 
         [grad_gr0]
-            type = GradientVector
+            type = SpectralGradient
+            components = 3
             buffer = grad_gr0
             input = gr0
         []
         [grad_gr1]
-            type = GradientVector
+            type = SpectralGradient
+            components = 3
             buffer = grad_gr1
             input = gr1
         []
         [grad_gr2]
-            type = GradientVector
+            type = SpectralGradient
+            components = 3
             buffer = grad_gr2
             input = gr2
         []
         [grad_gr3]
-            type = GradientVector
+            type = SpectralGradient
+            components = 3
             buffer = grad_gr3
             input = gr3
         []
         [grad_gr4]
-            type = GradientVector
+            type = SpectralGradient
+            components = 3
             buffer = grad_gr4
             input = gr4
         []

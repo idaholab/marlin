@@ -30,7 +30,7 @@ This document describes the real-space domain decomposition path, its data layou
 
 ## Computes
 
-- FiniteDifferenceLaplacian supports `stencil_width = 3|5` (default 3). Padding equals the radius; convolution output matches input size and is copied directly into the output buffer.
+- CentralLaplacian supports `stencil_width = 3|5` (default 3). Padding equals the radius; convolution output matches input size and is copied directly into the output buffer.
 - Computes should assume inputs include ghosts they requested and may write only owned regions if needed; outputs are sized to the padded shape.
 
 ## Outputs and Postprocessing

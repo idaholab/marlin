@@ -66,7 +66,7 @@
   []
   [Solve]
     [dt]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       input = u
       buffer = dudt
     []

@@ -10,39 +10,47 @@
 
 #include "TensorOperator.h"
 #include "LinearFDOperator.h"
+#include "LatticeFieldPadding.h"
 #include "StencilKernel.h"
+#include "Discretization.h"
 
 /**
- * Computes the Laplacian using finite differences with ghost layer support.
+ * factor * Laplacian(input), discretized by the template parameter:
+ * CentralLaplacian (3- or 5-point central differences), IsotropicLaplacian (the [Lattice]'s
+ * isotropic stencil) and SpectralLaplacian (-k^2 in Fourier space).
  */
-class FiniteDifferenceLaplacian : public TensorOperator<torch::Tensor>, public LinearFDOperator
+template <Discretization discretization>
+class LaplacianOperatorTempl : public TensorOperator<torch::Tensor>, public LinearFDOperator
 {
 public:
   static InputParameters validParams();
 
-  FiniteDifferenceLaplacian(const InputParameters & parameters);
+  LaplacianOperatorTempl(const InputParameters & parameters);
 
   virtual void realSpaceComputeBuffer() override;
-
   virtual void computeBuffer() override;
-
   virtual void gridChanged() override;
 
-  /// factor * the 3- or 5-point Laplacian (Stencil::centralLaplacianStencil); computeBuffer applies
-  /// exactly this stencil
+  /// factor * the stencil computeBuffer applies (central or isotropic)
   virtual Stencil stencilAt() const override;
   virtual Stencil stencilAt(const std::vector<Real> & grid_spacing) const override;
   virtual Definiteness definiteness() const override;
   virtual const std::string & inputBufferName() const override { return _input_name; }
 
 protected:
+  /// ghost layers the stencil reads
   const unsigned int _radius;
-  /// input buffer name
   const TensorInputBufferName _input_name;
-  /// input buffer
   const torch::Tensor & _u_in;
-  /// prefactor
   const Real _factor;
-  /// the stencil at the domain's grid spacing, applied matrix-free
+
+  /// the stencil at the domain's grid spacing, applied matrix-free (central, isotropic)
   StencilKernel _kernel;
+
+  /// the padding of a lattice Boltzmann grid's field (isotropic on a LatticeBoltzmannProblem)
+  std::unique_ptr<LatticeFieldPadding> _lattice_padding;
 };
+
+typedef LaplacianOperatorTempl<Discretization::CENTRAL> CentralLaplacian;
+typedef LaplacianOperatorTempl<Discretization::ISOTROPIC> IsotropicLaplacian;
+typedef LaplacianOperatorTempl<Discretization::SPECTRAL> SpectralLaplacian;
