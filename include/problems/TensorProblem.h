@@ -165,7 +165,12 @@ public:
 
   static TensorProblem & cast(MooseObject * moose_object, Problem & problem);
 
-  void runComputeWithGhosts(TensorOperatorBase & compute);
+  /**
+   * The one way to run a compute: exchange the ghost layers it requested on each input buffer,
+   * then computeBuffer(). A compute that requests no ghosts (every compute in an FFT mode, and
+   * the pointwise ones in REAL_SPACE) runs directly.
+   */
+  void runCompute(TensorOperatorBase & compute);
 
   /// add the lattice (velocity set); at most one per problem
   void addLattice(const std::string & lattice_type,

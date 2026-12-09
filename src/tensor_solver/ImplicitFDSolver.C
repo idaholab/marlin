@@ -481,7 +481,7 @@ ImplicitFDSolver::substep()
   if (!_nonlinear_solve)
   {
     for (auto * cmp : _explicit_computes)
-      cmp->realSpaceComputeBuffer();
+      _tensor_problem.runCompute(*cmp);
     forwardBuffers();
   }
 
@@ -674,7 +674,7 @@ ImplicitFDSolver::applyOperator(Field & field, const torch::Tensor & x)
   torch::Tensor y;
   for (const auto i : index_range(field._operators))
   {
-    _tensor_problem.runComputeWithGhosts(*field._operators[i]);
+    _tensor_problem.runCompute(*field._operators[i]);
     const auto output = field._operator_outputs[i]->ownedView();
     y = y.defined() ? y + output : output.clone();
   }
@@ -1409,11 +1409,11 @@ ImplicitFDSolver::nonlinearRhs(const std::vector<torch::Tensor> & U)
 {
   // every field holds its iterate before any explicit compute runs (Jacobi, D11), so b(U) does
   // not depend on the field order. No ghost exchange here: every compute reading a field's ghosts
-  // exchanges them itself (runComputeWithGhosts)
+  // exchanges them itself (runCompute)
   for (const auto i : index_range(_fields))
     applyOperator(_fields[i], U[i]);
   for (auto * cmp : _explicit_computes)
-    cmp->realSpaceComputeBuffer();
+    _tensor_problem.runCompute(*cmp);
   forwardBuffers();
   // the buffer-valued boundary data from the explicit terms at U
   _tensor_problem.beginFixedBoundaryData(0.0);

@@ -23,7 +23,6 @@ public:
 
   LatticeBoltzmannOperator(const InputParameters & parameters);
   torch::Tensor ownedView(const torch::Tensor &);
-  virtual void realSpaceComputeBuffer() override;
 
 protected:
   LatticeBoltzmannProblem & _lb_problem;

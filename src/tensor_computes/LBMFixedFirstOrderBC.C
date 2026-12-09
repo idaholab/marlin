@@ -29,7 +29,7 @@ LBMFixedFirstOrderBC::validParams()
 
 LBMFixedFirstOrderBC::LBMFixedFirstOrderBC(const InputParameters & parameters)
   : LBMBoundaryCondition(parameters),
-    _f(getInputBufferByName(getParam<TensorInputBufferName>("f"), _radius)),
+    _f(getInputBufferByName(getParam<TensorInputBufferName>("f"))),
     _value(_lb_problem.getConstant<Real>(getParam<std::string>("value"))),
     _perturb(getParam<bool>("perturb"))
 {
@@ -311,6 +311,9 @@ LBMFixedFirstOrderBC::topBoundary()
 void
 LBMFixedFirstOrderBC::computeBuffer()
 {
+  // the stream replaces the storage of f each substep
+  _u_owned = ownedView(_u);
+
   _f_owned = _f;
   for (unsigned int d = 0; d < _dim; d++)
     _f_owned = _f_owned.narrow(d, _radius, _shape[d]);

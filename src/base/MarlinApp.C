@@ -166,18 +166,11 @@ MarlinApp::registerAll(Factory & f, ActionFactory & af, Syntax & syntax)
   registerMooseObjectTask("create_tensor_solver", TensorSolver, false);
   addTaskDependency("create_tensor_solver", "add_tensor_output");
 
-  // Add predictors to the solver
-  registerSyntaxTask(
-      "AddTensorPredictorAction", "TensorSolver/Predictors/*", "add_tensor_predictor");
-  syntax.registerSyntaxType("TensorSolver/Predictors/*", "TensorPredictorName");
-  registerMooseObjectTask("add_tensor_predictor", TensorPredictor, false);
-  addTaskDependency("add_tensor_predictor", "create_tensor_solver");
-
   // Register data file path
   registerAppDataFilePath("marlin");
 
   // make sure all this gets run before `add_mortar_variable`
-  addTaskDependency("add_mortar_variable", "add_tensor_predictor");
+  addTaskDependency("add_mortar_variable", "create_tensor_solver");
 }
 
 void

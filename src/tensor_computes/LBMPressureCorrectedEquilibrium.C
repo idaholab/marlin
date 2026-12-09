@@ -27,9 +27,9 @@ LBMPressureCorrectedEquilibrium::validParams()
 
 LBMPressureCorrectedEquilibrium::LBMPressureCorrectedEquilibrium(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _rho(getInputBuffer("rho", _radius)),
-    _velocity(getInputBuffer("velocity", _radius)),
-    _pressure(getInputBuffer("pressure", _radius))
+    _rho(getInputBuffer("rho")),
+    _velocity(getInputBuffer("velocity")),
+    _pressure(getInputBuffer("pressure"))
 {
 }
 

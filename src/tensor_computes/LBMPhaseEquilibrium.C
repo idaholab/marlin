@@ -24,8 +24,8 @@ LBMPhaseEquilibrium::validParams()
 
 LBMPhaseEquilibrium::LBMPhaseEquilibrium(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _phi(getInputBuffer("phi", _radius)),
-    _velocity(getInputBuffer("velocity", _radius))
+    _phi(getInputBuffer("phi")),
+    _velocity(getInputBuffer("velocity"))
 {
 }
 

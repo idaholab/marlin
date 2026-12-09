@@ -37,7 +37,7 @@ LBMBounceBack::validParams()
 
 LBMBounceBack::LBMBounceBack(const InputParameters & parameters)
   : LBMBoundaryCondition(parameters),
-    _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1, _radius)),
+    _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
     _exclude_corners_x(getParam<bool>("exclude_corners_x")),
     _exclude_corners_y(getParam<bool>("exclude_corners_y")),
     _exclude_corners_z(getParam<bool>("exclude_corners_z"))
@@ -164,6 +164,9 @@ LBMBounceBack::wallBoundary()
 void
 LBMBounceBack::computeBuffer()
 {
+  // the stream replaces the storage of f each substep
+  _u_owned = ownedView(_u);
+
   const auto n_old = _f_old.size();
   if (n_old == 0)
     return;

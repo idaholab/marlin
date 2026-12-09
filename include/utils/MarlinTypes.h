@@ -6,10 +6,6 @@
 // DerivativeStringClass(TensorComputeName);
 typedef std::string TensorComputeName;
 
-/// Name of an TensorPredictor object
-// DerivativeStringClass(TensorPredictorName);
-typedef std::string TensorPredictorName;
-
 /// Name of a read-only input TensorBuffer object
 // DerivativeStringClass(TensorInputBufferName);
 typedef std::string TensorInputBufferName;

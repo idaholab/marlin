@@ -32,9 +32,9 @@ LBMComputeVelocity::validParams()
 
 LBMComputeVelocity::LBMComputeVelocity(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _f(getInputBuffer("f", _radius)),
-    _rho(getInputBuffer("rho", _radius)),
-    _force_tensor(getInputBuffer("forces", _radius)),
+    _f(getInputBuffer("f")),
+    _rho(getInputBuffer("rho")),
+    _force_tensor(getInputBuffer("forces")),
     _body_force_constant_x(
         _lb_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_x"))),
     _body_force_constant_y(

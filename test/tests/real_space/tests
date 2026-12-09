@@ -51,6 +51,25 @@
       min_slots = 2 # memory heavy
       detail = 'using a 3x3 stencil.'
     []
+    [2d_3x3_jit]
+      type = CSVDiff
+      input = diffusion_jit.i
+      csvdiff = diffusion_out.csv
+      compute_devices = 'cpu'
+      min_slots = 2 # memory heavy
+      prereq = 'diffusion/2d_3x3'
+      detail = 'with the Laplacian in a JIT traced compute group, run apart from the trace after its ghost layer exchange.'
+    []
+    [2d_3x3_jit_parallel]
+      type = CSVDiff
+      input = diffusion_jit.i
+      csvdiff = diffusion_out.csv
+      compute_devices = 'cpu'
+      min_parallel = 2
+      max_parallel = 2
+      prereq = 'diffusion/2d_3x3_jit'
+      detail = 'with the Laplacian in a JIT traced compute group on two ranks.'
+    []
   []
 
   [dirichlet_bc]

@@ -40,11 +40,9 @@ public:
   /// Helper to recursively update dependencies for grouped operators
   virtual void updateDependencies() {}
 
-  /// perform the computation
+  /// perform the computation (run it through TensorProblem::runCompute, which first exchanges
+  /// the ghost layers it requested)
   virtual void computeBuffer() = 0;
-
-  /// perform the computation in real space
-  virtual void realSpaceComputeBuffer();
 
   /// called  after all objects have been constructed (before dependency resolution)
   virtual void init() {}

@@ -34,7 +34,8 @@ public:
   JITExecutor(TensorProblem & problem, bool enabled = true);
 
   /**
-   * Build execution plan from sorted computes, splitting around non-JITable ones.
+   * Build execution plan from sorted computes, splitting around non-JITable ones and around the
+   * computes that request ghost layers (their exchange is not traced).
    * This should be called after dependency resolution.
    * @param sorted_computes Vector of computes in dependency-resolved order
    */

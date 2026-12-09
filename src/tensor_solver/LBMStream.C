@@ -100,11 +100,6 @@ LBMStream::computeBuffer()
           ghost,
           "'.");
 
-  // Exchange ghost layers
-  for (const auto & [buffer_name, ghost] : _input_buffer_ghost_layers)
-    if (ghost > 0)
-      _lb_problem.exchangeGhostLayers(buffer_name, ghost);
-
   // the lattice shifts once, from the host tables (no device sync)
   if (_shifts.empty())
   {

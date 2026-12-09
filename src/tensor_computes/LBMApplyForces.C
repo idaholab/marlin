@@ -28,9 +28,9 @@ LBMApplyForces::validParams()
 
 LBMApplyForces::LBMApplyForces(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _velocity(getInputBuffer("velocity", _radius)),
-    _density(getInputBuffer("rho", _radius)),
-    _forces(getInputBuffer("forces", _radius)),
+    _velocity(getInputBuffer("velocity")),
+    _density(getInputBuffer("rho")),
+    _forces(getInputBuffer("forces")),
     _tau(_lb_problem.getConstant<Real>(getParam<std::string>("tau0")))
 {
   _shape_q_with_ghost = _shape_q;

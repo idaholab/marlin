@@ -41,8 +41,8 @@ LBMComputeForces::LBMComputeForces(const InputParameters & parameters)
     _enable_buoyancy(getParam<bool>("enable_buoyancy")),
     _g(_lb_problem.getConstant<Real>(getParam<std::string>("gravity"))),
     _gravity_direction(static_cast<int64_t>(getParam<Real>("gravity_direction"))),
-    _density_tensor(getInputBufferByName(getParam<TensorInputBufferName>("rho"), _radius)),
-    _temperature(getInputBufferByName(getParam<TensorInputBufferName>("temperature"), _radius))
+    _density_tensor(getInputBufferByName(getParam<TensorInputBufferName>("rho"))),
+    _temperature(getInputBufferByName(getParam<TensorInputBufferName>("temperature")))
 {
   _buoyancy_const = _g * _reference_density;
   _buoyancy_offset = _buoyancy_const * _reference_temperature;

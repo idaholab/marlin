@@ -61,7 +61,7 @@ SecantSolver::substep()
     _console << "Substep " << _substep << '\n';
 
   // initial guess computed using semi-implicit Euler
-  _compute->computeBuffer();
+  _tensor_problem.runCompute(*_compute);
   forwardBuffers();
 
   for (const auto i : make_range(n))
@@ -96,9 +96,6 @@ SecantSolver::substep()
       _console << "|R0|=" << R0norm[i] << std::endl;
   }
 
-  // forward predict (on solver outputs)
-  applyPredictors();
-
   // Jacobian
   torch::Tensor J;
   // Residual
@@ -109,7 +106,7 @@ SecantSolver::substep()
   for (_iterations = 0; _iterations < _max_iterations; ++_iterations)
   {
     // re-evaluate the solve compute
-    _compute->computeBuffer();
+    _tensor_problem.runCompute(*_compute);
     forwardBuffers();
 
     all_converged = true;

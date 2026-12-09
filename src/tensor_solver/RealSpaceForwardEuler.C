@@ -47,7 +47,7 @@ void
 RealSpaceForwardEuler::substep()
 {
   // re-evaluate the solve compute
-  _compute->realSpaceComputeBuffer();
+  _tensor_problem.runCompute(*_compute);
   forwardBuffers();
 
   // integrate all variables

@@ -42,12 +42,6 @@ TimeDerivativeOperator::TimeDerivativeOperator(const InputParameters & parameter
 }
 
 void
-TimeDerivativeOperator::realSpaceComputeBuffer()
-{
-  computeBuffer();
-}
-
-void
 TimeDerivativeOperator::computeBuffer()
 {
   // dt / w0 is dt exactly for w0 = 1

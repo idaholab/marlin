@@ -154,13 +154,6 @@ BiharmonicOperatorTempl<discretization>::setFaceReflections()
 }
 
 template <Discretization discretization>
-void
-BiharmonicOperatorTempl<discretization>::realSpaceComputeBuffer()
-{
-  _tensor_problem.runComputeWithGhosts(*this);
-}
-
-template <Discretization discretization>
 torch::Tensor
 BiharmonicOperatorTempl<discretization>::interiorLaplacian(const torch::Tensor & t) const
 {

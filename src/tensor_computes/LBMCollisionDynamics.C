@@ -40,10 +40,10 @@ LBMCollisionDynamicsTempl<coll_dyn>::validParams()
 template <int coll_dyn>
 LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _f(getInputBuffer("f", _radius)),
-    _feq(getInputBuffer("feq", _radius)),
-    _input_relaxation_matrix(getInputBuffer("local_relaxation_matrix", _radius)),
-    _tau_tensor(getInputBuffer("tau_tensor", _radius)),
+    _f(getInputBuffer("f")),
+    _feq(getInputBuffer("feq")),
+    _input_relaxation_matrix(getInputBuffer("local_relaxation_matrix")),
+    _tau_tensor(getInputBuffer("tau_tensor")),
     _tau_0(_lb_problem.getConstant<Real>(getParam<std::string>("tau0"))),
     _C_s(_lb_problem.getConstant<Real>(getParam<std::string>("Cs"))),
     _delta_x(1.0),

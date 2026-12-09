@@ -52,8 +52,13 @@ LatticeBoltzmannProblem::LatticeBoltzmannProblem(const InputParameters & paramet
         mooseError("LatticeBoltzmannProblem requires every direction to be periodic with "
                    "`parallel_mode = REAL_SPACE`.");
 
+  // in parallel every buffer carries one halo layer, whichever computes read neighbors: the LBM
+  // computes address their owned cells at offset _ghost_radius
   if (_domain.comm().size() > 1)
+  {
     _ghost_radius = 1;
+    _max_ghost_layers = _ghost_radius;
+  }
 
   // fix sizes
   std::vector<int64_t> shape(_domain.getLocalGridSize().begin(), _domain.getLocalGridSize().end());
@@ -87,7 +92,7 @@ LatticeBoltzmannProblem::init()
 
   // cache reference to residual monitoring tensor
   if (_is_residual_compute)
-    _residual_tensor = getBuffer(getParam<TensorInputBufferName>("residual_tensor"), _ghost_radius);
+    _residual_tensor = getBuffer(getParam<TensorInputBufferName>("residual_tensor"));
 }
 
 void
@@ -120,17 +125,17 @@ LatticeBoltzmannProblem::execute(const ExecFlagType & exec_type)
       // create old state buffers
       advanceState();
 
-      // run solver for streaming
+      // run solver for streaming (it reads the neighbors' old distributions)
       if (_solver)
-        _solver->computeBuffer();
+        runCompute(*_solver);
 
       // run bcs
       for (auto & bc : _bcs)
-        bc->realSpaceComputeBuffer();
+        runCompute(*bc);
 
       // run computes
       for (auto & cmp : _substep_computes)
-        cmp->computeBuffer();
+        runCompute(*cmp);
 
       if (_is_residual_compute && substep % _log_interval == 0)
       {

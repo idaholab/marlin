@@ -29,7 +29,7 @@ void
 ForwardEulerSolver::substep()
 {
   // re-evaluate the solve compute
-  _compute->computeBuffer();
+  _tensor_problem.runCompute(*_compute);
   forwardBuffers();
 
   // integrate all variables

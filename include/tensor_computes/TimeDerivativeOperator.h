@@ -23,8 +23,6 @@ public:
 
   TimeDerivativeOperator(const InputParameters & parameters);
 
-  virtual void realSpaceComputeBuffer() override;
-
   virtual void computeBuffer() override;
 
   virtual Stencil stencilAt() const override;

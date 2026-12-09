@@ -148,13 +148,6 @@ GradientOperatorTempl<discretization>::gridChanged()
 
 template <Discretization discretization>
 void
-GradientOperatorTempl<discretization>::realSpaceComputeBuffer()
-{
-  _tensor_problem.runComputeWithGhosts(*this);
-}
-
-template <Discretization discretization>
-void
 GradientOperatorTempl<discretization>::computeBuffer()
 {
   switch (discretization)
@@ -183,7 +176,6 @@ GradientOperatorTempl<discretization>::computeBuffer()
       {
         // a lattice Boltzmann grid (no halo in serial): [owned..., (1,) dim] with a unit axis
         // in 2D
-        _tensor_problem.exchangeGhostLayers(_input_name, _radius);
         auto owned = ::ownedView(_u, _dim, _radius);
         auto out = _dim == 2 && owned.dim() > 3 ? owned.select(2, 0) : owned;
         if (_single_component && _dim == 2 && out.dim() > 2)

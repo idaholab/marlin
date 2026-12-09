@@ -31,9 +31,9 @@ LBMAllenCahnSource::validParams()
 
 LBMAllenCahnSource::LBMAllenCahnSource(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _phi(getInputBuffer("phi", _radius)),
-    _velocity(getInputBuffer("velocity", _radius)),
-    _grad_phi(getInputBuffer("grad_phi", _radius)),
+    _phi(getInputBuffer("phi")),
+    _velocity(getInputBuffer("velocity")),
+    _grad_phi(getInputBuffer("grad_phi")),
     _tau(_lb_problem.getConstant<Real>(getParam<std::string>("tau"))),
     _D(_lb_problem.getConstant<Real>(getParam<std::string>("thickness")))
 {

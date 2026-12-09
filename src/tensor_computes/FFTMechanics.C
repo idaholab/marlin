@@ -282,7 +282,7 @@ FFTMechanics::solveProjection()
 
   // stress and tangent at the start of the step
   _u = _tF;
-  _constitutive_model.computeBuffer();
+  _tensor_problem.runCompute(_constitutive_model);
 
   const auto non_finite_error = [&]()
   {
@@ -321,7 +321,7 @@ FFTMechanics::solveProjection()
 
     // update deformation gradient, stress, tangent, and residual
     _u = _u + dF;
-    _constitutive_model.computeBuffer();
+    _tensor_problem.runCompute(_constitutive_model);
     b = -applyGreen(_tP);
 
     // A rejected state (non-finite stress) must stop the solve here: it would neither be caught

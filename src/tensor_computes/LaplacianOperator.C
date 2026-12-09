@@ -93,13 +93,6 @@ LaplacianOperatorTempl<discretization>::gridChanged()
 
 template <Discretization discretization>
 void
-LaplacianOperatorTempl<discretization>::realSpaceComputeBuffer()
-{
-  _tensor_problem.runComputeWithGhosts(*this);
-}
-
-template <Discretization discretization>
-void
 LaplacianOperatorTempl<discretization>::computeBuffer()
 {
   switch (discretization)
@@ -112,7 +105,6 @@ LaplacianOperatorTempl<discretization>::computeBuffer()
       if (_lattice_padding)
       {
         // a lattice Boltzmann grid (no halo in serial): pad here, write the owned cells
-        _tensor_problem.exchangeGhostLayers(_input_name, _radius);
         auto owned = ::ownedView(_u, _dim, _radius);
         if (_dim == 2 && owned.dim() > 2)
           owned = owned.select(2, 0);

@@ -30,10 +30,10 @@ LBMPhaseFieldPressure::validParams()
 
 LBMPhaseFieldPressure::LBMPhaseFieldPressure(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _f(getInputBuffer("f", _radius)),
-    _velocity(getInputBuffer("velocity", _radius)),
-    _grad_phi(getInputBuffer("grad_phi", _radius)),
-    _rho(getInputBuffer("rho", _radius)),
+    _f(getInputBuffer("f")),
+    _velocity(getInputBuffer("velocity")),
+    _grad_phi(getInputBuffer("grad_phi")),
+    _rho(getInputBuffer("rho")),
     _rho_l(_lb_problem.getConstant<Real>(getParam<std::string>("rho_l"))),
     _rho_g(_lb_problem.getConstant<Real>(getParam<std::string>("rho_g")))
 {

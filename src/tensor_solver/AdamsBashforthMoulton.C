@@ -60,7 +60,7 @@ void
 AdamsBashforthMoulton::substep()
 {
   // re-evaluate the solve compute
-  _compute->computeBuffer();
+  _tensor_problem.runCompute(*_compute);
   forwardBuffers();
 
   // Adams–Bashforth coefficients (zero-padded)
@@ -139,7 +139,7 @@ AdamsBashforthMoulton::substep()
     for (std::size_t j = 0; j < _corrector_steps; ++j)
     {
       // re-evaluate the solve compute with the predicted variable values
-      _compute->computeBuffer();
+      _tensor_problem.runCompute(*_compute);
       forwardBuffers();
 
       for (const auto k : index_range(_variables))

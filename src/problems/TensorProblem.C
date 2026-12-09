@@ -204,11 +204,11 @@ TensorProblem::execute(const ExecFlagType & exec_type)
 
     // run solver
     if (_solver)
-      // real space solvers should do runComputeWithGhosts internally
-      _solver->computeBuffer();
+      // the solver runs its computes through runCompute
+      runCompute(*_solver);
     else
       for (auto & cmp : _computes)
-        runComputeWithGhosts(*cmp);
+        runCompute(*cmp);
   }
 
   if (exec_type == EXEC_TIMESTEP_END)
@@ -226,7 +226,7 @@ TensorProblem::executeTensorInitialConditions()
 {
   // run ICs
   for (auto & ic : _ics)
-    runComputeWithGhosts(*ic);
+    runCompute(*ic);
 
   // compile ist of compute output tensors
   std::set<std::string> _is_output;
@@ -258,7 +258,7 @@ TensorProblem::executeTensorOutputs(const ExecFlagType & exec_flag)
 
   // run postprocessing before output
   for (auto & pp : _pps)
-    runComputeWithGhosts(*pp);
+    runCompute(*pp);
 
   // wait for prior asynchronous activity on CPU buffers to complete
   // (this is a synchronization barrier for the threaded CPU activity)
@@ -1022,7 +1022,7 @@ TensorProblem::exchangeGhostLayers(const std::string & buffer_name,
 }
 
 void
-TensorProblem::runComputeWithGhosts(TensorOperatorBase & compute)
+TensorProblem::runCompute(TensorOperatorBase & compute)
 {
   const auto & requirements = compute.getInputGhostLayers();
   for (const auto & [buffer_name, ghost] : requirements)

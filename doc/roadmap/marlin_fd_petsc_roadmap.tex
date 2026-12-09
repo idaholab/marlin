@@ -1969,7 +1969,7 @@ MOOSE variables run at every time step, not every output step. With substeps rem
 that is every solve. Whether to skip the copies and the mapping on such steps is open.
 \item The ghost exchange of each field after its linear solve
 (\texttt{ImplicitFDSolver::substep}) is likely redundant: every compute that reads a
-field's ghosts exchanges them itself (\texttt{runComputeWithGhosts}), and removing the
+field's ghosts exchanges them itself (\texttt{TensorProblem::runCompute}), and removing the
 matching exchange from the nonlinear iteration left every \texttt{implicit\_fd} output
 byte-identical on 1--4 ranks (PR7 review). Remove it once the same check (serial, MPI, the
 face and \texttt{c\_buffer} tests) passes without it; add communication back only where a

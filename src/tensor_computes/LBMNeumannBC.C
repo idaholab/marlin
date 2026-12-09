@@ -36,9 +36,9 @@ LBMNeumannBC::validParams()
 LBMNeumannBC::LBMNeumannBC(const InputParameters & parameters)
   : LBMBoundaryCondition(parameters),
     _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
-    _feq(getInputBuffer("feq", _radius)),
-    _rho(getInputBuffer("rho", _radius)),
-    _velocity(getInputBuffer("velocity", _radius)),
+    _feq(getInputBuffer("feq")),
+    _rho(getInputBuffer("rho")),
+    _velocity(getInputBuffer("velocity")),
     _gradient_value(getParam<Real>("gradient"))
 {
 
@@ -200,6 +200,9 @@ LBMNeumannBC::regionalBoundary()
 void
 LBMNeumannBC::computeBuffer()
 {
+  // the stream replaces the storage of f each substep
+  _u_owned = ownedView(_u);
+
   // Prepare f_old for active domain
   _f_old_owned = _f_old[0];
   for (unsigned int d = 0; d < _dim; d++)

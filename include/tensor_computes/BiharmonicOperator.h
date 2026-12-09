@@ -26,8 +26,6 @@ public:
 
   BiharmonicOperatorTempl(const InputParameters & parameters);
 
-  virtual void realSpaceComputeBuffer() override;
-
   virtual void computeBuffer() override;
 
   virtual void gridChanged() override;

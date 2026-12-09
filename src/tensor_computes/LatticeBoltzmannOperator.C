@@ -54,10 +54,3 @@ LatticeBoltzmannOperator::ownedView(const torch::Tensor & t)
 {
   return ::ownedView(t, _dim, _radius);
 }
-
-void
-LatticeBoltzmannOperator::realSpaceComputeBuffer()
-{
-  _u_owned = ownedView(_u);
-  _lb_problem.runComputeWithGhosts(*this);
-}

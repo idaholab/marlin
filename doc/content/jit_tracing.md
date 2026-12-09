@@ -69,7 +69,8 @@ JITExecutor::execute()
     └─► For each non-JITable compute:
             │
             ▼
-          Direct execution via computeBuffer()
+          Direct execution via TensorProblem::runCompute()
+          (ghost layer exchange, then computeBuffer())
 ```
 
 ## Segment Splitting
@@ -86,6 +87,12 @@ Execution Plan:
   4. Non-JITable: F                  ← direct execution
   5. TracedComputeSequence([G])     ← traced alone
 ```
+
+A compute that requests ghost layers on an input (in `REAL_SPACE`, a finite difference operator,
+or an isotropic stencil operator of a parallel lattice Boltzmann run) also runs as its own segment. The
+halo exchange before it is MPI communication and a host-side copy, which a traced graph would not
+repeat when it is replayed. A nested `ComputeGroup` with such a compute is not traced by its parent.
+Pointwise computes request no ghost layers and are traced as usual.
 
 ## Configuration
 

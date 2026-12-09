@@ -86,7 +86,7 @@ void
 AdamsBashforthMoultonCoupled::substep()
 {
   // re-evaluate the solve compute
-  _compute->computeBuffer();
+  _tensor_problem.runCompute(*_compute);
   forwardBuffers();
 
   // Adams–Bashforth coefficients (zero-padded)
@@ -209,7 +209,7 @@ AdamsBashforthMoultonCoupled::substep()
     for (std::size_t j_corr = 0; j_corr < _corrector_steps; ++j_corr)
     {
       // recompute nonlinearity with current predicted values
-      _compute->computeBuffer();
+      _tensor_problem.runCompute(*_compute);
       forwardBuffers();
 
       // Build corrector RHS

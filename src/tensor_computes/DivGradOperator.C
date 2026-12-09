@@ -46,12 +46,6 @@ CentralDivGrad::CentralDivGrad(const InputParameters & parameters)
 }
 
 void
-CentralDivGrad::realSpaceComputeBuffer()
-{
-  _tensor_problem.runComputeWithGhosts(*this);
-}
-
-void
 CentralDivGrad::exchangeCoefficient() const
 {
   // As face data: the halo along every axis (_dim is no axis) from the neighboring ranks and

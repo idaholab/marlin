@@ -29,8 +29,8 @@ LBMComputeEffectiveRelaxation::validParams()
 
 LBMComputeEffectiveRelaxation::LBMComputeEffectiveRelaxation(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _local_pore_size(getInputBuffer("local_pore_size", _radius)),
-    _local_Knudsen_number(getInputBuffer("local_Knudsen_number", _radius)),
+    _local_pore_size(getInputBuffer("local_pore_size")),
+    _local_Knudsen_number(getInputBuffer("local_Knudsen_number")),
     _mfp(_lb_problem.getConstant<Real>(getParam<std::string>("mfp"))),
     _dx(_lb_problem.getConstant<Real>(getParam<std::string>("dx"))),
     _A2(_lb_problem.getConstant<Real>(getParam<std::string>("A2")))

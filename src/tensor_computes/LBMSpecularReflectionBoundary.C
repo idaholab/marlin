@@ -107,8 +107,8 @@ LBMSpecularReflectionBoundary::validParams()
 
 LBMSpecularReflectionBoundary::LBMSpecularReflectionBoundary(const InputParameters & parameters)
   : LBMBoundaryCondition(parameters),
-    _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1, _radius)),
-    _local_Knudsen_number(getInputBuffer("local_Knudsen_number", _radius)),
+    _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
+    _local_Knudsen_number(getInputBuffer("local_Knudsen_number")),
     _indices_built(false)
 {
   if (_lattice._q != 9)
@@ -292,7 +292,8 @@ LBMSpecularReflectionBoundary::computeBuffer()
   if (n_old == 0)
     return;
 
-  LBMBoundaryCondition::computeBuffer();
+  // the stream replaces the storage of f each substep
   _u_owned = ownedView(_u);
+  LBMBoundaryCondition::computeBuffer();
   _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

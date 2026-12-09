@@ -72,6 +72,9 @@ LBMMicroscopicZeroGradientBC::backBoundary()
 void
 LBMMicroscopicZeroGradientBC::computeBuffer()
 {
+  // the stream replaces the storage of f each substep
+  _u_owned = ownedView(_u);
+
   LBMBoundaryCondition::computeBuffer();
   _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

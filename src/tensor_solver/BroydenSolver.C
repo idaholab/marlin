@@ -65,7 +65,7 @@ void
 BroydenSolver::substep()
 {
   // initial residual
-  _compute->computeBuffer();
+  _tensor_problem.runCompute(*_compute);
   forwardBuffers();
 
   const auto n = _variables.size();
@@ -127,7 +127,7 @@ BroydenSolver::substep()
 
     // update step dx
     const auto sk = -torch::matmul(_M, R.unsqueeze(-1)); // column vector
-    const auto skT = sk.squeeze(-1).unsqueeze(-2);      // row vector
+    const auto skT = sk.squeeze(-1).unsqueeze(-2);       // row vector
 
     // update u
     const auto u_out_v = torch::unbind(u + sk.squeeze(-1) * 0.5, -1);
@@ -138,7 +138,7 @@ BroydenSolver::substep()
     }
 
     // update residual
-    _compute->computeBuffer();
+    _tensor_problem.runCompute(*_compute);
     forwardBuffers();
 
     const auto [u0, N, L] = stackVariables();

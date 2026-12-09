@@ -33,10 +33,10 @@ LBMForceDistribution::validParams()
 
 LBMForceDistribution::LBMForceDistribution(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _grad_phi(getInputBuffer("grad_phi", _radius)),
-    _velocity(getInputBuffer("velocity", _radius)),
-    _forces(getInputBuffer("forces", _radius)),
-    _tau_tensor(getInputBuffer("tau_tensor", _radius)),
+    _grad_phi(getInputBuffer("grad_phi")),
+    _velocity(getInputBuffer("velocity")),
+    _forces(getInputBuffer("forces")),
+    _tau_tensor(getInputBuffer("tau_tensor")),
     _tau(_lb_problem.getConstant<Real>(getParam<std::string>("tau"))),
     _rho_l(_lb_problem.getConstant<Real>(getParam<std::string>("rho_l"))),
     _rho_g(_lb_problem.getConstant<Real>(getParam<std::string>("rho_g"))),

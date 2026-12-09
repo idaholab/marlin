@@ -30,7 +30,7 @@ ETDRK4Solver::ETDRK4Solver(const InputParameters & parameters) : SplitOperatorBa
 void
 ETDRK4Solver::substep()
 {
-  _compute->computeBuffer();
+  _tensor_problem.runCompute(*_compute);
   forwardBuffers();
 
   auto evaluate_nonlinear = [&](const std::vector<torch::Tensor> & ubar_stage)
@@ -38,7 +38,7 @@ ETDRK4Solver::substep()
     for (const auto i : index_range(_variables))
       _variables[i]._buffer = _domain.ifft(ubar_stage[i]);
 
-    _compute->computeBuffer();
+    _tensor_problem.runCompute(*_compute);
     forwardBuffers();
 
     std::vector<torch::Tensor> nonlinear(_variables.size());
