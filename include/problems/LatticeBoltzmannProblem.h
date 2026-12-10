@@ -34,8 +34,10 @@ public:
 
   const unsigned int & getGhostRadius() const { return _ghost_radius; }
 
-  const std::vector<int64_t> & getExtendedShape() { return _shape_extended; }
-  const std::vector<int64_t> & getExtendedShapeQ() { return _shape_extended_to_q; }
+  /// owned cells along x, y, z (1 along z in 2D)
+  const std::vector<int64_t> & getOwnedShape() const { return _owned_shape; }
+  /// getOwnedShape() with the lattice size Q appended
+  const std::vector<int64_t> & getOwnedShapeQ() const { return _owned_shape_q; }
 
 protected:
   void latticeAdded() override;
@@ -49,8 +51,8 @@ protected:
   Real _convergence_residual = 1;
 
   ///
-  std::vector<int64_t> _shape_extended;
-  std::vector<int64_t> _shape_extended_to_q;
+  std::vector<int64_t> _owned_shape;
+  std::vector<int64_t> _owned_shape_q;
 
   /// bc objects
   TensorComputeList _bcs;

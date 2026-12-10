@@ -26,32 +26,25 @@ n = 16
 
 [TensorBuffers]
   [phi]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [grad_x]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [grad_y]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [grad_z]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [error_x]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [error_y]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [error_z]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
 []
 

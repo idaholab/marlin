@@ -23,7 +23,7 @@ bound = 300
     [u]
       type = ConstantTensor
       buffer = u
-      real = 0
+      values = 0
     []
   []
 

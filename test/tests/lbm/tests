@@ -37,7 +37,7 @@
     input = obstacle.i
     csvdiff = obstacle.csv
     requirement = 'The system shall be able to load tensor from h5 file and run LBMIterations.'
-    design = 'LBMTensorBuffer.md'
+    design = 'PlainTensorBuffer.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -168,7 +168,7 @@
     input = stacking.i
     csvdiff = stacking.csv
     requirement = 'The system shall be able to stack tensors to create vectorial tensors.'
-    design = 'LBMStackTensors.md'
+    design = 'StackTensors.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 1

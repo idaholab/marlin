@@ -15,34 +15,33 @@
 
 [TensorBuffers]
   [f]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [f_bounce_back]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [velocity]
-    type=LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [density]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
 []
 
 [TensorComputes]
   [Initialize]
     [initial_density]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = density
-      constants = 1.0
+      values = 1.0
     []
     [initial_velocity]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = velocity
-      constants = '0.0001 0.0005'
+      values = '0.0001 0.0005'
     []
     [initial_f]
       type = LBMEquilibrium

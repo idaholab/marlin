@@ -11,7 +11,8 @@
 #include "TensorBuffer.h"
 
 /**
- * Tensor wrapper arbitrary tensor value dimensions
+ * Tensor buffer over the local grid (with its halo), with optional trailing value dimensions,
+ * an integer or floating point dtype, and an optional HDF5 file to read a scalar field from
  */
 class PlainTensorBuffer : public TensorBuffer<torch::Tensor>
 {
@@ -22,6 +23,16 @@ public:
 
   virtual void init() override;
   virtual void makeCPUCopy() override;
+
+protected:
+  /// the trailing value dimensions, with Q (lattice size) and dim (domain dimension) resolved
+  std::vector<int64_t> valueDimensions() const;
+
+  /// read the owned cells of a scalar field from the HDF5 file (MPI-IO, one hyperslab per rank)
+  void readTensorFromHdf5();
+
+  /// integer dtype
+  const bool _is_integer;
 };
 
 registerTensorType(PlainTensorBuffer, torch::Tensor);

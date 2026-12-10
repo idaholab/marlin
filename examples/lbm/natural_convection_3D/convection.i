@@ -21,79 +21,75 @@
 [TensorBuffers]
   # Simulation binary media
   [binary_media]
-    type = LBMTensorBuffer
+    type = PlainTensorBuffer
     file = binary_media.h5
-    buffer_type = ms
-    is_integer = true
+    dtype = int
   []
 
   # Density distribution functions
   [f]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [feq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [fpc]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   # Temperature distribution functions
   [g]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [geq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [gpc]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   # Fluid macroscopic variables: density and velocity
   [density]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [velocity]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [speed]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   # Temperature macroscpic variables: temperature and 'velocity'
   [T]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   # Forces
   [F]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
 []
 
 [TensorComputes]
   [Initialize]
     [density]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = density
-      constants = 'rho0'
+      values = 'rho0'
     []
     [velocity]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = velocity
-      constants = '0.0 0.0 0.0'
+      values = '0.0 0.0 0.0'
     []
     [temperature]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = T
-      constants = T_C
+      values = T_C
     []
     [equilibrium_fluid]
       type = LBMEquilibrium

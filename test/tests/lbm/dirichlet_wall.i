@@ -15,39 +15,37 @@
 
 [TensorBuffers]
   [f]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [feq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [fpc]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [T]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [velocity]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [binary_media]
-    type = LBMTensorBuffer
+    type = PlainTensorBuffer
     file = binary_media.h5
-    is_integer = true
-    buffer_type = ms
+    dtype = int
   []
 []
 
 [TensorComputes]
   [Initialize]
     [init_T]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = T
-      constants = 1.0
+      values = 1.0
     []
     [equilibrium]
       type = LBMEquilibrium

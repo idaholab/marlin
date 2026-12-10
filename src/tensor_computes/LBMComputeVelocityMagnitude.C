@@ -28,8 +28,8 @@ LBMComputeVelocityMagnitude::LBMComputeVelocityMagnitude(const InputParameters &
 void
 LBMComputeVelocityMagnitude::computeBuffer()
 {
-  auto active_velocity = _velocity.narrow(3, 0, _domain.getDim());
-  torch::norm_out(_u, active_velocity, /*p=*/2, /*dim=*/{3});
+  auto active_velocity = _velocity.narrow(-1, 0, _domain.getDim());
+  torch::norm_out(_u, active_velocity, /*p=*/2, /*dim=*/{-1});
 
   _u_owned = ownedView(_u);
   _tensor_problem.solidMask().fill(_u_owned, _solid_values);

@@ -8,28 +8,21 @@
 
 #pragma once
 
-#include "PlainTensorBuffer.h"
-
-class Lattice;
-class LatticeBoltzmannProblem;
+#include "TensorOperator.h"
 
 /**
- * Tensor wrapper for LBM tensors
+ * Stack scalar buffers along a new trailing axis into a vector buffer
  */
-class LBMTensorBuffer : public PlainTensorBuffer
+class StackTensors : public TensorOperator<>
 {
 public:
   static InputParameters validParams();
 
-  LBMTensorBuffer(const InputParameters & parameters);
+  StackTensors(const InputParameters & parameters);
 
-  void init() override;
-
-  void readTensorFromFile(const std::vector<int64_t> &);
-  void readTensorFromHdf5();
+  virtual void computeBuffer() override;
 
 protected:
-  const std::string _buffer_type;
-  LatticeBoltzmannProblem & _lb_problem;
-  const Lattice & _lattice;
+  /// the scalar inputs, one per component of the output
+  std::vector<const torch::Tensor *> _inputs;
 };

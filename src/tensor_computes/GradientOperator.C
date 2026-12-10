@@ -174,13 +174,10 @@ GradientOperatorTempl<discretization>::computeBuffer()
     case Discretization::ISOTROPIC:
       if (_lattice_padding)
       {
-        // a lattice Boltzmann grid (no halo in serial): [owned..., (1,) dim] with a unit axis
-        // in 2D
+        // a lattice Boltzmann grid (no halo in serial): [owned..., dim], or [owned...] for one
+        // component
         auto owned = ::ownedView(_u, _dim, _radius);
-        auto out = _dim == 2 && owned.dim() > 3 ? owned.select(2, 0) : owned;
-        if (_single_component && _dim == 2 && out.dim() > 2)
-          out = out.select(2, 0);
-        _kernel.apply(_lattice_padding->pad(_u_in), LatticeFieldPadding::width, out);
+        _kernel.apply(_lattice_padding->pad(_u_in), LatticeFieldPadding::width, owned);
         _tensor_problem.solidMask().fill(owned, getParam<std::vector<int>>("solid_values"));
         return;
       }

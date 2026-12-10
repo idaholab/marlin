@@ -283,9 +283,7 @@ LBMFixedZerothOrderBC::computeBuffer()
   // the stream replaces the storage of f each substep
   _u_owned = ownedView(_u);
 
-  _f_owned = _f;
-  for (unsigned int d = 0; d < _dim; d++)
-    _f_owned = _f_owned.narrow(d, _radius, _shape[d]);
+  _f_owned = ownedView(_f);
 
   LBMBoundaryCondition::computeBuffer();
   _tensor_problem.solidMask().fill(_u_owned, _solid_values);

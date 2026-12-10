@@ -58,17 +58,13 @@ LatticeBoltzmannProblem::LatticeBoltzmannProblem(const InputParameters & paramet
   {
     _ghost_radius = 1;
     _max_ghost_layers = _ghost_radius;
+    updateLocalTensorShape();
   }
 
-  // fix sizes
-  std::vector<int64_t> shape(_domain.getLocalGridSize().begin(), _domain.getLocalGridSize().end());
-  if (shape.size() < 3)
-    shape.push_back(1);
-  for (const auto i : index_range(shape))
-  {
-    _shape_extended.push_back(shape[i]);
-    _shape_extended_to_q.push_back(shape[i]);
-  }
+  // the owned cells along x, y, z (1 along z in 2D), the shape the LBM computes index
+  const auto & owned = _domain.getLocalGridSize();
+  _owned_shape.assign(owned.begin(), owned.end());
+  _owned_shape_q = _owned_shape;
 }
 
 void
@@ -172,7 +168,7 @@ LatticeBoltzmannProblem::computeLBMResidual()
 {
   torch::Tensor owned = _residual_tensor;
   for (unsigned int d = 0; d < _dim; d++)
-    owned = owned.narrow(d, _ghost_radius, _shape_extended[d]);
+    owned = owned.narrow(d, _ghost_radius, _owned_shape[d]);
 
   if (_residual_tensor_previous.numel() == 0)
   {
@@ -200,7 +196,7 @@ void
 LatticeBoltzmannProblem::latticeAdded()
 {
   // Q, the trailing axis of the distribution buffers (read by the computes' constructors)
-  _shape_extended_to_q.push_back(getLattice()._q);
+  _owned_shape_q.push_back(getLattice()._q);
 }
 
 void

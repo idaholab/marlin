@@ -16,64 +16,57 @@
 
 [TensorBuffers]
   [f]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [feq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [fpc]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [velocity]
-    type=LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [density]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [speed]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [domain]
-    type=LBMTensorBuffer
+    type = PlainTensorBuffer
     file = nanochannel.h5
-    buffer_type = ms
-    is_integer = true
+    dtype = int
   []
   [local_pore]
-    type=LBMTensorBuffer
+    type = PlainTensorBuffer
     file = local_pore_size.h5
-    buffer_type = ms
-    is_integer = false
   []
   [Kn]
-    type=LBMTensorBuffer
+    type = PlainTensorBuffer
     file = Kn.h5
-    buffer_type = ms
-    is_integer = false
   []
   [relaxation_matrix]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
 []
 
 [TensorComputes]
   [Initialize]
     [initial_density]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = density
-      constants = 0.2355545440759889
+      values = 0.2355545440759889
     []
     [initial_velocity]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = velocity
-      constants = '0.0 0.0'
+      values = '0.0 0.0'
     []
     [initial_equilibrium]
       type = LBMEquilibrium

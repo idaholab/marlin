@@ -32,15 +32,15 @@ amplitude = '${Ny}/100.0'
   #### Initialzie ####
   [Initialize]
     [density]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = density
-      constants = 'rho0'
+      values = 'rho0'
     []
 
     [velocity]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = velocity
-      constants = '0.0 0.0'
+      values = '0.0 0.0'
     []
 
     [temperature]

@@ -39,86 +39,77 @@ D = 5
 
 [TensorBuffers]
   [phi]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
     file = phi.h5
   []
   [ux]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
     file = ux.h5
   []
   [uy]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
     file = uy.h5
   []
   [velocity]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
 
   [grad_phi]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [laplacian_phi]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [mu]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [forces]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [speed]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [pressure]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [rho]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [h]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [h_post_collision]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [h_eq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [relaxation_tensor]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [f]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [f_post_collision]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [f_eq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
 []
 
 [TensorComputes/Initialize]
   [u_stack]
-    type = LBMStackTensors
+    type = StackTensors
     buffer = velocity
     inputs = 'ux uy'
   []
@@ -137,9 +128,9 @@ D = 5
     inputs = phi
   []
   [pressure_init]
-    type = LBMConstantTensor
+    type = ConstantTensor
     buffer = pressure
-    constants = 0.3
+    values = 0.3
   []
 
   # Equilibrium

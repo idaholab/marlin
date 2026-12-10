@@ -48,7 +48,7 @@ a_expression = 'ones'
     [ones_ic]
       type = ConstantTensor
       buffer = ones
-      real = 1
+      values = 1
     []
     [a_ic]
       type = ParsedCompute

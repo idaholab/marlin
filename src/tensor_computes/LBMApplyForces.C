@@ -33,13 +33,8 @@ LBMApplyForces::LBMApplyForces(const InputParameters & parameters)
     _forces(getInputBuffer("forces")),
     _tau(_lb_problem.getConstant<Real>(getParam<std::string>("tau0")))
 {
-  _shape_q_with_ghost = _shape_q;
-  _shape_q_with_ghost[0] += 2 * _radius;
-  _shape_q_with_ghost[1] += 2 * _radius;
-  if (_dim == 3)
-    _shape_q_with_ghost[2] += 2 * _radius;
-
-  _source_term = torch::zeros(_shape_q_with_ghost, MooseTensor::floatTensorOptions());
+  _source_term = torch::zeros(_tensor_problem.getLocalTensorShape({_lattice._q}),
+                              MooseTensor::floatTensorOptions());
 }
 
 void

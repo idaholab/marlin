@@ -50,19 +50,17 @@ LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParame
     _projection(getParam<bool>("projection")),
     _is_dynamic_relaxation(getParam<bool>("is_dynamic_relaxation"))
 {
-  _shape_with_ghost = _shape;
-  _shape_with_ghost[0] += 2 * _radius;
-  _shape_with_ghost[1] += 2 * _radius;
-  if (_dim == 3)
-    _shape_with_ghost[2] += 2 * _radius;
+  // the scratch tensors have the buffers' layout (with the halo)
+  const auto cells = _tensor_problem.getLocalTensorShape({});
 
   // plain BGK (no projection, constant tau) is a single lerp and needs no fneq buffer
   if (!(coll_dyn == 0 && !_projection && !_is_dynamic_relaxation))
-    _fneq = torch::zeros(
-        {_shape_with_ghost[0], _shape_with_ghost[1], _shape_with_ghost[2], _lattice._q},
-        MooseTensor::floatTensorOptions());
+    _fneq = torch::zeros(_tensor_problem.getLocalTensorShape({_lattice._q}),
+                         MooseTensor::floatTensorOptions());
 
-  const int64_t N = _shape_with_ghost[0] * _shape_with_ghost[1] * _shape_with_ghost[2];
+  int64_t N = 1;
+  for (const auto n : cells)
+    N *= n;
 
   // Hermite Pre-allocations
   if (_projection)
@@ -94,7 +92,6 @@ LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParame
   if (coll_dyn == 2 || coll_dyn == 3)
   {
     int Q = _lattice._q;
-    int64_t nz = _shape_with_ghost[2];
     auto zeros_q = torch::zeros({Q}, MooseTensor::intTensorOptions());
     auto ones_q = torch::ones({Q}, MooseTensor::intTensorOptions());
 
@@ -104,7 +101,7 @@ LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParame
         torch::stack({zeros_q, _lattice._ey, zeros_q}, 1).to(MooseTensor::floatTensorOptions());
 
     torch::Tensor ez_vec;
-    if (nz == 1)
+    if (_dim == 2)
       ez_vec =
           torch::stack({ones_q, zeros_q, _lattice._ez}, 1).to(MooseTensor::floatTensorOptions());
     else
@@ -117,8 +114,7 @@ LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParame
     _outer_flat = outer_products.reshape({Q, 27}).clone();
 
     _local_relaxation_parameter =
-        torch::empty({_shape_with_ghost[0], _shape_with_ghost[1], _shape_with_ghost[2], 1},
-                     MooseTensor::floatTensorOptions());
+        torch::empty(_tensor_problem.getLocalTensorShape({1}), MooseTensor::floatTensorOptions());
   }
 }
 

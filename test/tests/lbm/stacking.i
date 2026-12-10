@@ -15,16 +15,14 @@
 
 [TensorBuffers]
   [ux]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [uy]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [u]
-    type=LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
 []
 
@@ -42,7 +40,7 @@
     extra_symbols=true
   []
   [u_stack]
-    type=LBMStackTensors
+    type = StackTensors
     buffer=u
     inputs='ux uy'
   []

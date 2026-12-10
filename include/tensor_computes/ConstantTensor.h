@@ -11,7 +11,7 @@
 #include "TensorOperator.h"
 
 /**
- * Constant Tensor
+ * Constant tensor in real space (ghost layers included) or reciprocal space
  */
 template <bool reciprocal>
 class ConstantTensorTempl : public TensorOperator<>
@@ -23,12 +23,9 @@ public:
 
   virtual void computeBuffer() override;
 
-  /// mesh dimension
-  const unsigned int & _dim;
-
-  /// constants
-  const Real & _real;
-  const Real & _imaginary;
+protected:
+  /// real space: the value, or one per component; reciprocal space: the real and imaginary parts
+  std::vector<const Real *> _values;
 
   using TensorOperator<>::_domain;
   using TensorOperator<>::_u;

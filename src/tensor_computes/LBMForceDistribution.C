@@ -42,12 +42,8 @@ LBMForceDistribution::LBMForceDistribution(const InputParameters & parameters)
     _rho_g(_lb_problem.getConstant<Real>(getParam<std::string>("rho_g"))),
     _is_dynamic_relaxation(getParam<bool>("is_dynamic_relaxation"))
 {
-  std::vector<int64_t> shape_q_with_ghost = _shape_q;
-  shape_q_with_ghost[0] += 2 * _radius;
-  shape_q_with_ghost[1] += 2 * _radius;
-  if (_dim == 3)
-    shape_q_with_ghost[2] += 2 * _radius;
-  _source_term = torch::zeros(shape_q_with_ghost, MooseTensor::floatTensorOptions());
+  _source_term = torch::zeros(_tensor_problem.getLocalTensorShape({_lattice._q}),
+                              MooseTensor::floatTensorOptions());
 }
 
 void
@@ -70,7 +66,7 @@ LBMForceDistribution::computeSourceTerm()
   // tensor_term = drho / cs2 * (ci_dot_u * ci_dot_grad_phi)
   source.add_(ci_dot(_velocity).mul_(drho / _lattice.cs2()).mul_(ci_dot(_grad_phi)));
 
-  torch::mul_out(_source_term, _w, source);
+  torch::mul_out(_source_term, _lattice._weights, source);
 }
 
 void
@@ -82,9 +78,8 @@ LBMForceDistribution::computeBuffer()
     _u.add_(_source_term, 1.0 - 1.0 / (2.0 * _tau));
   else
   {
-    // local view: do not change the shape of the shared tau buffer
-    const auto tau = _tau_tensor.dim() < 3 ? _tau_tensor.unsqueeze(-1) : _tau_tensor;
-    _u.add_((1.0 - 1.0 / (2.0 * tau.unsqueeze(-1))) * _source_term);
+    // tau is a scalar field: broadcast it over Q
+    _u.add_((1.0 - 1.0 / (2.0 * _tau_tensor.unsqueeze(-1))) * _source_term);
   }
 
   _u_owned = ownedView(_u);

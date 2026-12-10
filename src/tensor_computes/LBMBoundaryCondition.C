@@ -60,7 +60,9 @@ LBMBoundaryCondition::maskBoundary()
   // If rank > 0, we have ghost layers, so we use 0 padding (consume the ghosts)
   int p = (_domain.comm().size() > 1) ? 0 : 1;
 
-  auto zeros_mask = (_binary_mesh == 0).to(MooseTensor::floatTensorOptions());
+  // [x, y, z] (a unit z axis in 2D)
+  auto mesh = zView(_binary_mesh);
+  auto zeros_mask = (mesh == 0).to(MooseTensor::floatTensorOptions());
   zeros_mask = zeros_mask.unsqueeze(0).unsqueeze(0);
 
   // In serial there are no ghost layers, so wrap the mask around periodic directions. Zero
@@ -100,7 +102,7 @@ LBMBoundaryCondition::maskBoundary()
   has_zero_neighbor = has_zero_neighbor.squeeze(0).squeeze(0);
 
   // Align the views
-  auto owned_mesh = (_domain.comm().size() > 1) ? ownedView(_binary_mesh) : _binary_mesh;
+  auto owned_mesh = (_domain.comm().size() > 1) ? ownedView(_binary_mesh) : mesh;
 
   auto boundary_mask = (owned_mesh > 0) & (has_zero_neighbor > 0);
   owned_mesh.copy_(torch::where(boundary_mask, torch::full_like(owned_mesh, -1), owned_mesh));

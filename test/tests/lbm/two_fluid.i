@@ -15,80 +15,71 @@
 
 [TensorBuffers]
   [binary_media]
-    type = LBMTensorBuffer
+    type = PlainTensorBuffer
     file = two_fluid_media.h5
-    is_integer = true
-    buffer_type = ms
+    dtype = int
   []
 
   # 1 inside the region of each fluid, 0 elsewhere
   [is_1]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [is_2]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
 
   # fluid 1
   [f1]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [feq1]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [fpc1]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [rho1]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [rho1_safe]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [u1]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [speed1]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
 
   # fluid 2
   [f2]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [feq2]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [fpc2]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [rho2]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [rho2_safe]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [u2]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [speed2]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
 []
 
@@ -110,14 +101,14 @@
     # fluid 1
     # uniform everywhere; only solid_values confines fluid 1 to its region
     [init_rho1]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = rho1
-      constants = 1.0
+      values = 1.0
     []
     [init_u1]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = u1
-      constants = '0.0 0.0'
+      values = '0.0 0.0'
     []
     [init_feq1]
       type = LBMEquilibrium
@@ -144,14 +135,14 @@
     # fluid 2
     # uniform everywhere; only solid_values confines fluid 2 to its region
     [init_rho2]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = rho2
-      constants = 1.01
+      values = 1.01
     []
     [init_u2]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = u2
-      constants = '0.0 0.0'
+      values = '0.0 0.0'
     []
     [init_feq2]
       type = LBMEquilibrium

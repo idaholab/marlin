@@ -106,8 +106,6 @@ LaplacianOperatorTempl<discretization>::computeBuffer()
       {
         // a lattice Boltzmann grid (no halo in serial): pad here, write the owned cells
         auto owned = ::ownedView(_u, _dim, _radius);
-        if (_dim == 2 && owned.dim() > 2)
-          owned = owned.select(2, 0);
         _kernel.apply(_lattice_padding->pad(_u_in), LatticeFieldPadding::width, owned);
         return;
       }

@@ -51,18 +51,18 @@ h_eta = 'eta^3*(6*eta^2-15*eta+10)'
         [psi_init]
             type = ConstantTensor
             buffer = psi
-            real = 1
+            values = 1
         []
 
         [M]
             type = ConstantTensor
             buffer = M
-            real = ${M}
+            values = ${M}
         []
         [L]
             type = ConstantTensor
             buffer = L
-            real = ${L}
+            values = ${L}
         []
         [L_kappa]
             type = ReciprocalLaplacianFactor

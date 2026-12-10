@@ -196,9 +196,7 @@ LBMConvectiveOutflow::computeBuffer()
   // the stream replaces the storage of f each substep
   _u_owned = ownedView(_u);
 
-  _f_old_owned = _f_old[0];
-  for (unsigned int d = 0; d < _dim; d++)
-    _f_old_owned = _f_old_owned.narrow(d, _radius, _shape[d]);
+  _f_old_owned = ownedView(_f_old[0]);
 
   // Pre-compute convection velocity with global MPI reduction BEFORE the
   // parent dispatches to boundary-specific methods. This ensures ALL ranks

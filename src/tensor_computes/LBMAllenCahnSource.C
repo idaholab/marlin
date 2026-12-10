@@ -37,13 +37,8 @@ LBMAllenCahnSource::LBMAllenCahnSource(const InputParameters & parameters)
     _tau(_lb_problem.getConstant<Real>(getParam<std::string>("tau"))),
     _D(_lb_problem.getConstant<Real>(getParam<std::string>("thickness")))
 {
-  std::vector<int64_t> shape_q_with_ghost = _shape_q;
-  shape_q_with_ghost[0] += 2 * _radius;
-  shape_q_with_ghost[1] += 2 * _radius;
-  if (_dim == 3)
-    shape_q_with_ghost[2] += 2 * _radius;
-
-  _source_term = torch::zeros(shape_q_with_ghost, MooseTensor::floatTensorOptions());
+  _source_term = torch::zeros(_tensor_problem.getLocalTensorShape({_lattice._q}),
+                              MooseTensor::floatTensorOptions());
 }
 
 void

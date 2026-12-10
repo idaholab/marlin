@@ -28,7 +28,7 @@
     [v]
       type = ConstantTensor
       buffer = v
-      real = 0
+      values = 0
     []
 
     # precompute fixed factors for the solve

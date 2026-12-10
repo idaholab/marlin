@@ -42,7 +42,7 @@ n = 4
     [u_ic]
       type = ConstantTensor
       buffer = u
-      real = 0
+      values = 0
     []
   []
   [Solve]

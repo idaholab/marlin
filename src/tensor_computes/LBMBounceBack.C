@@ -171,9 +171,7 @@ LBMBounceBack::computeBuffer()
   if (n_old == 0)
     return;
 
-  _f_old_owned = _f_old[0];
-  for (unsigned int d = 0; d < _dim; d++)
-    _f_old_owned = _f_old_owned.narrow(d, _radius, _shape[d]);
+  _f_old_owned = ownedView(_f_old[0]);
 
   LBMBoundaryCondition::computeBuffer();
 

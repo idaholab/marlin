@@ -179,9 +179,7 @@ LBMDirichletBC::computeBuffer()
   _u_owned = ownedView(_u);
 
   // Prepare f_old for active domain
-  _f_old_owned = _f_old[0];
-  for (unsigned int d = 0; d < _dim; d++)
-    _f_old_owned = _f_old_owned.narrow(d, _radius, _shape[d]);
+  _f_old_owned = ownedView(_f_old[0]);
 
   // Cache owned views for the step to avoid repeated allocations in the loops
   _feq_owned = ownedView(_feq);

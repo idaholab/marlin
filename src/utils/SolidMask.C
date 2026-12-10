@@ -49,10 +49,11 @@ SolidMask::fill(torch::Tensor & t, int node, Real value) const
 
   const auto solid = cached ? _solid : (_media_owned == node);
 
-  if (t.dim() == solid.dim())
-    t.masked_fill_(solid, value);
-  else
-    t.masked_fill_(solid.unsqueeze(-1).expand(t.sizes()), value);
+  // broadcast the mask over the trailing (component) axes of t
+  auto mask = solid;
+  while (mask.dim() < t.dim())
+    mask = mask.unsqueeze(-1);
+  t.masked_fill_(mask, value);
 }
 
 void

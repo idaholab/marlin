@@ -70,8 +70,6 @@ protected:
   /// Flattened outer products of lattice velocities [Q, 27]
   torch::Tensor _outer_flat;
 
-  std::vector<int64_t> _shape_with_ghost;
-
   const Real _tau_0;
   const Real _C_s;     // Smagorinsky constant
   const Real _delta_x; // grid resolution

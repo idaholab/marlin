@@ -15,48 +15,45 @@
 
 [TensorBuffers]
   [rho]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [u]
-    type=LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [speed]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [f]
-    type=LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [feq]
-    type=LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [f_post_collision]
-    type=LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [binary_media]
-    type = LBMTensorBuffer
+    type = PlainTensorBuffer
     file = binary_media.h5
-    is_integer = true
-    buffer_type = ms
+    dtype = int
   []
 []
 
 [TensorComputes]
   [Initialize]
     [rho]
-      type=LBMConstantTensor
+      type = ConstantTensor
       buffer=rho
-      constants = rho0
+      values = rho0
     []
     [u]
-      type=LBMConstantTensor
+      type = ConstantTensor
       buffer=u
-      constants = 'Ux Uy'
+      values = 'Ux Uy'
     []
     [speed]
       type=LBMComputeVelocityMagnitude

@@ -140,7 +140,7 @@ LBMSpecularReflectionBoundary::buildSpecularIndices()
   std::vector<int64_t> entry_x, entry_y, entry_z, entry_ic, entry_sr;
 
   // Work on CPU for accessor compatibility (device-portable)
-  auto mesh_cpu = _binary_mesh.cpu();
+  auto mesh_cpu = zView(_binary_mesh).cpu();
   auto mesh_accessor = mesh_cpu.accessor<int64_t, 3>();
   int64_t k = 0;
   for (int64_t i = _radius; i < nx_part - _radius; i++)
@@ -257,7 +257,7 @@ LBMSpecularReflectionBoundary::wallBoundary()
     auto sigma = 1.0 - torch::log10(1.0 + torch::pow(_local_Knudsen_number, 0.7));
     auto sigma_v = (2.0 - sigma) / sigma;
     auto A1 = 1.0 - 0.1817 * sigma_v;
-    _r = 1.0 / (1.0 + std::sqrt(libMesh::pi / 6.0) * A1 * sigma_v);
+    _r = zView(1.0 / (1.0 + std::sqrt(libMesh::pi / 6.0) * A1 * sigma_v));
   }
 
   // Extract index columns
@@ -273,15 +273,16 @@ LBMSpecularReflectionBoundary::wallBoundary()
   auto ic_opp = _lattice._op.index_select(0, ic);
 
   // Gather incoming distributions: f_old[x, y, z, ic]
-  auto f_incoming = _f_old[0].index({ix, iy, iz, ic});
+  auto f_incoming = zView(_f_old[0]).index({ix, iy, iz, ic});
 
   // Bounce-back part: f[x, y, z, opposite(ic)] += r * f_incoming
-  _u.index_put_({ix, iy, iz, ic_opp}, r_entries * f_incoming);
+  auto u = zView(_u);
+  u.index_put_({ix, iy, iz, ic_opp}, r_entries * f_incoming);
 
   // Specular reflection part: f[x, y, z, sr_dir] += (1 - r) * f_incoming
   // accumulate: entries sharing a (node, direction) all contribute (a gather + put would drop
   // all but one of them)
-  _u.index_put_(
+  u.index_put_(
       {ix, iy, iz, _specular_directions}, (1.0 - r_entries) * f_incoming, /*accumulate=*/true);
 }
 

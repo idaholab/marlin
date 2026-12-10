@@ -32,8 +32,8 @@ LatticeBoltzmannOperator::LatticeBoltzmannOperator(const InputParameters & param
     _ey(_lattice._ey.clone().reshape({1, 1, 1, _lattice._q})),
     _ez(_lattice._ez.clone().reshape({1, 1, 1, _lattice._q})),
     _w(_lattice._weights.clone().reshape({1, 1, 1, _lattice._q})),
-    _shape(_lb_problem.getExtendedShape()),
-    _shape_q(_lb_problem.getExtendedShapeQ()),
+    _shape(_lb_problem.getOwnedShape()),
+    _shape_q(_lb_problem.getOwnedShapeQ()),
     _radius(_lb_problem.getGhostRadius()),
     _solid_values(getParam<std::vector<int>>("solid_values"))
 {
@@ -50,7 +50,13 @@ LatticeBoltzmannOperator::LatticeBoltzmannOperator(const InputParameters & param
 }
 
 torch::Tensor
-LatticeBoltzmannOperator::ownedView(const torch::Tensor & t)
+LatticeBoltzmannOperator::zView(const torch::Tensor & t) const
 {
-  return ::ownedView(t, _dim, _radius);
+  return _dim == 2 ? t.unsqueeze(2) : t;
+}
+
+torch::Tensor
+LatticeBoltzmannOperator::ownedView(const torch::Tensor & t) const
+{
+  return zView(::ownedView(t, _dim, _radius));
 }

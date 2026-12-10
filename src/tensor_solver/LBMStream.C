@@ -117,15 +117,18 @@ LBMStream::computeBuffer()
       auto & [u, f_old] = _variables[v];
       // do not overwrite previous; every entry is written below, so nothing needs copying
       u = nextBuffer(v, u);
+      // [x, y, z, Q] (a unit z axis in 2D)
+      const auto dst = _dim == 2 ? u.unsqueeze(2) : u;
+      const auto src = _dim == 2 ? f_old[0].unsqueeze(2) : f_old[0];
       for (int i = 0; i < _lattice._q; i++)
-        periodicShiftInto(u.select(3, i), f_old[0].select(3, i), _shifts[i]);
+        periodicShiftInto(dst.select(-1, i), src.select(-1, i), _shifts[i]);
       _tensor_problem.solidMask().fill(u, 0);
     }
   }
   else if (n_old != 0 && _radius > 0)
   {
     // streaming with ghost layers
-    const auto owned = _lb_problem.getExtendedShape();
+    const auto owned = _lb_problem.getOwnedShape();
     const int64_t halo = _lb_problem.getGhostRadius();
 
     for (const auto v : index_range(_variables))
@@ -148,7 +151,7 @@ LBMStream::computeBuffer()
         for (unsigned int d = 0; d < _dim; d++)
           f_shifted = f_shifted.narrow(d, halo - _shifts[i][d], owned[d]);
 
-        u_owned.select(3, i).copy_(f_shifted.select(3, i));
+        u_owned.select(-1, i).copy_(f_shifted.select(-1, i));
       }
 
       _tensor_problem.solidMask().fill(u_owned, 0);
