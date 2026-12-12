@@ -24,7 +24,7 @@
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value = 1
     []
@@ -32,7 +32,7 @@
       # Far boundary, approximating the semi-infinite medium's x -> infinity
       # condition; diffusion has not reached here by the comparison time.
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value = 0
     []

@@ -49,25 +49,25 @@ face_mean = harmonic
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value_function = u_func
     []
     [right]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value_function = u_func
     []
     [bottom]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = bottom
       flux_function = bottom_flux
     []
     [top]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = top
       flux_function = top_flux
     []

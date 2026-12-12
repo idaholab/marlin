@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "LBMBoundaryCondition.h"
+#include "PopulationBC.h"
 
 /**
  * LBM combination of bounce-back and specular reflection boundary condition.
@@ -22,24 +22,20 @@
  *   f[opposite]      += r     * f_old[incoming]    (bounce-back part)
  *   f[specular_dir]  += (1-r) * f_old[incoming]    (specular reflection part)
  */
-class LBMSpecularReflectionBoundary : public LBMBoundaryCondition
+class LBMSpecularReflectionBC : public PopulationBC
 {
 public:
   static InputParameters validParams();
 
-  LBMSpecularReflectionBoundary(const InputParameters & parameters);
-
-  void topBoundary() override {}
-  void bottomBoundary() override {}
-  void leftBoundary() override {}
-  void rightBoundary() override {}
-  void frontBoundary() override {}
-  void backBoundary() override {}
-  void wallBoundary() override;
+  LBMSpecularReflectionBC(const InputParameters & parameters);
 
   void computeBuffer() override;
 
 protected:
+  void initBoundary() override;
+  void apply(DomainFace /*face*/) override {}
+  void applyWall() override;
+
   /// Build the per-node boundary type classification and lookup indices.
   /// Called once on the first timestep.
   void buildSpecularIndices();

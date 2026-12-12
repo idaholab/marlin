@@ -216,49 +216,49 @@ linear_solver = TORCH_PCG
     active = 'dirichlet_left dirichlet_right dirichlet_bottom dirichlet_top'
     [dirichlet_left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value_function = dirichlet_value
     []
     [dirichlet_right]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value_function = dirichlet_value
     []
     [dirichlet_bottom]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = bottom
       value_function = dirichlet_value
     []
     [dirichlet_top]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = top
       value_function = dirichlet_value
     []
     [neumann_left]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = left
       flux_function = flux_left
     []
     [neumann_right]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = right
       flux_function = flux_right
     []
     [neumann_bottom]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = bottom
       flux_function = flux_bottom
     []
     [neumann_top]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = top
       flux_function = flux_top
     []

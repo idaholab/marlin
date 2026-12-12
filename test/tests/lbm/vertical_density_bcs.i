@@ -69,7 +69,7 @@
       rho = density
     []
   []
-  [Boundary]
+  [BCs]
     [left]
       type = LBMBounceBack
       buffer = f
@@ -83,14 +83,14 @@
       boundary = right
     []
     [top]
-      type = LBMFixedZerothOrderBC
+      type = LBMZouHeDensityBC
       buffer = f
       f = f
       value = 1.1
       boundary = top
     []
     [bottom]
-      type = LBMFixedZerothOrderBC
+      type = LBMZouHeDensityBC
       buffer = f
       f = f
       value = 1.00000

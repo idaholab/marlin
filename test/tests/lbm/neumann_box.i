@@ -69,7 +69,7 @@
       f = f
     []
   []
-  [Boundary]
+  [BCs]
     [left]
       type = LBMNeumannBC
       buffer = f

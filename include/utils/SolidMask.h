@@ -40,6 +40,26 @@ public:
             const std::vector<int> & nodes,
             const std::vector<Real> & values = {}) const;
 
+  /**
+   * A copy of the media, with its ghost layers, where the wall layer (the fluid cells, media > 0,
+   * next to a solid cell, media == 0) is marked -1. Built at the first call and kept for the run
+   * (a later attach() does not rebuild it); the population BCs make that call at setup, before the
+   * initial conditions run. In parallel the neighbors come from the exchanged ghost layers; in
+   * serial (no ghost layers) the mask wraps around the periodic directions.
+   */
+  const torch::Tensor & wallLayer(unsigned int dim,
+                                  const std::array<bool, 3> & periodic,
+                                  bool parallel,
+                                  unsigned int ghost) const;
+
+  /// index columns (x, y[, z]) of the owned cells where the media (with the wall layer marked
+  /// -1 for node == -1) equals node; cached per node
+  const std::vector<torch::indexing::TensorIndex> & index(int node,
+                                                          unsigned int dim,
+                                                          const std::array<bool, 3> & periodic,
+                                                          bool parallel,
+                                                          unsigned int ghost) const;
+
 private:
   bool _active = false;
   torch::Tensor _media;
@@ -47,4 +67,8 @@ private:
   /// cached (media_owned == 0), and the flat indices of its solid cells
   torch::Tensor _solid;
   torch::Tensor _solid_index;
+
+  /// cached wallLayer() and index()
+  mutable torch::Tensor _wall_layer;
+  mutable std::map<int, std::vector<torch::indexing::TensorIndex>> _index;
 };

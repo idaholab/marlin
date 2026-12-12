@@ -1555,7 +1555,7 @@
     [biharmonic_5pt_bc]
       type = RunException
       input = biharmonic_mode.i
-      cli_args = 'stencil=5 TensorComputes/Solve/bih/stencil_width=5 Domain/periodic_directions=Y TensorComputes/BCs/left/type=TensorNeumannBC TensorComputes/BCs/left/variable=u TensorComputes/BCs/left/boundary=left TensorComputes/BCs/right/type=TensorNeumannBC TensorComputes/BCs/right/variable=u TensorComputes/BCs/right/boundary=right'
+      cli_args = 'stencil=5 TensorComputes/Solve/bih/stencil_width=5 Domain/periodic_directions=Y TensorComputes/BCs/left/type=TensorNeumannBC TensorComputes/BCs/left/buffer=u TensorComputes/BCs/left/boundary=left TensorComputes/BCs/right/type=TensorNeumannBC TensorComputes/BCs/right/buffer=u TensorComputes/BCs/right/boundary=right'
       expect_err = 'supports periodic domains only in ImplicitFDSolver \(a 5-point biharmonic: use stencil_width = 3\)'
       detail = 'with a 5-point biharmonic operator on a non-periodic domain,'
     []

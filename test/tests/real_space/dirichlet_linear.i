@@ -30,13 +30,13 @@
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value = 1
     []
     [right]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value = 3
     []

@@ -17,7 +17,7 @@ registerMooseObject("MarlinApp", LBMBounceBack);
 InputParameters
 LBMBounceBack::validParams()
 {
-  InputParameters params = LBMBoundaryCondition::validParams();
+  InputParameters params = PopulationBC::validParams();
   params.addClassDescription("LBMBounceBack object");
   params.addRequiredParam<TensorInputBufferName>("f_old", "Old state distribution function");
   params.addParam<bool>(
@@ -36,125 +36,65 @@ LBMBounceBack::validParams()
 }
 
 LBMBounceBack::LBMBounceBack(const InputParameters & parameters)
-  : LBMBoundaryCondition(parameters),
+  : PopulationBC(parameters),
     _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
     _exclude_corners_x(getParam<bool>("exclude_corners_x")),
     _exclude_corners_y(getParam<bool>("exclude_corners_y")),
     _exclude_corners_z(getParam<bool>("exclude_corners_z"))
 {
-  _x_start = _exclude_corners_x ? 1 : 0;
-  _x_end = _exclude_corners_x ? _shape[0] - 1 : _shape[0];
-
-  _y_start = _exclude_corners_y ? 1 : 0;
-  _y_end = _exclude_corners_y ? _shape[1] - 1 : _shape[1];
-
-  _z_start = _exclude_corners_z ? 1 : 0;
-  _z_end = _exclude_corners_z ? _shape[2] - 1 : _shape[2];
-
-  // the incoming directions of the lower faces; the upper faces reuse them flipped
-  const auto cache = [&](DomainFace face, torch::Tensor & dirs, torch::Tensor & opposite)
+  // the cells along each axis that a face boundary bounces back (all of them, or all but the
+  // corners)
+  const std::array<bool, 3> exclude = {_exclude_corners_x, _exclude_corners_y, _exclude_corners_z};
+  for (const auto a : make_range(3))
   {
-    const auto in = _lattice.incoming(face);
-    dirs = in.dirs;
-    opposite = in.opposite;
-  };
-  cache(DomainFace::LEFT, _left_dirs, _left_opp_dirs);
-  cache(DomainFace::BOTTOM, _bottom_dirs, _bottom_opp_dirs);
-  cache(DomainFace::FRONT, _front_dirs, _front_opp_dirs);
+    _start[a] = exclude[a] ? 1 : 0;
+    _end[a] = exclude[a] ? _shape[a] - 1 : _shape[a];
+  }
 
-  if (_tensor_problem.solidMask().active())
-    maskBoundary();
-}
-
-void
-LBMBounceBack::leftBoundary()
-{
-  if (_left_dirs.numel() == 0)
-    return;
-  // select(0, 0) grabs the X=0 plane. slice() bounds the Y and Z corners.
-  auto u_face = _u_owned.select(0, 0).slice(0, _y_start, _y_end).slice(1, _z_start, _z_end);
-  auto f_old_face = _f_old_owned.select(0, 0).slice(0, _y_start, _y_end).slice(1, _z_start, _z_end);
-
-  // u[left] = f_old[right] for all Q simultaneously
-  u_face.index_copy_(-1, _left_dirs, f_old_face.index_select(-1, _left_opp_dirs));
-}
-
-void
-LBMBounceBack::rightBoundary()
-{
-  if (_left_dirs.numel() == 0)
-    return;
-  auto u_face =
-      _u_owned.select(0, _shape[0] - 1).slice(0, _y_start, _y_end).slice(1, _z_start, _z_end);
-  auto f_old_face =
-      _f_old_owned.select(0, _shape[0] - 1).slice(0, _y_start, _y_end).slice(1, _z_start, _z_end);
-
-  // u[right] = f_old[left] for all Q simultaneously
-  u_face.index_copy_(-1, _left_opp_dirs, f_old_face.index_select(-1, _left_dirs));
-}
-
-void
-LBMBounceBack::bottomBoundary()
-{
-  if (_bottom_dirs.numel() == 0)
-    return;
-  auto u_face = _u_owned.select(1, 0).slice(0, _x_start, _x_end).slice(1, _z_start, _z_end);
-  auto f_old_face = _f_old_owned.select(1, 0).slice(0, _x_start, _x_end).slice(1, _z_start, _z_end);
-
-  u_face.index_copy_(-1, _bottom_dirs, f_old_face.index_select(-1, _bottom_opp_dirs));
-}
-
-void
-LBMBounceBack::topBoundary()
-{
-  if (_bottom_dirs.numel() == 0)
-    return;
-  auto u_face =
-      _u_owned.select(1, _shape[1] - 1).slice(0, _x_start, _x_end).slice(1, _z_start, _z_end);
-  auto f_old_face =
-      _f_old_owned.select(1, _shape[1] - 1).slice(0, _x_start, _x_end).slice(1, _z_start, _z_end);
-
-  u_face.index_copy_(-1, _bottom_opp_dirs, f_old_face.index_select(-1, _bottom_dirs));
-}
-
-void
-LBMBounceBack::frontBoundary()
-{
-  if (_front_dirs.numel() == 0)
-    return;
-  auto u_face = _u_owned.select(2, 0).slice(0, _x_start, _x_end).slice(1, _y_start, _y_end);
-  auto f_old_face = _f_old_owned.select(2, 0).slice(0, _x_start, _x_end).slice(1, _y_start, _y_end);
-
-  u_face.index_copy_(-1, _front_dirs, f_old_face.index_select(-1, _front_opp_dirs));
-}
-
-void
-LBMBounceBack::backBoundary()
-{
-  if (_front_dirs.numel() == 0)
-    return;
-  auto u_face =
-      _u_owned.select(2, _shape[2] - 1).slice(0, _x_start, _x_end).slice(1, _y_start, _y_end);
-  auto f_old_face =
-      _f_old_owned.select(2, _shape[2] - 1).slice(0, _x_start, _x_end).slice(1, _y_start, _y_end);
-
-  u_face.index_copy_(-1, _front_opp_dirs, f_old_face.index_select(-1, _front_dirs));
-}
-
-void
-LBMBounceBack::wallBoundary()
-{
-  if (_lb_problem.getTotalSteps() == 0)
+  // the incoming directions at each face, and their opposites
+  for (const auto f : make_range(6u))
   {
-    _boundary_index = nonzeroIndex(
-        (ownedView(_binary_mesh).unsqueeze(-1).expand_as(_u_owned) == -1) & (_u_owned == 0));
+    const auto in = _lattice.incoming(static_cast<DomainFace>(f));
+    _face_dirs[f] = in.dirs;
+    _face_opposite[f] = in.opposite;
+  }
+}
+
+void
+LBMBounceBack::apply(DomainFace face)
+{
+  const auto f = static_cast<unsigned int>(face);
+  if (_face_dirs[f].numel() == 0)
+    return;
+
+  // the face's owned layer, without the excluded corners of the two axes along it
+  const int64_t d = faceAxis(face);
+  const int64_t a = d == 0 ? 1 : 0;
+  const int64_t b = d == 2 ? 1 : 2;
+  const auto i = faceIndex(face);
+  auto u_face = _u_owned.select(d, i).slice(0, _start[a], _end[a]).slice(1, _start[b], _end[b]);
+  auto f_old_face =
+      _f_old_owned.select(d, i).slice(0, _start[a], _end[a]).slice(1, _start[b], _end[b]);
+
+  // u[incoming] = f_old[opposite] for all Q simultaneously
+  u_face.index_copy_(-1, _face_dirs[f], f_old_face.index_select(-1, _face_opposite[f]));
+}
+
+void
+LBMBounceBack::applyWall()
+{
+  // the entries of the wall layer that streaming left empty (they came from a solid cell),
+  // indexed on the first step
+  if (_boundary_index.empty())
+  {
+    const auto wall = ownedView(wallLayer()).unsqueeze(-1).expand_as(_u_owned) == -1;
+    const auto idx = torch::nonzero(wall & (_u_owned == 0));
+    for (const auto d : make_range(idx.size(1)))
+      _boundary_index.emplace_back(idx.select(1, d).contiguous());
 
     // every bounced-back entry is read from the opposite direction
     _opposite_index = _boundary_index;
     _opposite_index[3] = _lattice._op.to(torch::kLong).index_select(0, _boundary_index[3].tensor());
-
-    // the media copy is not needed once the boundary entries are indexed
-    _binary_mesh = torch::Tensor();
   }
 
   // gather/scatter only the boundary entries
@@ -173,7 +113,7 @@ LBMBounceBack::computeBuffer()
 
   _f_old_owned = ownedView(_f_old[0]);
 
-  LBMBoundaryCondition::computeBuffer();
+  PopulationBC::computeBuffer();
 
   _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

@@ -104,64 +104,64 @@ output_interval = 20
   [BCs]
     [c_left]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = left
     []
     [c_right]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = right
     []
     [c_bottom]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = bottom
     []
     [c_top]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = top
     []
     [B_left]
       type = TensorNeumannBC
-      variable = B
+      buffer = B
       boundary = left
     []
     [B_right]
       type = TensorNeumannBC
-      variable = B
+      buffer = B
       boundary = right
     []
     [B_bottom]
       type = TensorNeumannBC
-      variable = B
+      buffer = B
       boundary = bottom
     []
     [B_top]
       type = TensorNeumannBC
-      variable = B
+      buffer = B
       boundary = top
     []
     [phi_left]
       type = TensorDirichletBC
-      variable = phi
+      buffer = phi
       boundary = left
       value = 0
     []
     [phi_right]
       type = TensorDirichletBC
-      variable = phi
+      buffer = phi
       boundary = right
       value_function = phi_right
     []
     [phi_bottom]
       type = TensorNeumannBC
-      variable = phi
+      buffer = phi
       boundary = bottom
     []
     [phi_top]
       type = TensorNeumannBC
-      variable = phi
+      buffer = phi
       boundary = top
     []
   []

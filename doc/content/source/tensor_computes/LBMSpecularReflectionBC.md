@@ -1,6 +1,6 @@
-# LBMSpecularReflectionBoundary
+# LBMSpecularReflectionBC
 
-!syntax description /TensorComputes/Boundary/LBMSpecularReflectionBoundary
+!syntax description /TensorComputes/BCs/LBMSpecularReflectionBC
 
 This compute object implements a combination of bounce-back and specular reflection boundary conditions for rarefied gas flows in Lattice Boltzmann simulations. It is designed for use with complex solid geometries defined through `binary_media` and is currently limited to D2Q9 stencils.
 
@@ -33,10 +33,10 @@ Each boundary node is classified by encoding the connectivity of its 9 D2Q9 neig
 
 ## Example Input File Syntax
 
-!listing examples/lbm/rarefied_gas/channel.i block=TensorComputes/Boundary/wall
+!listing examples/lbm/rarefied_gas/channel.i block=TensorComputes/BCs/wall
 
-!syntax parameters /TensorComputes/Boundary/LBMSpecularReflectionBoundary
+!syntax parameters /TensorComputes/BCs/LBMSpecularReflectionBC
 
-!syntax inputs /TensorComputes/Boundary/LBMSpecularReflectionBoundary
+!syntax inputs /TensorComputes/BCs/LBMSpecularReflectionBC
 
-!syntax children /TensorComputes/Boundary/LBMSpecularReflectionBoundary
+!syntax children /TensorComputes/BCs/LBMSpecularReflectionBC

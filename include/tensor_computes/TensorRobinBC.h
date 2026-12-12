@@ -8,18 +8,19 @@
 
 #pragma once
 
-#include "TensorBoundaryCondition.h"
+#include "GhostBC.h"
 #include "FunctionInterface.h"
 #include "RobinGhost.h"
+#include "BoundaryData.h"
 
 /**
  * General Robin boundary condition: a*u + b*du/dn = c on the given face,
  * where n is the outward normal. The ghost fill (fillGhostCells) and the implicit
  * solver's matrix entries share the ghost relation in RobinGhost.h, so the two cannot
  * drift apart.
- * c may vary along the face (c_function or c_buffer); a and b are constants.
+ * c may vary along the face (c_function or c_buffer, see BoundaryData); a and b are constants.
  */
-class TensorRobinBC : public TensorBoundaryCondition, public FunctionInterface
+class TensorRobinBC : public GhostBC, public FunctionInterface
 {
 public:
   static InputParameters validParams();
@@ -60,24 +61,10 @@ public:
   Real b() const { return _b; }
 
 protected:
-  /// c on this rank's face, shaped like a ghost slice (or a scalar tensor for a constant c)
-  torch::Tensor faceValue() const;
-
-  /// c_function at the face position and the tangential cell centers of the ghost slice
-  torch::Tensor functionFaceValue(Real t) const;
-
   /// Robin coefficients a and b of a*u + b*du/dn = c
   const Real _a;
   const Real _b;
 
-  /// constant c as a scalar tensor
-  const torch::Tensor _c_scalar;
-
-  /// c varying along the face, from a function or from a buffer's first owned layer at the face
-  const Function * const _c_function;
-  const torch::Tensor * const _c_buffer;
-
-  /// c_function on the face, cached for the time it was evaluated at
-  mutable torch::Tensor _c_function_face;
-  mutable Real _c_function_time;
+  /// c on the face: a constant, a function or a buffer
+  const BoundaryData _c;
 };

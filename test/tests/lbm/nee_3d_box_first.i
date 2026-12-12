@@ -95,7 +95,7 @@
       body_force_x = 0.0001
     []
   []
-  [Boundary]
+  [BCs]
     [left]
       type = LBMNonEquilibriumExtrapolation
       buffer = f

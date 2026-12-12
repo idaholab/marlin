@@ -26,13 +26,13 @@
   [BCs]
     [left]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = left
       flux = 0
     []
     [right]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = right
       flux = 0
     []

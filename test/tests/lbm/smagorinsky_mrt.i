@@ -104,7 +104,7 @@
       []
     []
   []
-  [Boundary]
+  [BCs]
     [top]
       type = LBMBounceBack
       buffer = f

@@ -8,27 +8,23 @@
 
 #pragma once
 
-#include "LBMBoundaryCondition.h"
+#include "PopulationBC.h"
 
 /**
  * Convective outflow boundary condition for lattice Boltzmann method.
  */
-class LBMConvectiveOutflow : public LBMBoundaryCondition
+class LBMConvectiveOutflow : public PopulationBC
 {
 public:
   static InputParameters validParams();
 
   LBMConvectiveOutflow(const InputParameters & parameters);
 
-  void topBoundary() override;
-  void bottomBoundary() override;
-  void leftBoundary() override;
-  void rightBoundary() override;
-  void frontBoundary() override;
-  void backBoundary() override;
   void computeBuffer() override;
 
 protected:
+  void apply(DomainFace face) override;
+
   void applyConvectiveOutflow(int dim, int64_t b_idx, int64_t n_idx);
   void precomputeConvectionVelocity();
 

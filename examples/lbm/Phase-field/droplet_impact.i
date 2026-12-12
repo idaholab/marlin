@@ -289,7 +289,7 @@ D = 5
   []
 []
 
-[TensorComputes/Boundary]
+[TensorComputes/BCs]
   # Bounce back on both top and bottom
   [top_fluid]
     type = LBMBounceBack

@@ -20,10 +20,6 @@ public:
 
   LatticeBoltzmannProblem(const InputParameters & parameters);
 
-  void addTensorBoundaryCondition(const std::string & compute_name,
-                                  const std::string & name,
-                                  InputParameters & parameters);
-
   // setup stuff
   void init() override;
 
@@ -53,9 +49,6 @@ protected:
   ///
   std::vector<int64_t> _owned_shape;
   std::vector<int64_t> _owned_shape_q;
-
-  /// bc objects
-  TensorComputeList _bcs;
 
   /// computes run every substep: the solver's root compute if there is a solver, else all computes
   TensorComputeList _substep_computes;

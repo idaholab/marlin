@@ -18,7 +18,7 @@ registerMooseObject("MarlinApp", LBMConvectiveOutflow);
 InputParameters
 LBMConvectiveOutflow::validParams()
 {
-  InputParameters params = LBMBoundaryCondition::validParams();
+  InputParameters params = PopulationBC::validParams();
   params.addClassDescription(
       "Convective outflow boundary condition. Applies df/dt + U_c * df/dn = 0 "
       "at the boundary, discretized as "
@@ -38,13 +38,15 @@ LBMConvectiveOutflow::validParams()
 }
 
 LBMConvectiveOutflow::LBMConvectiveOutflow(const InputParameters & parameters)
-  : LBMBoundaryCondition(parameters),
+  : PopulationBC(parameters),
     _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
     _auto_velocity(getParam<std::string>("convection_velocity") == "auto"),
     _uc_value(_auto_velocity
                   ? 0.0
                   : _lb_problem.getConstant<Real>(getParam<std::string>("convection_velocity")))
 {
+  if (!isFace())
+    paramError("boundary", "LBMConvectiveOutflow applies to domain faces only.");
 }
 
 void
@@ -54,46 +56,12 @@ LBMConvectiveOutflow::precomputeConvectionVelocity()
   Real local_count = 0.0;
 
   // Only boundary-owning ranks contribute to the sum
-  const uint8_t bit = (1 << static_cast<int>(_boundary));
-  if (_boundary_rank & bit)
+  if (isFace() && _domain.ownsFace(face()))
   {
-    int dim = -1, normal_component = -1;
-    int64_t n_idx = -1;
-    switch (_boundary)
-    {
-      case Boundary::left:
-        dim = 0;
-        n_idx = 1;
-        normal_component = 0;
-        break;
-      case Boundary::right:
-        dim = 0;
-        n_idx = _shape[0] - 2;
-        normal_component = 0;
-        break;
-      case Boundary::bottom:
-        dim = 1;
-        n_idx = 1;
-        normal_component = 1;
-        break;
-      case Boundary::top:
-        dim = 1;
-        n_idx = _shape[1] - 2;
-        normal_component = 1;
-        break;
-      case Boundary::front:
-        dim = 2;
-        n_idx = 1;
-        normal_component = 2;
-        break;
-      case Boundary::back:
-        dim = 2;
-        n_idx = _shape[2] - 2;
-        normal_component = 2;
-        break;
-      default:
-        mooseError("Unsupported boundary for convective outflow auto velocity");
-    }
+    // the interior neighbor layer of the face, along its axis
+    const int dim = faceAxis(face());
+    const int64_t n_idx = inwardIndex(face(), 1);
+    const int normal_component = dim;
 
     auto f_neighbor = _u_owned.select(dim, n_idx).unsqueeze(dim);
     auto rho = f_neighbor.sum(-1, /*keepdim=*/true);
@@ -149,45 +117,10 @@ LBMConvectiveOutflow::applyConvectiveOutflow(int dim, int64_t b_idx, int64_t n_i
 }
 
 void
-LBMConvectiveOutflow::leftBoundary()
+LBMConvectiveOutflow::apply(DomainFace face)
 {
-  // x = 0; interior neighbor at x = 1
-  applyConvectiveOutflow(0, 0, 1);
-}
-
-void
-LBMConvectiveOutflow::rightBoundary()
-{
-  // x = Nx-1; interior neighbor at Nx-2
-  applyConvectiveOutflow(0, _shape[0] - 1, _shape[0] - 2);
-}
-
-void
-LBMConvectiveOutflow::bottomBoundary()
-{
-  // y = 0; interior neighbor at y = 1
-  applyConvectiveOutflow(1, 0, 1);
-}
-
-void
-LBMConvectiveOutflow::topBoundary()
-{
-  // y = Ny-1; interior neighbor at Ny-2
-  applyConvectiveOutflow(1, _shape[1] - 1, _shape[1] - 2);
-}
-
-void
-LBMConvectiveOutflow::frontBoundary()
-{
-  // z = 0; interior neighbor at z = 1
-  applyConvectiveOutflow(2, 0, 1);
-}
-
-void
-LBMConvectiveOutflow::backBoundary()
-{
-  // z = Nz-1; interior neighbor at Nz-2
-  applyConvectiveOutflow(2, _shape[2] - 1, _shape[2] - 2);
+  // the face's layer and its interior neighbor
+  applyConvectiveOutflow(faceAxis(face), faceIndex(face), inwardIndex(face, 1));
 }
 
 void
@@ -205,6 +138,6 @@ LBMConvectiveOutflow::computeBuffer()
   if (_auto_velocity)
     precomputeConvectionVelocity();
 
-  LBMBoundaryCondition::computeBuffer();
+  PopulationBC::computeBuffer();
   _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

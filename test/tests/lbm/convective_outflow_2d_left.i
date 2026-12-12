@@ -92,7 +92,7 @@
       rho = density
     []
   []
-  [Boundary]
+  [BCs]
     [right]
       type = LBMNonEquilibriumExtrapolation
       buffer = f

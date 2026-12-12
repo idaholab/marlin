@@ -113,7 +113,7 @@
       velocity = u
     []
   []
-  [Boundary]
+  [BCs]
     [wall]
       type = LBMBounceBack
       buffer = f
@@ -121,7 +121,7 @@
       boundary = wall
     []
     [left]
-      type = LBMFixedFirstOrderBC
+      type = LBMZouHeVelocityBC
       buffer=f
       f=f
       value='Ux'

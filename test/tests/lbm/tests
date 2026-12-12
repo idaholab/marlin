@@ -102,7 +102,7 @@
     input = dirichlet_box.i
     csvdiff = dirichlet_box.csv
     requirement = 'The system shall be able to apply Dirichlet boundary conditions.'
-    design = 'LBMDirichletBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -113,7 +113,7 @@
     input = dirichlet_wall.i
     csvdiff = dirichlet_wall.csv
     requirement = 'The system shall be able to apply Dirichlet boundary conditions on the walls.'
-    design = 'LBMDirichletBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -124,7 +124,7 @@
     input = dirichlet_regional.i
     csvdiff = dirichlet_regional.csv
     requirement = 'The system shall be able to apply Dirichlet boundary conditions on the walls defined by region id.'
-    design = 'LBMDirichletBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -135,7 +135,7 @@
     input = neumann_box.i
     csvdiff = neumann_box.csv
     requirement = 'The system shall be able to apply Neumann boundary conditions.'
-    design = 'LBMNeumannBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -146,7 +146,7 @@
     input = neumann_wall.i
     csvdiff = neumann_wall.csv
     requirement = 'The system shall be able to apply Neumann boundary conditions on the walls.'
-    design = 'LBMNeumannBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -157,7 +157,7 @@
     input = neumann_regional.i
     csvdiff = neumann_regional.csv
     requirement = 'The system shall be able to apply Neumann boundary conditions on the walls defined by region id.'
-    design = 'LBMNeumannBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -179,7 +179,7 @@
     input = vertical_density_bcs.i
     csvdiff = vertical_density_bcs.csv
     requirement = 'The system shall be able to apply microscopic density BC at every face.'
-    design = 'LBMFixedZerothOrderBC.md'
+    design = 'LBMZouHeBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -190,7 +190,7 @@
     input = vertical_velocity_bcs.i
     csvdiff = vertical_velocity_bcs.csv
     requirement = 'The system shall be able to apply microscopic velocity BC at every face.'
-    design = 'LBMFixedFirstOrderBC.md'
+    design = 'LBMZouHeBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -201,7 +201,7 @@
     input = horizontal_mixed_bcs_d2q9.i
     csvdiff = horizontal_mixed_bcs_d2q9.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and velocity BC.'
-    design = 'LBMFixedFirstOrderBC.md LBMFixedZerothOrderBC.md'
+    design = 'LBMZouHeBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -212,7 +212,7 @@
     input = horizontal_mixed_bcs_d2q9_reverse.i
     csvdiff = horizontal_mixed_bcs_d2q9_reverse.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and zero gradient BC.'
-    design = 'LBMFixedZerothOrderBC.md LBMMicroscopicZeroGradientBC'
+    design = 'LBMZouHeBC.md LBMMicroscopicZeroGradientBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -223,7 +223,7 @@
     input = mixed_bcs_d3q19.i
     csvdiff = mixed_bcs_d3q19.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and velocity BC for D3Q19 stencil.'
-    design = 'LBMFixedFirstOrderBC.md LBMFixedZerothOrderBC.md LBMD3Q19.md'
+    design = 'LBMZouHeBC.md LBMD3Q19.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -234,7 +234,7 @@
     input = mixed_bcs_d3q19_reverse.i
     csvdiff = mixed_bcs_d3q19_reverse.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and velocity BC for D3Q19 stencil.'
-    design = 'LBMFixedFirstOrderBC.md LBMFixedZerothOrderBC.md LBMD3Q19.md'
+    design = 'LBMZouHeBC.md LBMD3Q19.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -245,7 +245,7 @@
     input = mixed_bcs_d3q27.i
     csvdiff = mixed_bcs_d3q27.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and velocity BC for D3Q27 stencil.'
-    design = 'LBMFixedFirstOrderBC.md LBMFixedZerothOrderBC.md LBMD3Q27.md'
+    design = 'LBMZouHeBC.md LBMD3Q27.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -256,11 +256,22 @@
     input = mixed_bcs_d3q27_reverse.i
     csvdiff = mixed_bcs_d3q27_reverse.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and velocity BC for D3Q27 stencil.'
-    design = 'LBMFixedFirstOrderBC.md LBMFixedZerothOrderBC.md LBMD3Q27.md'
+    design = 'LBMZouHeBC.md LBMD3Q27.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
     min_slots = 3 # 356 MB per slot observed during https://civet.inl.gov/job/4323122/ during step Test cuda. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
+  []
+  [zou_he_rest_d3q19]
+    type = CSVDiff
+    input = zou_he_rest_d3q19.i
+    csvdiff = zou_he_rest_d3q19.csv
+    requirement = 'The system shall keep a D3Q19 fluid at rest with Zou-He density and velocity boundary conditions on the bottom, top, front and back faces.'
+    design = 'LBMZouHeBC.md LBMD3Q19.md'
+    compute_devices = 'cpu cuda mps xpu'
+    min_parallel = 1
+    max_parallel = 4
+    min_slots = 3
   []
   [smagorinsky_mrt]
     type = CSVDiff
@@ -444,7 +455,7 @@
     input = rarefied_gas.i
     csvdiff = rarefied_gas.csv
     requirement = 'The system shall be able to solve high Knudsen number gas transport in nano channels.'
-    design = 'LBMSpecularReflectionBoundary.md'
+    design = 'LBMSpecularReflectionBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4

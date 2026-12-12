@@ -56,13 +56,13 @@ steps = 100
     # far boundaries, approximating the infinite medium
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value = 0
     []
     [right]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value = 0
     []

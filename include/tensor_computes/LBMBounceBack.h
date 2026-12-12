@@ -8,28 +8,24 @@
 
 #pragma once
 
-#include "LBMBoundaryCondition.h"
+#include "PopulationBC.h"
 
 /**
  * LBMBounceBack object
  */
-class LBMBounceBack : public LBMBoundaryCondition
+class LBMBounceBack : public PopulationBC
 {
 public:
   static InputParameters validParams();
 
   LBMBounceBack(const InputParameters & parameters);
 
-  void topBoundary() override;
-  void bottomBoundary() override;
-  void leftBoundary() override;
-  void rightBoundary() override;
-  void frontBoundary() override;
-  void backBoundary() override;
-  void wallBoundary() override;
   void computeBuffer() override;
 
 protected:
+  void apply(DomainFace face) override;
+  void applyWall() override;
+
   const std::vector<torch::Tensor> & _f_old;
   torch::Tensor _f_old_owned;
 
@@ -38,16 +34,13 @@ protected:
   const bool _exclude_corners_y;
   const bool _exclude_corners_z;
 
-  // Replaced heavy index tensors with zero-cost slice bounds
-  int64_t _x_start, _x_end;
-  int64_t _y_start, _y_end;
-  int64_t _z_start, _z_end;
+  /// the cells [start, end) along each axis that a face boundary bounces back
+  std::array<int64_t, 3> _start, _end;
 
-  // Precomputed direction indices for O(1) vectorized assignments
-  torch::Tensor _left_dirs, _left_opp_dirs;
-  torch::Tensor _bottom_dirs, _bottom_opp_dirs;
-  torch::Tensor _front_dirs, _front_opp_dirs;
+  /// the incoming directions at each face (by DomainFace), and their opposites
+  std::array<torch::Tensor, 6> _face_dirs, _face_opposite;
 
-  /// wall bounce-back source entries: _boundary_index with the direction replaced by its opposite
-  std::vector<torch::indexing::TensorIndex> _opposite_index;
+  /// index columns (x, y, z, q) of the wall entries bounced back, built on the first step, and
+  /// the entries they are read from (the direction replaced by its opposite)
+  std::vector<torch::indexing::TensorIndex> _boundary_index, _opposite_index;
 };

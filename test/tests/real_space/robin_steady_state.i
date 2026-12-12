@@ -50,14 +50,14 @@
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value = 1
     []
     [right]
       # alpha*u + du/dn = alpha*h0, with alpha = 2, h0 = 1.5.
       type = TensorRobinBC
-      variable = u
+      buffer = u
       boundary = right
       a = 2
       b = 1

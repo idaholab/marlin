@@ -315,7 +315,7 @@ Gx = 2.53e-07 #  '${uc} * (${mu_l}  + ${mu_g}) / (${h}^2)'
   []
 []
 
-[TensorComputes/Boundary]
+[TensorComputes/BCs]
   [top_fluid]
     type = LBMBounceBack
     buffer = f
@@ -356,7 +356,6 @@ Gx = 2.53e-07 #  '${uc} * (${mu_l}  + ${mu_g}) / (${h}^2)'
   scalar_constant_names = 'tau_h D sigma'
   scalar_constant_values = '${tau_h} ${D} ${sigma}'
   residual_tensor = speed
-  log_
 []
 
 [Executioner]

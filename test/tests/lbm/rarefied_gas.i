@@ -131,9 +131,9 @@
       velocity = velocity
     []
   []
-  [Boundary]
+  [BCs]
     [wall]
-      type = LBMSpecularReflectionBoundary
+      type = LBMSpecularReflectionBC
       buffer = f
       f_old = fpc
       local_Knudsen_number = Kn

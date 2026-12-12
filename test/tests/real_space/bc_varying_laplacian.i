@@ -54,25 +54,25 @@
     [left]
       # evaluated at the face position x = 0, where it is y
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value_function = u_func
     []
     [right]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value_buffer = right_value
     []
     [bottom]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = bottom
       flux_buffer = bottom_flux
     []
     [top]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = top
       flux_function = top_flux
     []

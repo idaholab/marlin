@@ -8,27 +8,23 @@
 
 #pragma once
 
-#include "LBMBoundaryCondition.h"
+#include "PopulationBC.h"
 
 /**
  * Non-equilibrium extrapolation boundary condition (Guo et al., 2002)
  */
-class LBMNonEquilibriumExtrapolation : public LBMBoundaryCondition
+class LBMNonEquilibriumExtrapolation : public PopulationBC
 {
 public:
   static InputParameters validParams();
 
   LBMNonEquilibriumExtrapolation(const InputParameters & parameters);
 
-  void topBoundary() override;
-  void bottomBoundary() override;
-  void leftBoundary() override;
-  void rightBoundary() override;
-  void frontBoundary() override;
-  void backBoundary() override;
   void computeBuffer() override;
 
 protected:
+  void apply(DomainFace face) override;
+
   torch::Tensor computeDensitySlice(const torch::Tensor & f_slice) const;
   torch::Tensor computeVelocitySlice(const torch::Tensor & f_slice,
                                      const torch::Tensor & rho_slice) const;

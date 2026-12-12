@@ -66,42 +66,42 @@ output_interval = 20
   [BCs]
     [c_left]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = left
     []
     [c_right]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = right
     []
     [c_bottom]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = bottom
     []
     [c_top]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = top
     []
     [mu_left]
       type = TensorNeumannBC
-      variable = mu
+      buffer = mu
       boundary = left
     []
     [mu_right]
       type = TensorNeumannBC
-      variable = mu
+      buffer = mu
       boundary = right
     []
     [mu_bottom]
       type = TensorNeumannBC
-      variable = mu
+      buffer = mu
       boundary = bottom
     []
     [mu_top]
       type = TensorNeumannBC
-      variable = mu
+      buffer = mu
       boundary = top
     []
   []

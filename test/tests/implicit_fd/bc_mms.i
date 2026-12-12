@@ -110,13 +110,13 @@ rb = 1
     active = 'left right bottom top'
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value_function = u_exact
     []
     [right]
       type = TensorRobinBC
-      variable = u
+      buffer = u
       boundary = right
       a = ${ra}
       b = ${rb}
@@ -125,7 +125,7 @@ rb = 1
     # the Robin c from a buffer instead (active = 'left right_buffer bottom top'), steady only
     [right_buffer]
       type = TensorRobinBC
-      variable = u
+      buffer = u
       boundary = right
       a = ${ra}
       b = ${rb}
@@ -133,13 +133,13 @@ rb = 1
     []
     [bottom]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = bottom
       flux_buffer = bottom_flux
     []
     [top]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = top
       flux_function = top_flux
     []
@@ -147,7 +147,7 @@ rb = 1
     # value is the one its compute wrote at the start of the time step, at t
     [top_buffer]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = top
       flux_buffer = top_flux
     []

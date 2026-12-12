@@ -209,7 +209,7 @@
   []
 
   #### Boundary ####
-  [Boundary]
+  [BCs]
     ##### for fluid
     [wall]
       type = LBMBounceBack
@@ -227,7 +227,7 @@
       rho = T
       gradient = 0.001
       region_id = 3
-      boundary = regional
+      boundary = region
     []
     [walls]
       type = LBMDirichletBC
@@ -238,7 +238,7 @@
       rho = T
       value = 1.0
       region_id = 2
-      boundary = regional
+      boundary = region
     []
   []
 []

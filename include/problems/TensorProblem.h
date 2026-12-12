@@ -33,7 +33,8 @@
 
 class UniformTensorMesh;
 class TensorOperatorBase;
-class TensorBoundaryCondition;
+class GhostBC;
+class PopulationBC;
 class Lattice;
 class TensorOutput;
 class TensorSolver;
@@ -185,7 +186,7 @@ public:
   const SolidMask & solidMask() const { return _solid_mask; }
 
   /// the boundary condition of buffer_name on a face (null if none)
-  const TensorBoundaryCondition * getBoundaryCondition(const std::string & buffer_name,
+  const GhostBC * getBoundaryCondition(const std::string & buffer_name,
                                                        unsigned int face) const
   {
     const auto it = _bcs.find({buffer_name, face});
@@ -319,7 +320,10 @@ protected:
   TensorComputeList _pps;
 
   /// boundary conditions on non-periodic real-space domain faces, by (buffer, face)
-  std::map<std::pair<std::string, unsigned int>, std::shared_ptr<TensorBoundaryCondition>> _bcs;
+  std::map<std::pair<std::string, unsigned int>, std::shared_ptr<GhostBC>> _bcs;
+
+  /// lattice Boltzmann boundary conditions, in input order (run after streaming)
+  std::vector<std::shared_ptr<PopulationBC>> _population_bcs;
 
   std::vector<std::shared_ptr<TensorOutput>> _outputs;
 

@@ -89,32 +89,32 @@ ny = 100
   [BCs]
     [c_left]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = left
     []
     [c_right]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = right
     []
     [g_left]
       type = TensorNeumannBC
-      variable = g
+      buffer = g
       boundary = left
     []
     [g_right]
       type = TensorNeumannBC
-      variable = g
+      buffer = g
       boundary = right
     []
     [eta_left]
       type = TensorNeumannBC
-      variable = eta
+      buffer = eta
       boundary = left
     []
     [eta_right]
       type = TensorNeumannBC
-      variable = eta
+      buffer = eta
       boundary = right
     []
   []

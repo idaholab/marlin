@@ -258,7 +258,7 @@
     []
   []
 
-  [Boundary]
+  [BCs]
     [wall1]
       type = LBMBounceBack
       buffer = f1

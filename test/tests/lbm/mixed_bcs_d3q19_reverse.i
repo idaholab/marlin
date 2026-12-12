@@ -72,16 +72,16 @@
       body_force_x = 0.0001
     []
   []
-  [Boundary]
+  [BCs]
     [right]
-      type = LBMFixedZerothOrderBC
+      type = LBMZouHeDensityBC
       buffer = f
       f = f
       value = 1.11
       boundary = right
     []
     [left]
-      type = LBMFixedFirstOrderBC
+      type = LBMZouHeVelocityBC
       buffer = f
       f = f
       value = 0.0001

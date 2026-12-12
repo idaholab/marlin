@@ -1,5 +1,5 @@
 #### Boundary ####
-[Boundary]
+[BCs]
   ##### for fluid
   [top]
     type = LBMBounceBack
@@ -17,7 +17,7 @@
 
   ##### for temperature
   [temperature_g_top]
-    type = LBMFixedZerothOrderBC
+    type = LBMZouHeDensityBC
     buffer = g
     f = g
     value = T_C
@@ -25,7 +25,7 @@
   []
 
   [temperature_g_bottom]
-    type = LBMFixedZerothOrderBC
+    type = LBMZouHeDensityBC
     buffer = g
     f = g
     value = T_H

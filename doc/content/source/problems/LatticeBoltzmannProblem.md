@@ -39,7 +39,7 @@ When using `binary_media`, boundary conditions must be specified for TWO distinc
     []
   []
 
-  [Boundary]
+  [BCs]
     # Domain edge boundary (top wall of domain)
     [top]
       type = LBMBounceBack

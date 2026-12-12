@@ -69,7 +69,7 @@
       f = f
     []
   []
-  [Boundary]
+  [BCs]
     [left]
       type = LBMDirichletBC
       buffer = f

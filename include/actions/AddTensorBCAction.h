@@ -13,9 +13,8 @@
 class TensorProblem;
 
 /**
- * Adds a TensorBoundaryCondition object from a [TensorComputes][BCs] block.
- * Distinct from AddLBMBCAction, which handles the pre-existing, LBM-only
- * [TensorComputes][Boundary] block and is unaffected by this action.
+ * Adds a boundary condition from a [TensorComputes/BCs] block: a ghost-cell
+ * GhostBC or a lattice Boltzmann PopulationBC.
  */
 class AddTensorBCAction : public MooseObjectAction
 {

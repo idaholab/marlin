@@ -39,12 +39,12 @@ u_ic = 'exp(cos(pi*x/16))*sin(2*pi*y/8)'
   [BCs]
     [left]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = left
     []
     [right]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = right
     []
   []

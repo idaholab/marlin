@@ -34,25 +34,25 @@
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value = 1
     []
     [right]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value = 3
     []
     [bottom]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = bottom
       flux = 0
     []
     [top]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = top
       flux = 0
     []

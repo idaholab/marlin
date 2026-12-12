@@ -96,19 +96,19 @@ D_jump_ymin = -1
     active = 'left right bottom top'
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value_function = u_exact
     []
     [right]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value_function = u_exact
     []
     [right_robin]
       type = TensorRobinBC
-      variable = u
+      buffer = u
       boundary = right
       a = 1
       b = 0.5
@@ -116,13 +116,13 @@ D_jump_ymin = -1
     []
     [bottom]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = bottom
       flux_function = bottom_flux
     []
     [top]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = top
       flux_function = top_flux
     []

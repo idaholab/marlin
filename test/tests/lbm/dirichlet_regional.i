@@ -73,7 +73,7 @@
       f = f
     []
   []
-  [Boundary]
+  [BCs]
     [regional]
       type = LBMDirichletBC
       buffer = f
@@ -83,7 +83,7 @@
       rho = T
       value = 1.1
       region_id = 2
-      boundary = regional
+      boundary = region
     []
   []
 []

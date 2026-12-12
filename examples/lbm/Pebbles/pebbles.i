@@ -233,10 +233,10 @@
   []
 
   #### Boundary ####
-  [Boundary]
+  [BCs]
     ##### for fluid
     [inlet]
-      type = LBMFixedFirstOrderBC
+      type = LBMZouHeVelocityBC
       buffer = f
       f = f
       value = u0
@@ -284,7 +284,7 @@
 
     ##### for temperature
     [t_inlet]
-      type = LBMFixedZerothOrderBC
+      type = LBMZouHeDensityBC
       buffer = g
       f = g
       value = T_C

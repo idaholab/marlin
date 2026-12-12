@@ -103,7 +103,7 @@
       velocity = velocity
     []
   []
-  [Boundary]
+  [BCs]
     [top]
       type = LBMBounceBack
       buffer = f

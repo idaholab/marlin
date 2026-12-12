@@ -109,44 +109,44 @@ x_f = '${fparse t + d1 / 2}'
   [BCs]
     [plate_v]
       type = TensorDirichletBC
-      variable = phi
+      buffer = phi
       boundary = left
       value = ${V}
     []
     [plate_0]
       type = TensorDirichletBC
-      variable = phi
+      buffer = phi
       boundary = right
       value = 0
     []
     [bottom]
       type = TensorNeumannBC
-      variable = phi
+      buffer = phi
       boundary = bottom
     []
     [top]
       type = TensorNeumannBC
-      variable = phi
+      buffer = phi
       boundary = top
     []
     [psi_left]
       type = TensorNeumannBC
-      variable = psi
+      buffer = psi
       boundary = left
     []
     [psi_right]
       type = TensorNeumannBC
-      variable = psi
+      buffer = psi
       boundary = right
     []
     [psi_bottom]
       type = TensorNeumannBC
-      variable = psi
+      buffer = psi
       boundary = bottom
     []
     [psi_top]
       type = TensorNeumannBC
-      variable = psi
+      buffer = psi
       boundary = top
     []
   []

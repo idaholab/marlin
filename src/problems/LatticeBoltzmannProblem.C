@@ -10,12 +10,11 @@
 #include "Lattice.h"
 
 #include "TensorSolver.h"
-#include "TensorOperatorBase.h"
+#include "PopulationBC.h"
 #include "TensorOutput.h"
 #include "DomainAction.h"
 
 #include "MarlinUtils.h"
-#include "DependencyResolverInterface.h"
 
 #include "Executioner.h"
 
@@ -45,7 +44,7 @@ LatticeBoltzmannProblem::LatticeBoltzmannProblem(const InputParameters & paramet
     _log_interval(getParam<unsigned int>("log_interval")),
     _tolerance(getParam<Real>("tolerance"))
 {
-  // LBM handles non-periodic domain faces with its own [TensorComputes/Boundary] objects
+  // LBM handles non-periodic domain faces with its own boundary conditions in [TensorComputes/BCs]
   if (_domain.isRealSpaceMode())
     for (const auto d : make_range(_domain.getDim()))
       if (!_domain.getPeriodicDirections()[d])
@@ -72,8 +71,9 @@ LatticeBoltzmannProblem::init()
 {
   TensorProblem::init();
 
-  // dependency resolution of boundary conditions
-  DependencyResolverInterface::sort(_bcs);
+  // the boundary conditions run in input order; their solid-mask setup needs the attached mask
+  for (auto & bc : _population_bcs)
+    bc->initialize();
 
   // with a solver, its root compute (usually a ComputeGroup) already contains the computes it
   // needs, so running all of _computes as well would execute each of them twice per substep
@@ -126,7 +126,7 @@ LatticeBoltzmannProblem::execute(const ExecFlagType & exec_type)
         runCompute(*_solver);
 
       // run bcs
-      for (auto & bc : _bcs)
+      for (auto & bc : _population_bcs)
         runCompute(*bc);
 
       // run computes
@@ -197,12 +197,4 @@ LatticeBoltzmannProblem::latticeAdded()
 {
   // Q, the trailing axis of the distribution buffers (read by the computes' constructors)
   _owned_shape_q.push_back(getLattice()._q);
-}
-
-void
-LatticeBoltzmannProblem::addTensorBoundaryCondition(const std::string & compute_type,
-                                                    const std::string & name,
-                                                    InputParameters & parameters)
-{
-  addTensorCompute(compute_type, name, parameters, _bcs);
 }

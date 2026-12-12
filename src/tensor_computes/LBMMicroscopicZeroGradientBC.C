@@ -17,56 +17,24 @@ registerMooseObject("MarlinApp", LBMMicroscopicZeroGradientBC);
 InputParameters
 LBMMicroscopicZeroGradientBC::validParams()
 {
-  InputParameters params = LBMBoundaryCondition::validParams();
+  InputParameters params = PopulationBC::validParams();
   params.addClassDescription("LBMMicroscopicZeroGradientBC object");
   return params;
 }
 
 LBMMicroscopicZeroGradientBC::LBMMicroscopicZeroGradientBC(const InputParameters & parameters)
-  : LBMBoundaryCondition(parameters)
+  : PopulationBC(parameters)
 {
 }
 
 void
-LBMMicroscopicZeroGradientBC::leftBoundary()
+LBMMicroscopicZeroGradientBC::apply(DomainFace face)
 {
-  _u_owned.index_put_({0, Slice(), Slice(), Slice()},
-                      _u_owned.index({1, Slice(), Slice(), Slice()}));
-}
-
-void
-LBMMicroscopicZeroGradientBC::rightBoundary()
-{
-  _u_owned.index_put_({_shape[0] - 1, Slice(), Slice(), Slice()},
-                      _u_owned.index({_shape[0] - 2, Slice(), Slice(), Slice()}));
-}
-
-void
-LBMMicroscopicZeroGradientBC::bottomBoundary()
-{
-  _u_owned.index_put_({Slice(), 0, Slice(), Slice()},
-                      _u_owned.index({Slice(), 1, Slice(), Slice()}));
-}
-
-void
-LBMMicroscopicZeroGradientBC::topBoundary()
-{
-  _u_owned.index_put_({Slice(), _shape[1] - 1, Slice(), Slice()},
-                      _u_owned.index({Slice(), _shape[1] - 2, Slice(), Slice()}));
-}
-
-void
-LBMMicroscopicZeroGradientBC::frontBoundary()
-{
-  _u_owned.index_put_({Slice(), Slice(), 0, Slice()},
-                      _u_owned.index({Slice(), Slice(), 1, Slice()}));
-}
-
-void
-LBMMicroscopicZeroGradientBC::backBoundary()
-{
-  _u_owned.index_put_({Slice(), Slice(), _shape[2] - 1, Slice()},
-                      _u_owned.index({Slice(), Slice(), _shape[2] - 2, Slice()}));
+  // copy the interior neighbor layer onto the face's layer
+  std::vector<TensorIndex> to(4, Slice()), from(4, Slice());
+  to[faceAxis(face)] = faceIndex(face);
+  from[faceAxis(face)] = inwardIndex(face, 1);
+  _u_owned.index_put_(to, _u_owned.index(from));
 }
 
 void
@@ -75,6 +43,6 @@ LBMMicroscopicZeroGradientBC::computeBuffer()
   // the stream replaces the storage of f each substep
   _u_owned = ownedView(_u);
 
-  LBMBoundaryCondition::computeBuffer();
+  PopulationBC::computeBuffer();
   _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

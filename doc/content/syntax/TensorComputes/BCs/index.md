@@ -1,10 +1,20 @@
 # BCs System
 
-This system is used to specify generic, non-LBM boundary conditions for the real-space
-finite-difference solve path (as opposed to the LBM-specific lattice boundary conditions
-under the [Boundary](syntax/TensorComputes/Boundary/index.md) system).
+This system holds every boundary condition. Each one names the buffer it acts on with
+`buffer` and its face with `boundary`. There are two kinds:
 
-## Overview
+- the ghost-cell boundary conditions (`TensorRobinBC`, `TensorDirichletBC`,
+  `TensorNeumannBC`, derived from `GhostBC`) fill the ghost cells of a buffer on a face of a
+  non-periodic axis, for the finite-difference computes and solvers;
+- the population boundary conditions (`LBMBounceBack`, `LBMDirichletBC`, ..., derived from
+  `PopulationBC`) rewrite the lattice Boltzmann distributions of a buffer on a face, on the
+  solid walls of the binary media (`boundary = wall`), or on a region of it
+  (`boundary = region`), after streaming. They run in the order of the input file.
+
+Both kinds share the `boundary` parameter (`TensorBC`); a ghost-cell boundary condition takes a
+face only.
+
+## Ghost-cell boundary conditions
 
 Each object fills the ghost cells of one buffer on one face (`left`, `right`, `bottom`,
 `top`, `back`, `front`) of a non-periodic axis, before any compute that reads the ghost
@@ -31,7 +41,7 @@ presets) is a constant, or varies along the face, given by at most one of
   [ImplicitFDSolver.md], whose explicit computes run at the start of the time step, they lag
   the new time by one time step, unless its `nonlinear_solve` is on: its explicit computes then
   run at every iterate and at the new time, and the values are those at the iterate. A buffer that no compute or initial condition writes is
-  an error. The compute runs before any compute that reads the variable with ghost cells.
+  an error. The compute runs before any compute that reads the buffer with ghost cells.
 
 A stencil reaching $L$ cells across the face (e.g. two for the 5-point Laplacian) needs $L$ ghost
 layers. Ghost layer $l = 0, \dots, L-1$ is filled from the same condition applied to it and its

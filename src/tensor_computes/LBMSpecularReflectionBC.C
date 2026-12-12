@@ -6,8 +6,8 @@
 /*                        ALL RIGHTS RESERVED                         */
 /**********************************************************************/
 
-#include "LBMSpecularReflectionBoundary.h"
-#include "LBMBoundaryCondition.h"
+#include "LBMSpecularReflectionBC.h"
+#include "PopulationBC.h"
 #include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
@@ -15,7 +15,7 @@
 
 using namespace torch::indexing;
 
-registerMooseObject("MarlinApp", LBMSpecularReflectionBoundary);
+registerMooseObject("MarlinApp", LBMSpecularReflectionBC);
 
 namespace
 {
@@ -93,9 +93,9 @@ constexpr int D2Q9_TO_ENCODE_ORDER[9] = {7, 3, 6, 4, 0, 2, 8, 1, 5};
 } // anonymous namespace
 
 InputParameters
-LBMSpecularReflectionBoundary::validParams()
+LBMSpecularReflectionBC::validParams()
 {
-  InputParameters params = LBMBoundaryCondition::validParams();
+  InputParameters params = PopulationBC::validParams();
   params.addClassDescription(
       "LBM combination of bounce-back and specular reflection boundary condition. "
       "Uses a precomputed lookup table to determine specular reflection directions "
@@ -105,31 +105,35 @@ LBMSpecularReflectionBoundary::validParams()
   return params;
 }
 
-LBMSpecularReflectionBoundary::LBMSpecularReflectionBoundary(const InputParameters & parameters)
-  : LBMBoundaryCondition(parameters),
+LBMSpecularReflectionBC::LBMSpecularReflectionBC(const InputParameters & parameters)
+  : PopulationBC(parameters),
     _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
     _local_Knudsen_number(getInputBuffer("local_Knudsen_number")),
     _indices_built(false)
 {
   if (_lattice._q != 9)
-    mooseError("LBMSpecularReflectionBoundary currently only supports D2Q9 stencils.");
-
-  if (_tensor_problem.solidMask().active())
-    maskBoundary();
-  else
-    mooseError(
-        "LBMSpecularReflectionBoundary requires a binary media buffer to identify boundary nodes.");
+    mooseError("LBMSpecularReflectionBC currently only supports D2Q9 stencils.");
 }
 
 void
-LBMSpecularReflectionBoundary::buildSpecularIndices()
+LBMSpecularReflectionBC::initBoundary()
+{
+  if (!_tensor_problem.solidMask().active())
+    mooseError(
+        "LBMSpecularReflectionBC requires a binary media buffer to identify boundary nodes.");
+}
+
+void
+LBMSpecularReflectionBC::buildSpecularIndices()
 {
   // Classify each fluid node adjacent to a solid: determine its boundary type
   // by encoding which of its 9 neighbors are fluid (1) or solid/missing (0).
   // The encoding uses a reordering: direction order {7,3,6,4,0,2,8,1,5}
   // to form a 9-bit number. The result is looked up in BND_TYPES[].
-  const int64_t nx_part = _binary_mesh.size(0);
-  const int64_t ny_part = _binary_mesh.size(1);
+  // the media with the wall layer marked -1, with its ghost layers
+  const auto & media = wallLayer();
+  const int64_t nx_part = media.size(0);
+  const int64_t ny_part = media.size(1);
 
   // map from decimal boundary type to its index in BND_TYPES
   std::unordered_map<int, int> bnd_type_map;
@@ -140,7 +144,7 @@ LBMSpecularReflectionBoundary::buildSpecularIndices()
   std::vector<int64_t> entry_x, entry_y, entry_z, entry_ic, entry_sr;
 
   // Work on CPU for accessor compatibility (device-portable)
-  auto mesh_cpu = zView(_binary_mesh).cpu();
+  auto mesh_cpu = zView(media).cpu();
   auto mesh_accessor = mesh_cpu.accessor<int64_t, 3>();
   int64_t k = 0;
   for (int64_t i = _radius; i < nx_part - _radius; i++)
@@ -238,18 +242,16 @@ LBMSpecularReflectionBoundary::buildSpecularIndices()
 }
 
 void
-LBMSpecularReflectionBoundary::wallBoundary()
+LBMSpecularReflectionBC::applyWall()
 {
   if (!_indices_built)
   {
     buildSpecularIndices();
     _indices_built = true;
-    // the media copy is not needed once the boundary entries are indexed
-    _binary_mesh = torch::Tensor();
 
     if (_boundary_entries.size(0) == 0)
       mooseError(
-          "LBMSpecularReflectionBoundary found no boundary nodes. This likely indicates an issue "
+          "LBMSpecularReflectionBC found no boundary nodes. This likely indicates an issue "
           "with the binary media buffer or that the geometry is too small for the given radius.");
 
     // Compute per-node _r from Knudsen number (mantis formula)
@@ -287,7 +289,7 @@ LBMSpecularReflectionBoundary::wallBoundary()
 }
 
 void
-LBMSpecularReflectionBoundary::computeBuffer()
+LBMSpecularReflectionBC::computeBuffer()
 {
   const auto n_old = _f_old.size();
   if (n_old == 0)
@@ -295,6 +297,6 @@ LBMSpecularReflectionBoundary::computeBuffer()
 
   // the stream replaces the storage of f each substep
   _u_owned = ownedView(_u);
-  LBMBoundaryCondition::computeBuffer();
+  PopulationBC::computeBuffer();
   _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

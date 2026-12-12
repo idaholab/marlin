@@ -6,21 +6,17 @@
 /*                        ALL RIGHTS RESERVED                         */
 /**********************************************************************/
 
-#include "TensorBoundaryCondition.h"
+#include "GhostBC.h"
 #include "DomainAction.h"
 
-std::string
-TensorBoundaryCondition::faceName(unsigned int face)
-{
-  return MooseUtils::toLower(MooseEnum(domain_face_names).getNames()[face]);
-}
-
 InputParameters
-TensorBoundaryCondition::validParams()
+GhostBC::validParams()
 {
   InputParameters params = TensorOperatorBase::validParams();
-  params.addRequiredParam<TensorInputBufferName>("variable",
-                                                 "The field this boundary condition applies to.");
+  params += TensorBC::validParams();
+  params.addRequiredParam<TensorInputBufferName>("buffer",
+                                                 "The buffer this boundary condition applies to.");
+  // the domain faces only (no wall or region)
   MooseEnum boundary(domain_face_names);
   params.addRequiredParam<MooseEnum>(
       "boundary", boundary, "Which face of the domain this boundary condition applies to.");
@@ -29,10 +25,11 @@ TensorBoundaryCondition::validParams()
   return params;
 }
 
-TensorBoundaryCondition::TensorBoundaryCondition(const InputParameters & parameters)
+GhostBC::GhostBC(const InputParameters & parameters)
   : TensorOperatorBase(parameters),
-    _face(getParam<MooseEnum>("boundary").getEnum<Face>()),
-    _variable_name(getParam<TensorInputBufferName>("variable"))
+    TensorBC(parameters),
+    _face(face()),
+    _buffer_name(getParam<TensorInputBufferName>("buffer"))
 {
   if (faceDim() >= _domain.getDim())
     paramError("boundary", "This face does not exist in a ", _domain.getDim(), "D domain.");

@@ -13,7 +13,8 @@
 #include "UniformTensorMesh.h"
 
 #include "TensorOperatorBase.h"
-#include "TensorBoundaryCondition.h"
+#include "GhostBC.h"
+#include "PopulationBC.h"
 #include "TensorOutput.h"
 #include "DomainAction.h"
 #include "Lattice.h"
@@ -648,12 +649,21 @@ TensorProblem::addTensorComputeBC(const std::string & compute_name,
 {
   TensorComputeList created;
   addTensorCompute(compute_name, name, parameters, created);
-  const auto bc = std::dynamic_pointer_cast<TensorBoundaryCondition>(created.front());
+
+  // a lattice Boltzmann boundary condition rewrites the distributions on its face after streaming
+  if (const auto population_bc = std::dynamic_pointer_cast<PopulationBC>(created.front()))
+  {
+    _population_bcs.push_back(population_bc);
+    return;
+  }
+
+  // any other one fills the ghost cells of its buffer on its face
+  const auto bc = std::dynamic_pointer_cast<GhostBC>(created.front());
   if (!bc)
     mooseError(
         "'", name, "' (", compute_name, ") in [TensorComputes/BCs] is not a boundary condition.");
 
-  const std::pair<std::string, unsigned int> key{bc->getVariableName(),
+  const std::pair<std::string, unsigned int> key{bc->getBufferName(),
                                                  static_cast<unsigned int>(bc->getFace())};
   if (!_bcs.emplace(key, bc).second)
     mooseError("Boundary conditions '",
@@ -708,7 +718,7 @@ TensorProblem::checkBoundaryConditions() const
           mooseError("Buffer '",
                      buffer_name,
                      "' is read with ghost layers but has no boundary condition on the ",
-                     TensorBoundaryCondition::faceName(face),
+                     TensorBC::faceName(DomainFace(face)),
                      " face. Add one under [TensorComputes/BCs].");
 
   // buffers a boundary condition reads (e.g. c_buffer) must be written by some compute
@@ -727,7 +737,7 @@ TensorProblem::checkBoundaryConditions() const
 
   for (const auto & [key, bc] : _bcs)
     if (!_buffer_ghost_layers.count(key.first) || _buffer_ghost_layers.at(key.first) == 0)
-      bc->paramError("variable",
+      bc->paramError("buffer",
                      "Buffer '",
                      key.first,
                      "' is not read with ghost layers by any compute, so this boundary "
@@ -741,7 +751,7 @@ TensorProblem::checkBoundaryConditions() const
     const auto ghost_layers = _buffer_ghost_layers.at(key.first);
     const auto d = bc->faceDim();
     if (int64_t(ghost_layers) > int64_t(owned[d]))
-      bc->paramError("variable",
+      bc->paramError("buffer",
                      "Buffer '",
                      key.first,
                      "' is read with ",
@@ -749,7 +759,7 @@ TensorProblem::checkBoundaryConditions() const
                      " ghost layers, but this rank owns only ",
                      owned[d],
                      " cells normal to the ",
-                     TensorBoundaryCondition::faceName(key.second),
+                     TensorBC::faceName(DomainFace(key.second)),
                      " face. Use a finer grid or fewer ranks along that axis.");
     bc->checkGhostLayers(ghost_layers, _domain.getGridSpacing()(d));
   }

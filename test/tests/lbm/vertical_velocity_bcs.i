@@ -71,7 +71,7 @@
       body_force_x = 0.0001
     []
   []
-  [Boundary]
+  [BCs]
     [left]
       type = LBMBounceBack
       buffer = f
@@ -85,14 +85,14 @@
       boundary = right
     []
     [top]
-      type = LBMFixedFirstOrderBC
+      type = LBMZouHeVelocityBC
       buffer = f
       f = f
       value = 0.0001
       boundary = top
     []
     [bottom]
-      type = LBMFixedFirstOrderBC
+      type = LBMZouHeVelocityBC
       buffer = f
       f = f
       value = 0.00011

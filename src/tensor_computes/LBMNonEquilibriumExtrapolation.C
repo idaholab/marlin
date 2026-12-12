@@ -17,7 +17,7 @@ registerMooseObject("MarlinApp", LBMNonEquilibriumExtrapolation);
 InputParameters
 LBMNonEquilibriumExtrapolation::validParams()
 {
-  InputParameters params = LBMBoundaryCondition::validParams();
+  InputParameters params = PopulationBC::validParams();
   params.addClassDescription(
       "Non-equilibrium extrapolation boundary condition (Guo et al., 2002). "
       "Reconstructs the boundary distribution as f = f^eq(prescribed) + f^neq(interior), "
@@ -50,7 +50,7 @@ LBMNonEquilibriumExtrapolation::validParams()
 }
 
 LBMNonEquilibriumExtrapolation::LBMNonEquilibriumExtrapolation(const InputParameters & parameters)
-  : LBMBoundaryCondition(parameters),
+  : PopulationBC(parameters),
     _prescribe_type(getParam<MooseEnum>("prescribe_type")),
     _order(getParam<MooseEnum>("order") == "second" ? 2 : 1),
     _prescribed_u({_lb_problem.getConstant<Real>(getParam<std::string>("ux")),
@@ -121,45 +121,10 @@ LBMNonEquilibriumExtrapolation::applyNEE(int dim, int64_t b_idx, int64_t n1_idx,
 }
 
 void
-LBMNonEquilibriumExtrapolation::leftBoundary()
+LBMNonEquilibriumExtrapolation::apply(DomainFace face)
 {
-  // x = 0;  interior neighbors at x = 1 and x = 2
-  applyNEE(0, 0, 1, 2);
-}
-
-void
-LBMNonEquilibriumExtrapolation::rightBoundary()
-{
-  // x = Nx-1;  interior neighbors at Nx-2 and Nx-3
-  applyNEE(0, _shape[0] - 1, _shape[0] - 2, _shape[0] - 3);
-}
-
-void
-LBMNonEquilibriumExtrapolation::bottomBoundary()
-{
-  // y = 0;  interior neighbors at y = 1 and y = 2
-  applyNEE(1, 0, 1, 2);
-}
-
-void
-LBMNonEquilibriumExtrapolation::topBoundary()
-{
-  // y = Ny-1;  interior neighbors at Ny-2 and Ny-3
-  applyNEE(1, _shape[1] - 1, _shape[1] - 2, _shape[1] - 3);
-}
-
-void
-LBMNonEquilibriumExtrapolation::frontBoundary()
-{
-  // z = 0;  interior neighbors at z = 1 and z = 2
-  applyNEE(2, 0, 1, 2);
-}
-
-void
-LBMNonEquilibriumExtrapolation::backBoundary()
-{
-  // z = Nz-1;  interior neighbors at Nz-2 and Nz-3
-  applyNEE(2, _shape[2] - 1, _shape[2] - 2, _shape[2] - 3);
+  // the face's layer and its two interior neighbors
+  applyNEE(faceAxis(face), faceIndex(face), inwardIndex(face, 1), inwardIndex(face, 2));
 }
 
 void
@@ -168,6 +133,6 @@ LBMNonEquilibriumExtrapolation::computeBuffer()
   // the stream replaces the storage of f each substep
   _u_owned = ownedView(_u);
 
-  LBMBoundaryCondition::computeBuffer();
+  PopulationBC::computeBuffer();
   _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

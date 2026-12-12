@@ -127,7 +127,7 @@
     []
   []
 
-  [Boundary]
+  [BCs]
     [wall]
       type = LBMBounceBack
       buffer = f
@@ -136,7 +136,7 @@
     []
 
     [left]
-      type = LBMFixedFirstOrderBC
+      type = LBMZouHeVelocityBC
       buffer=f
       f=f
       value=0.01

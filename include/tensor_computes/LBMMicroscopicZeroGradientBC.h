@@ -9,24 +9,19 @@
 
 #pragma once
 
-#include "LBMBoundaryCondition.h"
+#include "PopulationBC.h"
 
 /**
  * LBMBounceBack object
  */
-class LBMMicroscopicZeroGradientBC : public LBMBoundaryCondition
+class LBMMicroscopicZeroGradientBC : public PopulationBC
 {
 public:
   static InputParameters validParams();
 
   LBMMicroscopicZeroGradientBC(const InputParameters & parameters);
 
-  void topBoundary() override;
-  void bottomBoundary() override;
-  void leftBoundary() override;
-  void rightBoundary() override;
-  void frontBoundary() override;
-  void backBoundary() override;
-  void wallBoundary() override {};
   void computeBuffer() override;
+protected:
+  void apply(DomainFace face) override;
 };

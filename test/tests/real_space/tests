@@ -234,7 +234,7 @@
     [unused]
       type = RunException
       input = neumann_linear.i
-      cli_args = 'TensorComputes/BCs/extra/type=TensorDirichletBC TensorComputes/BCs/extra/variable=u_exact TensorComputes/BCs/extra/boundary=left'
+      cli_args = 'TensorComputes/BCs/extra/type=TensorDirichletBC TensorComputes/BCs/extra/buffer=u_exact TensorComputes/BCs/extra/boundary=left'
       expect_err = "is not read with ghost layers by any compute"
       detail = 'on a buffer that is not read with ghost layers,'
     []
