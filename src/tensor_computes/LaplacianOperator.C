@@ -47,9 +47,7 @@ LaplacianOperatorTempl<discretization>::LaplacianOperatorTempl(const InputParame
   : TensorOperator<torch::Tensor>(parameters),
     _radius(discretization == Discretization::CENTRAL
                 ? (getParam<MooseEnum>("stencil_width") == 5 ? 2u : 1u)
-                : (discretization == Discretization::ISOTROPIC
-                       ? IsotropicDiscretization::ghostLayers(_tensor_problem)
-                       : 0u)),
+                : (discretization == Discretization::ISOTROPIC ? 1u : 0u)),
     _input_name(getParam<TensorInputBufferName>("input")),
     _u_in(getInputBufferByName(_input_name, _radius)),
     _factor(getParam<Real>("factor"))

@@ -10,6 +10,9 @@
 #include "TensorProblem.h"
 #include "MarlinTypes.h"
 
+#include "Executioner.h"
+#include "FixedPointSolve.h"
+
 InputParameters
 TensorSolver::validParams()
 {
@@ -24,6 +27,7 @@ TensorSolver::validParams()
       "automatically if the user does not provide this parameter.");
 
   params.addParam<unsigned int>("substeps", 1, "Solver substeps per time step.");
+  params += SteadyStateMonitor::validParams();
 
   params.addParam<std::vector<TensorOutputBufferName>>(
       "forward_buffer",
@@ -45,7 +49,8 @@ TensorSolver::TensorSolver(const InputParameters & parameters)
     _sub_dt(_tensor_problem.subDt()),
     _sub_time(_tensor_problem.subTime()),
     _dt(_tensor_problem.dt()),
-    _dt_old(_tensor_problem.dtOld())
+    _dt_old(_tensor_problem.dtOld()),
+    _steady_state(*this)
 {
   const auto & forward_buffer_names = getParam<TensorOutputBufferName, TensorOutputBufferName>(
       "forward_buffer", "forward_buffer_new");
@@ -104,14 +109,33 @@ TensorSolver::computeBuffer()
 
   for (_substep = 0; _substep < _substeps; _substep++)
   {
+    if (advancesStateEverySubstep())
+      _tensor_problem.advanceBufferStates();
+
+    // each substep reads the inputs the previous one wrote: exchange the ghost layers the solver
+    // requested on them (after the state moved, as the substep reads the moved state)
+    _tensor_problem.exchangeInputGhostLayers(*this);
+
     // perform the actual sub timestep
     substep();
 
-    // we skip the advanceState on the last substep because MOOSE will call that automatically
-    if (_substep < _substeps - 1)
-      _tensor_problem.advanceState();
+    const auto status = _steady_state.check(_substep);
+    if (status == SteadyStateMonitor::Status::DIVERGED)
+    {
+      _tensor_problem.getMooseApp().getExecutioner()->fixedPointSolve().failStep();
+      return;
+    }
+
+    _tensor_problem.countSubstep();
 
     // increment substep time
     _sub_time += _sub_dt;
+
+    if (status == SteadyStateMonitor::Status::STEADY)
+      return;
+
+    // we skip the advanceState on the last substep because MOOSE will call that automatically
+    if (!advancesStateEverySubstep() && _substep < _substeps - 1)
+      _tensor_problem.advanceState();
   }
 }

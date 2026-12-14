@@ -26,9 +26,6 @@ namespace IsotropicDiscretization
 /// the periodic_axes parameter
 void addParams(InputParameters & params);
 
-/// ghost layers the isotropic stencils read on this problem
-unsigned int ghostLayers(const TensorProblem & problem);
-
 /// the padding of the field on a lattice Boltzmann grid (zero gradient on the faces of the axes
 /// not in periodic_axes), null on any other grid (where periodic_axes is an error)
 std::unique_ptr<LatticeFieldPadding> latticePadding(const MooseObject & object,

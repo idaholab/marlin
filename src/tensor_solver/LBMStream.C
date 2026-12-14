@@ -7,41 +7,12 @@
 /**********************************************************************/
 
 #include "LBMStream.h"
-#include "LatticeBoltzmannProblem.h"
+#include "TensorProblem.h"
 #include "Lattice.h"
 
 using namespace torch::indexing;
 
 registerMooseObject("MarlinApp", LBMStream);
-
-namespace
-{
-/// write torch::roll(src, shift, {0, 1, 2}) into dst block by block, without temporaries
-void
-periodicShiftInto(torch::Tensor dst,
-                  const torch::Tensor & src,
-                  const std::array<int64_t, 3> & shift)
-{
-  // per dimension: (dst start, src start, length) of the one or two periodic segments
-  std::array<std::vector<std::array<int64_t, 3>>, 3> segments;
-  for (int d = 0; d < 3; ++d)
-  {
-    const auto n = src.size(d);
-    const auto s = ((shift[d] % n) + n) % n;
-    segments[d] = {{s, 0, n - s}};
-    if (s != 0)
-      segments[d].push_back({0, n - s, s});
-  }
-
-  for (const auto & a : segments[0])
-    for (const auto & b : segments[1])
-      for (const auto & c : segments[2])
-        dst.narrow(0, a[0], a[2])
-            .narrow(1, b[0], b[2])
-            .narrow(2, c[0], c[2])
-            .copy_(src.narrow(0, a[1], a[2]).narrow(1, b[1], b[2]).narrow(2, c[1], c[2]));
-}
-}
 
 InputParameters
 LBMStream::validParams()
@@ -57,9 +28,8 @@ LBMStream::validParams()
 
 LBMStream::LBMStream(const InputParameters & parameters)
   : TensorSolver(parameters),
-    _lb_problem(dynamic_cast<LatticeBoltzmannProblem &>(_tensor_problem)),
-    _lattice(_lb_problem.getLattice()),
-    _radius(_lb_problem.getGhostRadius())
+    _lattice(_tensor_problem.getLattice()),
+    _radius(_tensor_problem.getLatticeGhostRadius())
 {
   std::vector<TensorOutputBufferName> output_buffer_names =
       getParam<std::vector<TensorOutputBufferName>>("buffer");
@@ -86,7 +56,18 @@ LBMStream::LBMStream(const InputParameters & parameters)
 }
 
 void
-LBMStream::computeBuffer()
+LBMStream::substep()
+{
+  // streaming reads the neighbors' old distributions; the boundary conditions then rewrite the
+  // populations streamed in from outside the domain, and the root compute (collision, moments)
+  // reads the result
+  stream();
+  _tensor_problem.applyPopulationBCs();
+  _tensor_problem.runCompute(*_compute);
+}
+
+void
+LBMStream::stream()
 {
   // Ensure all input buffers have the same ghost layers
   for (const auto & [name, ghost] : _input_buffer_ghost_layers)
@@ -108,54 +89,37 @@ LBMStream::computeBuffer()
       _shifts.push_back({h.ex[i], h.ey[i], h.ez[i]});
   }
 
-  const auto n_old = _variables[0]._f_old.size();
-  if (n_old != 0 && _radius == 0)
-  {
-    // serial (periodic) streaming
-    for (const auto v : index_range(_variables))
-    {
-      auto & [u, f_old] = _variables[v];
-      // do not overwrite previous; every entry is written below, so nothing needs copying
-      u = nextBuffer(v, u);
-      // [x, y, z, Q] (a unit z axis in 2D)
-      const auto dst = _dim == 2 ? u.unsqueeze(2) : u;
-      const auto src = _dim == 2 ? f_old[0].unsqueeze(2) : f_old[0];
-      for (int i = 0; i < _lattice._q; i++)
-        periodicShiftInto(dst.select(-1, i), src.select(-1, i), _shifts[i]);
-      _tensor_problem.solidMask().fill(u, 0);
-    }
-  }
-  else if (n_old != 0 && _radius > 0)
-  {
-    // streaming with ghost layers
-    const auto owned = _lb_problem.getOwnedShape();
-    const int64_t halo = _lb_problem.getGhostRadius();
+  if (_variables[0]._f_old.empty())
+    return;
 
-    for (const auto v : index_range(_variables))
-    {
-      auto & [u, f_old] = _variables[v];
-      // detach from old state (advanceState does a shallow copy, so u and
-      // u_old share storage; copying into separate storage prevents in-place streaming from
-      // corrupting the old state that boundary conditions may still need)
-      u = nextBuffer(v, u).copy_(u);
+  // stream from the halo: the exchange wrapped it on the periodic axes; on the other faces the
+  // populations streamed in from the halo are rewritten by the population boundary conditions
+  const auto & owned = _tensor_problem.getOwnedShape();
+  const int64_t halo = _radius;
+  for (const auto v : index_range(_variables))
+  {
+    auto & [u, f_old] = _variables[v];
+    // detach from old state (advanceState does a shallow copy, so u and
+    // u_old share storage; copying into separate storage prevents in-place streaming from
+    // corrupting the old state that boundary conditions may still need)
+    u = nextBuffer(v, u).copy_(u);
 
-      // define the owned region of u
-      auto u_owned = u;
+    // define the owned region of u
+    auto u_owned = u;
+    for (unsigned int d = 0; d < _dim; d++)
+      u_owned = u_owned.narrow(d, halo, owned[d]);
+
+    for (int i = 0; i < _lattice._q; i++)
+    {
+      // stream via slicing with pre-extracted shifts
+      auto f_shifted = f_old[0];
       for (unsigned int d = 0; d < _dim; d++)
-        u_owned = u_owned.narrow(d, halo, owned[d]);
+        f_shifted = f_shifted.narrow(d, halo - _shifts[i][d], owned[d]);
 
-      for (int i = 0; i < _lattice._q; i++)
-      {
-        // stream via slicing with pre-extracted shifts
-        auto f_shifted = f_old[0];
-        for (unsigned int d = 0; d < _dim; d++)
-          f_shifted = f_shifted.narrow(d, halo - _shifts[i][d], owned[d]);
-
-        u_owned.select(-1, i).copy_(f_shifted.select(-1, i));
-      }
-
-      _tensor_problem.solidMask().fill(u_owned, 0);
+      u_owned.select(-1, i).copy_(f_shifted.select(-1, i));
     }
+
+    _tensor_problem.solidMask().fill(u_owned, 0);
   }
 }
 

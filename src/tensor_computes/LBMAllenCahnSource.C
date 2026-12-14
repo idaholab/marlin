@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMAllenCahnSource.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 using namespace torch::indexing;
@@ -34,8 +33,8 @@ LBMAllenCahnSource::LBMAllenCahnSource(const InputParameters & parameters)
     _phi(getInputBuffer("phi")),
     _velocity(getInputBuffer("velocity")),
     _grad_phi(getInputBuffer("grad_phi")),
-    _tau(_lb_problem.getConstant<Real>(getParam<std::string>("tau"))),
-    _D(_lb_problem.getConstant<Real>(getParam<std::string>("thickness")))
+    _tau(_tensor_problem.getConstant<Real>(getParam<std::string>("tau"))),
+    _D(_tensor_problem.getConstant<Real>(getParam<std::string>("thickness")))
 {
   _source_term = torch::zeros(_tensor_problem.getLocalTensorShape({_lattice._q}),
                               MooseTensor::floatTensorOptions());

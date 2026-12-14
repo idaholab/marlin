@@ -50,7 +50,7 @@ The output buffer has shape `(Nx, Ny, 1, 9)` and stores the **inverse** of each 
 
 ### Requirements
 
-- A `binary_media` buffer must be defined in `LatticeBoltzmannProblem` (solid cells are zeroed out).
+- A `binary_media` buffer must be set in the [TensorProblem.md] (solid cells are zeroed out).
 - Only D2Q9 stencils are currently supported.
 - Input buffers `local_pore_size` and `local_Knudsen_number` must be provided (typically loaded from HDF5 files).
 

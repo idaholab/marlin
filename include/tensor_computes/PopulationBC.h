@@ -51,6 +51,8 @@ protected:
 
   /// the media with the wall layer marked -1 (SolidMask::wallLayer)
   const torch::Tensor & wallLayer() const;
+  /// per DomainFace: whether this rank's owned block touches it
+  std::array<bool, 6> ownedFaces() const;
   /// index columns (x, y, z) of the owned cells where the media equals node; -1 is the wall layer
   const std::vector<torch::indexing::TensorIndex> & maskIndex(int node) const;
 

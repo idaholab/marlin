@@ -47,8 +47,7 @@
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
-  substeps = 1
+  type = TensorProblem
 []
 
 [Postprocessors]

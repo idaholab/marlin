@@ -103,11 +103,11 @@
   type = LBMStream
   buffer = f
   f_old = f_bounce_back
+  substeps = 2
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
-  substeps = 2
+  type = TensorProblem
 []
 
 [Postprocessors]

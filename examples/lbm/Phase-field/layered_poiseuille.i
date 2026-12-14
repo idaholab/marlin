@@ -346,16 +346,16 @@ Gx = 2.53e-07 #  '${uc} * (${mu_l}  + ${mu_g}) / (${h}^2)'
   type = LBMStream
   buffer = 'h f'
   f_old = 'h_post_collision f_post_collision'
+  steady_state_buffer = speed
+  substeps = 100000
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
+  type = TensorProblem
   # Keep this low for this setup: high substeps with top/bottom bounce-back can blow up to NaN.
-  substeps = 100000
   print_debug_output = true
   scalar_constant_names = 'tau_h D sigma'
   scalar_constant_values = '${tau_h} ${D} ${sigma}'
-  residual_tensor = speed
 []
 
 [Executioner]

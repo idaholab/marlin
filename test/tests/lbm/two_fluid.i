@@ -280,16 +280,16 @@
   type = LBMStream
   buffer = 'f1 f2'
   f_old = 'fpc1 fpc2'
+  steady_state_buffer = speed1
+  substeps = 5
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
+  type = TensorProblem
   scalar_constant_names = 'tau g1 g2'
   scalar_constant_values = '0.8 1e-4 -1e-4'
-  substeps = 5
   print_debug_output = true
   binary_media = binary_media
-  residual_tensor = speed1
 []
 
 [Postprocessors]

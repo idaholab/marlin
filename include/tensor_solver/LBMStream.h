@@ -10,7 +10,6 @@
 
 #include "TensorSolver.h"
 
-class LatticeBoltzmannProblem;
 class Lattice;
 
 /**
@@ -23,13 +22,17 @@ public:
 
   LBMStream(const InputParameters & parameters);
 
-  virtual void computeBuffer() override;
-
 protected:
-  LatticeBoltzmannProblem & _lb_problem;
   const Lattice & _lattice;
 
-  virtual void substep() override {};
+  /// stream, then apply the population boundary conditions, then run the root compute
+  virtual void substep() override;
+
+  /// streaming reads the previous substep's distributions as its old state
+  virtual bool advancesStateEverySubstep() const override { return true; }
+
+  /// stream the old distributions of every variable into its buffer
+  void stream();
 
   struct Variable
   {

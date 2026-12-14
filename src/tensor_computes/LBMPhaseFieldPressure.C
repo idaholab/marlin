@@ -34,8 +34,8 @@ LBMPhaseFieldPressure::LBMPhaseFieldPressure(const InputParameters & parameters)
     _velocity(getInputBuffer("velocity")),
     _grad_phi(getInputBuffer("grad_phi")),
     _rho(getInputBuffer("rho")),
-    _rho_l(_lb_problem.getConstant<Real>(getParam<std::string>("rho_l"))),
-    _rho_g(_lb_problem.getConstant<Real>(getParam<std::string>("rho_g")))
+    _rho_l(_tensor_problem.getConstant<Real>(getParam<std::string>("rho_l"))),
+    _rho_g(_tensor_problem.getConstant<Real>(getParam<std::string>("rho_g")))
 {
 }
 

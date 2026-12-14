@@ -16,10 +16,8 @@ LatticeFieldPadding::LatticeFieldPadding(const DomainAction & domain,
                                          const std::vector<DomainFace> & zero_gradient_faces)
   : _domain(domain), _dim(domain.getDim()), _halo(halo)
 {
-  if (_halo != 0 && _halo != width)
-    mooseError("LatticeFieldPadding supports fields with no halo or a halo of one layer, not ",
-               _halo,
-               ".");
+  if (_halo != width)
+    mooseError("LatticeFieldPadding supports fields with a halo of one layer, not ", _halo, ".");
   for (const auto face : zero_gradient_faces)
   {
     if (faceAxis(face) >= _dim)
@@ -33,21 +31,11 @@ LatticeFieldPadding::pad(const torch::Tensor & field) const
 {
   namespace F = torch::nn::functional;
 
-  torch::Tensor padded;
-  if (_halo == 0)
-  {
-    // serial: wrap every axis (pad takes the last axis first, and a batch and channel axis)
-    std::vector<int64_t> pad(2 * _dim, width);
-    padded = F::pad(field.unsqueeze(0).unsqueeze(0), F::PadFuncOptions(pad).mode(torch::kCircular))
-                 .squeeze(0)
-                 .squeeze(0);
-  }
-  else
-    // parallel: the halo already holds the periodic neighbors
-    padded = field;
+  // the halo holds the periodic neighbors (the exchange wrapped it)
+  torch::Tensor padded = field;
 
-  // the wall faces repeat the edge cells; in parallel only on the ranks that own the face
-  bool copied = _halo == 0;
+  // the wall faces repeat the edge cells, on the ranks that own the face
+  bool copied = false;
   for (const auto d : make_range(_dim))
     for (const bool upper : {false, true})
     {

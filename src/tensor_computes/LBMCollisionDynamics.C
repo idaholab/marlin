@@ -44,8 +44,8 @@ LBMCollisionDynamicsTempl<coll_dyn>::LBMCollisionDynamicsTempl(const InputParame
     _feq(getInputBuffer("feq")),
     _input_relaxation_matrix(getInputBuffer("local_relaxation_matrix")),
     _tau_tensor(getInputBuffer("tau_tensor")),
-    _tau_0(_lb_problem.getConstant<Real>(getParam<std::string>("tau0"))),
-    _C_s(_lb_problem.getConstant<Real>(getParam<std::string>("Cs"))),
+    _tau_0(_tensor_problem.getConstant<Real>(getParam<std::string>("tau0"))),
+    _C_s(_tensor_problem.getConstant<Real>(getParam<std::string>("Cs"))),
     _delta_x(1.0),
     _projection(getParam<bool>("projection")),
     _is_dynamic_relaxation(getParam<bool>("is_dynamic_relaxation"))
@@ -203,7 +203,7 @@ template <int coll_dyn>
 void
 LBMCollisionDynamicsTempl<coll_dyn>::computeGlobalRelaxationMatrix()
 {
-  if (_lb_problem.getTotalSteps() == 0)
+  if (_tensor_problem.getTotalSteps() == 0)
   {
     _global_relaxation_matrix = _lattice._S.clone();
     _global_relaxation_matrix.index_put_({_lattice._id_kinematic_visc, _lattice._id_kinematic_visc},

@@ -44,12 +44,12 @@ public:
    * A copy of the media, with its ghost layers, where the wall layer (the fluid cells, media > 0,
    * next to a solid cell, media == 0) is marked -1. Built at the first call and kept for the run
    * (a later attach() does not rebuild it); the population BCs make that call at setup, before the
-   * initial conditions run. In parallel the neighbors come from the exchanged ghost layers; in
-   * serial (no ghost layers) the mask wraps around the periodic directions.
+   * initial conditions run. The neighbors come from the exchanged ghost layers; beyond a
+   * non-periodic domain face this rank owns (owns_face, per DomainFace) no cell is solid.
    */
   const torch::Tensor & wallLayer(unsigned int dim,
                                   const std::array<bool, 3> & periodic,
-                                  bool parallel,
+                                  const std::array<bool, 6> & owns_face,
                                   unsigned int ghost) const;
 
   /// index columns (x, y[, z]) of the owned cells where the media (with the wall layer marked
@@ -57,16 +57,18 @@ public:
   const std::vector<torch::indexing::TensorIndex> & index(int node,
                                                           unsigned int dim,
                                                           const std::array<bool, 3> & periodic,
-                                                          bool parallel,
+                                                          const std::array<bool, 6> & owns_face,
                                                           unsigned int ghost) const;
 
 private:
   bool _active = false;
   torch::Tensor _media;
   torch::Tensor _media_owned;
-  /// cached (media_owned == 0), and the flat indices of its solid cells
+  /// cached (media_owned == 0), the flat indices of its solid cells, and their index columns
+  /// (only on a sparse media, see build())
   torch::Tensor _solid;
   torch::Tensor _solid_index;
+  std::vector<torch::indexing::TensorIndex> _solid_columns;
 
   /// cached wallLayer() and index()
   mutable torch::Tensor _wall_layer;

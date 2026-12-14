@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMConvectiveOutflow.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 #include "DomainAction.h"
 
@@ -39,11 +38,11 @@ LBMConvectiveOutflow::validParams()
 
 LBMConvectiveOutflow::LBMConvectiveOutflow(const InputParameters & parameters)
   : PopulationBC(parameters),
-    _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
+    _f_old(_tensor_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
     _auto_velocity(getParam<std::string>("convection_velocity") == "auto"),
     _uc_value(_auto_velocity
                   ? 0.0
-                  : _lb_problem.getConstant<Real>(getParam<std::string>("convection_velocity")))
+                  : _tensor_problem.getConstant<Real>(getParam<std::string>("convection_velocity")))
 {
   if (!isFace())
     paramError("boundary", "LBMConvectiveOutflow applies to domain faces only.");

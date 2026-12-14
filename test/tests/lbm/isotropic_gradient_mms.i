@@ -1,5 +1,5 @@
 # The isotropic gradient of the D3Q19 lattice against the manufactured field
-# phi = sin(x) cos(2 y) sin(z) on a periodic n^3 lattice Boltzmann grid of the box [0, 2 pi]^3.
+# phi = sin(x) cos(2 y) sin(z) on a periodic n^3 grid of the box [0, 2 pi]^3.
 # The lattice is isotropic to fourth order, so the max error of each component falls at second
 # order in the grid spacing.
 
@@ -63,21 +63,18 @@ n = 16
       buffer = grad_x
       input = phi
       component = x
-      periodic_axes = 'X Y Z'
     []
     [grad_y_compute]
       type = IsotropicGradient
       buffer = grad_y
       input = phi
       component = y
-      periodic_axes = 'X Y Z'
     []
     [grad_z_compute]
       type = IsotropicGradient
       buffer = grad_z
       input = phi
       component = z
-      periodic_axes = 'X Y Z'
     []
     [error_x_compute]
       type = ParsedCompute
@@ -122,7 +119,7 @@ n = 16
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
+  type = TensorProblem
 []
 
 [Executioner]

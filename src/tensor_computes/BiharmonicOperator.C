@@ -8,7 +8,6 @@
 
 #include "BiharmonicOperator.h"
 #include "TensorProblem.h"
-#include "LatticeBoltzmannProblem.h"
 #include "TensorRobinBC.h"
 #include "DomainAction.h"
 #include "IsotropicDiscretization.h"
@@ -64,7 +63,7 @@ BiharmonicOperatorTempl<discretization>::BiharmonicOperatorTempl(const InputPara
       break;
     case Discretization::ISOTROPIC:
       // the composed stencil reads two cells, a lattice Boltzmann grid has at most one halo layer
-      if (dynamic_cast<const LatticeBoltzmannProblem *>(&_tensor_problem))
+      if (_tensor_problem.latticeGrid())
         mooseError(type(), " reads two cells, which a lattice Boltzmann grid does not provide.");
       gridChanged();
       break;

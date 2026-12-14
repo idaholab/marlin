@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMComputeVelocity.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 using namespace torch::indexing;
@@ -36,11 +35,11 @@ LBMComputeVelocity::LBMComputeVelocity(const InputParameters & parameters)
     _rho(getInputBuffer("rho")),
     _force_tensor(getInputBuffer("forces")),
     _body_force_constant_x(
-        _lb_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_x"))),
+        _tensor_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_x"))),
     _body_force_constant_y(
-        _lb_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_y"))),
+        _tensor_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_y"))),
     _body_force_constant_z(
-        _lb_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_z"))),
+        _tensor_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_z"))),
     _enable_forces(getParam<bool>("enable_forces")),
     _add_body_force(getParam<bool>("add_body_force"))
 {

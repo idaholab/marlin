@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMComputeForces.h"
-#include "LatticeBoltzmannProblem.h"
 
 using namespace torch::indexing;
 
@@ -35,11 +34,11 @@ LBMComputeForces::validParams()
 
 LBMComputeForces::LBMComputeForces(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _reference_density((_lb_problem.getConstant<Real>(getParam<std::string>("rho0")))),
-    _reference_temperature((_lb_problem.getConstant<Real>(getParam<std::string>("T0")))),
+    _reference_density((_tensor_problem.getConstant<Real>(getParam<std::string>("rho0")))),
+    _reference_temperature((_tensor_problem.getConstant<Real>(getParam<std::string>("T0")))),
     _enable_gravity(getParam<bool>("enable_gravity")),
     _enable_buoyancy(getParam<bool>("enable_buoyancy")),
-    _g(_lb_problem.getConstant<Real>(getParam<std::string>("gravity"))),
+    _g(_tensor_problem.getConstant<Real>(getParam<std::string>("gravity"))),
     _gravity_direction(static_cast<int64_t>(getParam<Real>("gravity_direction"))),
     _density_tensor(getInputBufferByName(getParam<TensorInputBufferName>("rho"))),
     _temperature(getInputBufferByName(getParam<TensorInputBufferName>("temperature")))

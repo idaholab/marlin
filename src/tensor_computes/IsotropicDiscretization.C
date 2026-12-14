@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "IsotropicDiscretization.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 #include "libmesh/int_range.h"
@@ -24,14 +23,6 @@ addParams(InputParameters & params)
       "faces of the other axes give the field a zero normal gradient, as next to a wall.");
 }
 
-unsigned int
-ghostLayers(const TensorProblem & problem)
-{
-  if (const auto * lb = dynamic_cast<const LatticeBoltzmannProblem *>(&problem))
-    return lb->getGhostRadius();
-  return 1;
-}
-
 std::unique_ptr<LatticeFieldPadding>
 latticePadding(const MooseObject & object,
                const TensorProblem & problem,
@@ -39,7 +30,7 @@ latticePadding(const MooseObject & object,
                int64_t halo)
 {
   const auto & periodic_axes = object.getParam<MultiMooseEnum>("periodic_axes");
-  if (!dynamic_cast<const LatticeBoltzmannProblem *>(&problem))
+  if (!problem.latticeGrid())
   {
     if (object.isParamSetByUser("periodic_axes"))
       object.paramError("periodic_axes",
@@ -49,7 +40,8 @@ latticePadding(const MooseObject & object,
     return nullptr;
   }
 
-  // zero gradient on the faces of every axis that is not listed as periodic
+  // zero gradient on the faces of every axis that is not listed as periodic (and of every axis
+  // the domain does not wrap, whose halo holds no neighbors)
   std::array<bool, 3> periodic = {};
   for (const auto & axis : periodic_axes)
   {
@@ -60,7 +52,7 @@ latticePadding(const MooseObject & object,
   }
   std::vector<DomainFace> faces;
   for (const auto d : make_range(domain.getDim()))
-    if (!periodic[d])
+    if (!periodic[d] || !domain.getPeriodicDirections()[d])
       for (const bool upper : {false, true})
         faces.push_back(domainFace(d, upper));
   return std::make_unique<LatticeFieldPadding>(domain, halo, faces);

@@ -140,6 +140,9 @@
   type = LBMStream
   buffer = f
   f_old = f_post_collision
+  steady_state_buffer = speed
+  check_interval = 100
+  substeps = 5000
 []
 
 [Postprocessors]
@@ -162,14 +165,11 @@
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
+  type = TensorProblem
   scalar_constant_names = 'rho0 Ux    Uy  tau    dx    D    Cs'
   scalar_constant_values = '1.0 0.01 0.0 0.506 0.001  40  0.15'
-  substeps = 5000
   print_debug_output=true
   binary_media = binary_media
-  residual_tensor = speed
-  log_interval=100
 []
 
 [Executioner]

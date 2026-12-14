@@ -121,6 +121,8 @@
   type = LBMStream
   buffer = f
   f_old = fpc
+  steady_state_buffer = speed
+  substeps = 10000
 []
 
 [Postprocessors]
@@ -133,9 +135,7 @@
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
-  substeps = 10000
-  residual_tensor = speed
+  type = TensorProblem
 []
 
 [Executioner]

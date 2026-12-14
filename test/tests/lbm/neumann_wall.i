@@ -88,8 +88,7 @@
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
-  substeps = 1
+  type = TensorProblem
   binary_media = binary_media
 []
 

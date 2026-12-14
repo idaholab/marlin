@@ -10,6 +10,43 @@
     max_parallel = 4
     min_slots = 2 # memory heavy
   []
+  [non_periodic_axis]
+    requirement = 'The system shall solve lattice Boltzmann problems on an axis that is not periodic, closed by population boundary conditions, with the result of the same problem on a periodic axis closed by the same boundary conditions,'
+    design = 'LBMStream.md TensorProblem.md'
+    [channel_walls]
+      type = CSVDiff
+      input = channel2D.i
+      # bounce-back on top and bottom closes the y axis; the gold is a copy of channel2D.csv
+      cli_args = 'Domain/periodic_directions=X Outputs/file_base=channel2D_walls'
+      csvdiff = channel2D_walls.csv
+      compute_devices = 'cpu cuda mps xpu'
+      min_parallel = 1
+      max_parallel = 4
+      min_slots = 2 # memory heavy
+      detail = 'for a 2D channel between bounce-back walls, and'
+    []
+    [box_walls]
+      type = CSVDiff
+      input = nee_3d_box_first.i
+      # non-equilibrium extrapolation closes all six faces; the gold is a copy of
+      # nee_3d_box_first.csv
+      cli_args = "Domain/periodic_directions='' Outputs/file_base=nee_3d_box_first_walls"
+      csvdiff = nee_3d_box_first_walls.csv
+      compute_devices = 'cpu cuda mps xpu'
+      min_parallel = 1
+      max_parallel = 4
+      min_slots = 2 # memory heavy
+      detail = 'for a 3D box without any periodic axis.'
+    []
+  []
+  [open_face]
+    type = RunException
+    input = channel2D.i
+    cli_args = "Domain/periodic_directions=X TensorComputes/BCs/active=''"
+    expect_err = 'The bottom face of the lattice Boltzmann grid is neither periodic nor closed'
+    requirement = 'The system shall report an error when a face of a lattice Boltzmann grid is neither periodic nor closed by a population boundary condition.'
+    design = 'TensorProblem.md'
+  []
   [channel_flow_3d]
     type = CSVDiff
     input = channel3D.i
@@ -48,7 +85,7 @@
     input = two_fluid.i
     csvdiff = two_fluid.csv
     requirement = 'The system shall be able to confine several fluids sharing one binary media to their own regions by resetting buffers at multiple binary media values.'
-    design = 'LatticeBoltzmannProblem.md'
+    design = 'TensorProblem.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -471,6 +508,19 @@
 
     requirement = 'The system shall abort transient simulation when lattice Boltzmann solve diverges.'
     issues = '#149'
-    design = 'LatticeBoltzmannProblem.md'
+    design = 'LBMStream.md'
+  []
+  [stop_at_steady_state]
+    type = RunApp
+    input = channel2D.i
+    # the changes of substeps 1, 2 and 3 are 0.48, 0.31 and 0.23: the substeps stop after 3
+    cli_args = 'TensorSolver/steady_state_tolerance=0.3 Executioner/num_steps=2'
+    # time step 2 is converged at its first check (the log lines carry color codes)
+    expect_out = 'Time Step 1,.*Substep 3, Residual 0\.23\d*.*Time Step 2,.*Substep 0, Residual 0\.18\d*'
+    absent_out = 'Substep [1-9]\d*, Residual 0\.1[0-7]|Substep [4-9]'
+    compute_devices = 'cpu cuda mps xpu'
+    min_slots = 3 # as abort_on_nan
+    requirement = 'The system shall stop the lattice Boltzmann substeps of a time step once the change of the monitored buffer is below the steady-state tolerance.'
+    design = 'LBMStream.md'
   []
 []

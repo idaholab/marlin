@@ -14,7 +14,7 @@ values and apply bounce-back only in those regions. Corner exclusion on each axi
 
 ## Usage with Binary Media
 
-When using `binary_media` in LatticeBoltzmannProblem, boundary conditions must be specified for both:
+When using `binary_media` in the [TensorProblem.md], boundary conditions must be specified for both:
 
 1. **Domain edges**: Use `boundary = left/right/top/bottom/front/back` for computational domain boundaries
 2. **Internal solid obstacles**: Use `boundary = wall` for solids defined by binary_media (where binary_media = 0)

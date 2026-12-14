@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMBounceBack.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 using namespace torch::indexing;
@@ -37,7 +36,7 @@ LBMBounceBack::validParams()
 
 LBMBounceBack::LBMBounceBack(const InputParameters & parameters)
   : PopulationBC(parameters),
-    _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
+    _f_old(_tensor_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
     _exclude_corners_x(getParam<bool>("exclude_corners_x")),
     _exclude_corners_y(getParam<bool>("exclude_corners_y")),
     _exclude_corners_z(getParam<bool>("exclude_corners_z"))

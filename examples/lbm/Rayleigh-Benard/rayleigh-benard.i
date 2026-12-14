@@ -103,6 +103,8 @@ amplitude = '${Ny}/100.0'
   type = LBMStream
   buffer = 'f g'
   f_old = 'fpc gpc'
+  steady_state_buffer = T
+  substeps = 100
 []
 
 [TensorOutputs]
@@ -115,12 +117,10 @@ amplitude = '${Ny}/100.0'
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
+  type = TensorProblem
   scalar_constant_names = 'rho0 T_0  T_C  T_H  tau_f tau_T  g'
   scalar_constant_values = '1.0  1.05  1.0  1.1  0.7   0.7   0.0001'
-  substeps = 100
   print_debug_output = true
-  residual_tensor = T
 []
 
 [Executioner]

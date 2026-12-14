@@ -146,6 +146,7 @@
   type = LBMStream
   buffer = f
   f_old = fpc
+  substeps = 10
 []
 
 [Postprocessors]
@@ -182,8 +183,7 @@
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
-  substeps = 10
+  type = TensorProblem
   print_debug_output = true
   binary_media = domain
 []

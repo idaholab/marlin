@@ -10,7 +10,6 @@
 
 #include "TensorOperator.h"
 
-class LatticeBoltzmannProblem;
 class Lattice;
 
 /**
@@ -33,7 +32,6 @@ public:
   torch::Tensor ownedView(const torch::Tensor & t) const;
 
 protected:
-  LatticeBoltzmannProblem & _lb_problem;
   const Lattice & _lattice;
 
   // owned copy of output tensor

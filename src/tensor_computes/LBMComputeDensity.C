@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMComputeDensity.h"
-#include "LatticeBoltzmannProblem.h"
 
 registerMooseObject("MarlinApp", LBMComputeDensity);
 

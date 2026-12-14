@@ -9,7 +9,7 @@ expansion of the Maxwell-Boltzmann distribution.
 
 Given bulk scalar `bulk` (e.g., density or temperature) and velocity vector field `velocity`, this
 object computes `f_eq` on all lattice directions using the stencil weights and the lattice sound
-speed `c_s` defined by the `LatticeBoltzmannProblem`.
+speed `c_s` of the [`[Lattice]`](syntax/Lattice/index.md).
 
 ## Example Input File Syntax
 

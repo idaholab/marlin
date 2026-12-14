@@ -60,6 +60,10 @@ TensorProblem::TensorProblem(const InputParameters & parameters)
     _can_fetch_constants(true),
     _local_tensor_shape(_domain.getLocalGridSize())
 {
+  const auto & owned = _domain.getLocalGridSize();
+  _owned_shape.assign(owned.begin(), owned.end());
+  _owned_shape_q = _owned_shape;
+
   // get constants (for scalar constants we provide a shortcut in the problem block)
   for (const auto & [name, value] :
        getParam<std::string, Real>("scalar_constant_names", "scalar_constant_values"))
@@ -172,6 +176,32 @@ TensorProblem::init()
     variable_mapping += (std::get<bool>(tuple) ? "NODAL     " : "ELEMENTAL ") + buffer_name + '\n';
   if (!variable_mapping.empty())
     mooseInfo("Direct buffer to solution vector mappings:\n", variable_mapping);
+
+  // the population boundary conditions run in input order; their solid-mask setup needs the
+  // attached mask
+  for (auto & bc : _population_bcs)
+    bc->initialize();
+
+  // a face of a lattice Boltzmann grid is periodic (periodic_directions), or a population
+  // boundary condition closes it
+  if (_lattice_grid)
+  {
+    std::array<bool, 6> closed{};
+    for (const auto & bc : _population_bcs)
+      if (bc->isFace())
+        closed[static_cast<unsigned int>(bc->face())] = true;
+    for (const auto d : make_range(_dim))
+      for (const bool upper : {false, true})
+      {
+        const auto face = domainFace(d, upper);
+        if (!_domain.getPeriodicDirections()[d] && !closed[static_cast<unsigned int>(face)])
+          mooseError("The ",
+                     TensorBC::faceName(face),
+                     " face of the lattice Boltzmann grid is neither periodic nor closed. List its "
+                     "axis in [Domain] periodic_directions, or add a population boundary condition "
+                     "on it under [TensorComputes/BCs].");
+      }
+  }
 }
 
 void
@@ -205,11 +235,21 @@ TensorProblem::execute(const ExecFlagType & exec_type)
 
     // run solver
     if (_solver)
-      // the solver runs its computes through runCompute
-      runCompute(*_solver);
+      // the solver exchanges its inputs' ghost layers before each substep and runs its computes
+      // through runCompute
+      _solver->computeBuffer();
     else
+    {
+      // a lattice Boltzmann grid without a solver (no streaming): one pass of the population
+      // boundary conditions and the computes per time step, on the previous step's state
+      if (_lattice_grid)
+      {
+        advanceBufferStates();
+        applyPopulationBCs();
+      }
       for (auto & cmp : _computes)
         runCompute(*cmp);
+    }
   }
 
   if (exec_type == EXEC_TIMESTEP_END)
@@ -491,9 +531,24 @@ TensorProblem::advanceState()
 {
   FEProblem::advanceState();
 
+  // MOOSE calls this at the start of every time step; at the first one the buffers hold only the
+  // initial conditions, so there is no history to push yet
   if (timeStep() <= 1)
     return;
 
+  advanceBufferStates();
+}
+
+void
+TensorProblem::applyPopulationBCs()
+{
+  for (auto & bc : _population_bcs)
+    runCompute(*bc);
+}
+
+void
+TensorProblem::advanceBufferStates()
+{
   // move buffers in time
   std::size_t total_max = 0;
   for (auto & pair : _tensor_buffer)
@@ -546,6 +601,15 @@ TensorProblem::addTensorBuffer(const std::string & buffer_type,
   logAdd("TensorBufferBase", buffer_name, buffer_type, parameters);
 
   _tensor_buffer.try_emplace(buffer_name, tensor_buffer);
+
+  // a buffer of lattice Boltzmann populations makes the grid a lattice Boltzmann grid
+  const auto & value_dims = parameters.isParamValid("value_dimensions")
+                                ? parameters.get<std::vector<std::string>>("value_dimensions")
+                                : std::vector<std::string>{};
+  if (std::find(value_dims.begin(), value_dims.end(), "Q") != value_dims.end())
+    // its faces are periodic along the domain's periodic_directions, and closed by the population
+    // boundary conditions of [TensorComputes/BCs] on the others
+    _lattice_grid = true;
 
   // store variable mapping
   const auto & var_names = parameters.get<std::vector<AuxVariableName>>("map_to_aux_variable");
@@ -600,7 +664,18 @@ TensorProblem::addLattice(const std::string & lattice_type,
     mooseError("A problem can only have one lattice; '", name, "' is the second.");
   _lattice = _factory.create<Lattice>(lattice_type, name, parameters, 0);
   logAdd("Lattice", name, lattice_type, parameters);
-  latticeAdded();
+
+  // Q, the trailing axis of the distribution buffers (read by the computes' constructors)
+  _owned_shape_q.push_back(_lattice->_q);
+
+  // every buffer carries one halo layer, in serial too, whichever computes read neighbors: the
+  // lattice Boltzmann computes address their owned cells at offset _lattice_ghost_radius
+  if (!_domain.isRealSpaceMode())
+    mooseError("A [Lattice] needs `parallel_mode = REAL_SPACE` in [Domain] (its buffers carry a "
+               "halo).");
+  _lattice_ghost_radius = 1;
+  _max_ghost_layers = std::max(_max_ghost_layers, _lattice_ghost_radius);
+  updateLocalTensorShape();
 }
 
 const Lattice &
@@ -714,7 +789,8 @@ TensorProblem::checkBoundaryConditions() const
   for (const auto & [buffer_name, ghost_layers] : _buffer_ghost_layers)
     for (const auto d : make_range(_dim))
       for (const auto face : {2 * d, 2 * d + 1})
-        if (ghost_layers > 0 && !periodic[d] && !_bcs.count({buffer_name, face}))
+        if (ghost_layers > 0 && !periodic[d] && !_bcs.count({buffer_name, face}) &&
+            !populationFace(buffer_name, face))
           mooseError("Buffer '",
                      buffer_name,
                      "' is read with ghost layers but has no boundary condition on the ",
@@ -780,6 +856,12 @@ TensorProblem::checkBoundaryConditions() const
                    " axis. Use a finer grid or fewer ranks along that axis.");
 }
 
+bool
+TensorProblem::populationFace(const std::string & buffer_name, unsigned int face) const
+{
+  return _lattice_grid && !_bcs.count({buffer_name, face});
+}
+
 void
 TensorProblem::fillBoundaryGhosts(const std::string & buffer_name,
                                   torch::Tensor & tensor,
@@ -789,7 +871,10 @@ TensorProblem::fillBoundaryGhosts(const std::string & buffer_name,
                                   int64_t halo,
                                   int64_t owned_extent)
 {
-  const auto it = _bcs.find({buffer_name, 2 * d + (lower ? 0u : 1u)});
+  const unsigned int face = 2 * d + (lower ? 0u : 1u);
+  if (populationFace(buffer_name, face))
+    return;
+  const auto it = _bcs.find({buffer_name, face});
   if (it == _bcs.end())
     mooseError("No boundary condition for buffer '", buffer_name, "' on a non-periodic face.");
   it->second->fillGhostCells(tensor, ghost_layers, halo, owned_extent, _domain.getGridSpacing()(d));
@@ -1034,12 +1119,16 @@ TensorProblem::exchangeGhostLayers(const std::string & buffer_name,
 void
 TensorProblem::runCompute(TensorOperatorBase & compute)
 {
-  const auto & requirements = compute.getInputGhostLayers();
-  for (const auto & [buffer_name, ghost] : requirements)
+  exchangeInputGhostLayers(compute);
+  compute.computeBuffer();
+}
+
+void
+TensorProblem::exchangeInputGhostLayers(const TensorOperatorBase & compute)
+{
+  for (const auto & [buffer_name, ghost] : compute.getInputGhostLayers())
     if (ghost > 0)
       exchangeGhostLayers(buffer_name, ghost);
-
-  compute.computeBuffer();
 }
 
 void

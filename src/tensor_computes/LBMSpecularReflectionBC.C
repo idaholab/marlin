@@ -8,7 +8,6 @@
 
 #include "LBMSpecularReflectionBC.h"
 #include "PopulationBC.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 #include <unordered_map>
@@ -107,7 +106,7 @@ LBMSpecularReflectionBC::validParams()
 
 LBMSpecularReflectionBC::LBMSpecularReflectionBC(const InputParameters & parameters)
   : PopulationBC(parameters),
-    _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
+    _f_old(_tensor_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
     _local_Knudsen_number(getInputBuffer("local_Knudsen_number")),
     _indices_built(false)
 {

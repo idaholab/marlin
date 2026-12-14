@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMNonEquilibriumExtrapolation.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 using namespace torch::indexing;
@@ -53,10 +52,10 @@ LBMNonEquilibriumExtrapolation::LBMNonEquilibriumExtrapolation(const InputParame
   : PopulationBC(parameters),
     _prescribe_type(getParam<MooseEnum>("prescribe_type")),
     _order(getParam<MooseEnum>("order") == "second" ? 2 : 1),
-    _prescribed_u({_lb_problem.getConstant<Real>(getParam<std::string>("ux")),
-                   _lb_problem.getConstant<Real>(getParam<std::string>("uy")),
-                   _lb_problem.getConstant<Real>(getParam<std::string>("uz"))}),
-    _prescribed_rho(_lb_problem.getConstant<Real>(getParam<std::string>("prescribed_rho")))
+    _prescribed_u({_tensor_problem.getConstant<Real>(getParam<std::string>("ux")),
+                   _tensor_problem.getConstant<Real>(getParam<std::string>("uy")),
+                   _tensor_problem.getConstant<Real>(getParam<std::string>("uz"))}),
+    _prescribed_rho(_tensor_problem.getConstant<Real>(getParam<std::string>("prescribed_rho")))
 {
 }
 

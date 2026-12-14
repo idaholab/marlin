@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LatticeBoltzmannOperator.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 InputParameters
@@ -26,15 +25,14 @@ LatticeBoltzmannOperator::validParams()
 
 LatticeBoltzmannOperator::LatticeBoltzmannOperator(const InputParameters & parameters)
   : TensorOperator(parameters),
-    _lb_problem(dynamic_cast<LatticeBoltzmannProblem &>(_tensor_problem)),
-    _lattice(_lb_problem.getLattice()),
+    _lattice(_tensor_problem.getLattice()),
     _ex(_lattice._ex.clone().reshape({1, 1, 1, _lattice._q})),
     _ey(_lattice._ey.clone().reshape({1, 1, 1, _lattice._q})),
     _ez(_lattice._ez.clone().reshape({1, 1, 1, _lattice._q})),
     _w(_lattice._weights.clone().reshape({1, 1, 1, _lattice._q})),
-    _shape(_lb_problem.getOwnedShape()),
-    _shape_q(_lb_problem.getOwnedShapeQ()),
-    _radius(_lb_problem.getGhostRadius()),
+    _shape(_tensor_problem.getOwnedShape()),
+    _shape_q(_tensor_problem.getOwnedShapeQ()),
+    _radius(_tensor_problem.getLatticeGhostRadius()),
     _solid_values(getParam<std::vector<int>>("solid_values"))
 {
   if (std::find(_solid_values.begin(), _solid_values.end(), 0) == _solid_values.end())

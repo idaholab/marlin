@@ -46,7 +46,7 @@ protected:
   /// the stencil at the domain's grid spacing, applied matrix-free (central, isotropic)
   StencilKernel _kernel;
 
-  /// the padding of a lattice Boltzmann grid's field (isotropic on a LatticeBoltzmannProblem)
+  /// the padding of a lattice Boltzmann grid's field (isotropic when TensorProblem::latticeGrid())
   std::unique_ptr<LatticeFieldPadding> _lattice_padding;
 };
 

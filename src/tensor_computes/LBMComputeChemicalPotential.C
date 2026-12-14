@@ -27,8 +27,8 @@ LBMComputeChemicalPotential::LBMComputeChemicalPotential(const InputParameters &
   : LatticeBoltzmannOperator(parameters),
     _phi(getInputBuffer("phi")),
     _laplacian_phi(getInputBuffer("laplacian_phi")),
-    _D(_lb_problem.getConstant<Real>(getParam<std::string>("thickness"))),
-    _sigma(_lb_problem.getConstant<Real>(getParam<std::string>("sigma")))
+    _D(_tensor_problem.getConstant<Real>(getParam<std::string>("thickness"))),
+    _sigma(_tensor_problem.getConstant<Real>(getParam<std::string>("sigma")))
 {
 }
 

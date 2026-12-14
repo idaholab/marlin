@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "PopulationBC.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 InputParameters
@@ -50,18 +49,28 @@ PopulationBC::mediaHas(int value) const
   return torch::any(media == value).item<bool>();
 }
 
+std::array<bool, 6>
+PopulationBC::ownedFaces() const
+{
+  std::array<bool, 6> owns{};
+  for (const auto d : make_range(_dim))
+    for (const bool upper : {false, true})
+      owns[2 * d + upper] = _domain.ownsFace(domainFace(d, upper));
+  return owns;
+}
+
 const torch::Tensor &
 PopulationBC::wallLayer() const
 {
   return _tensor_problem.solidMask().wallLayer(
-      _dim, _domain.getPeriodicDirections(), _domain.comm().size() > 1, _radius);
+      _dim, _domain.getPeriodicDirections(), ownedFaces(), _radius);
 }
 
 const std::vector<torch::indexing::TensorIndex> &
 PopulationBC::maskIndex(int node) const
 {
   return _tensor_problem.solidMask().index(
-      node, _dim, _domain.getPeriodicDirections(), _domain.comm().size() > 1, _radius);
+      node, _dim, _domain.getPeriodicDirections(), ownedFaces(), _radius);
 }
 
 int64_t

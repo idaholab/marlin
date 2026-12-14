@@ -27,7 +27,7 @@ Each boundary node is classified by encoding the connectivity of its 9 D2Q9 neig
 
 ### Requirements
 
-- A `binary_media` buffer must be defined in `LatticeBoltzmannProblem` to identify solid and fluid regions.
+- A `binary_media` buffer must be set in the [TensorProblem.md] to identify solid and fluid regions.
 - Only `boundary = wall` is supported (domain-edge boundaries such as `left`, `right`, etc. are not handled by this object).
 - Only D2Q9 stencils are currently supported.
 

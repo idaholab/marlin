@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMMicroscopicZeroGradientBC.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 using namespace torch::indexing;

@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMApplyForces.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 using namespace torch::indexing;
@@ -31,7 +30,7 @@ LBMApplyForces::LBMApplyForces(const InputParameters & parameters)
     _velocity(getInputBuffer("velocity")),
     _density(getInputBuffer("rho")),
     _forces(getInputBuffer("forces")),
-    _tau(_lb_problem.getConstant<Real>(getParam<std::string>("tau0")))
+    _tau(_tensor_problem.getConstant<Real>(getParam<std::string>("tau0")))
 {
   _source_term = torch::zeros(_tensor_problem.getLocalTensorShape({_lattice._q}),
                               MooseTensor::floatTensorOptions());

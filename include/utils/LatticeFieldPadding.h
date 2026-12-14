@@ -14,17 +14,14 @@ class DomainAction;
 
 /**
  * A scalar field of a lattice Boltzmann grid with one valid ghost layer on every side, for the
- * isotropic stencils. A lattice Boltzmann grid is periodic on every axis; its walls are
- * bounce-back populations, not domain faces. The ghosts are the periodic neighbors, except on
- * the faces listed as walls, where they repeat the edge cells (zero normal gradient).
- *
- * In serial the field has no halo and is padded here; in parallel its halo holds the exchanged
- * periodic neighbors, and only the wall faces this rank owns are overwritten.
+ * isotropic stencils. The walls of a lattice Boltzmann grid are bounce-back populations, not
+ * ghost-cell boundary conditions. The halo holds the exchanged periodic neighbors; on the faces
+ * listed as walls (this rank owns) the ghosts repeat the edge cells (zero normal gradient).
  */
 class LatticeFieldPadding
 {
 public:
-  /// halo: the field's ghost layers (0 in serial); zero_gradient_faces: the wall faces
+  /// halo: the field's ghost layers (one); zero_gradient_faces: the wall faces
   LatticeFieldPadding(const DomainAction & domain,
                       int64_t halo,
                       const std::vector<DomainFace> & zero_gradient_faces);

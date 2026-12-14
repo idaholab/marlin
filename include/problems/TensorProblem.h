@@ -76,6 +76,10 @@ public:
   // move tensors in time
   void advanceState() override;
 
+  /// push every buffer's current state into its history (no MOOSE state, no first-step guard);
+  /// for solvers that keep their own substep history, such as lattice Boltzmann streaming
+  void advanceBufferStates();
+
   // recompute quantities on grid size change
   virtual void gridChanged();
 
@@ -137,6 +141,25 @@ public:
   /// get the domain shape (to build tensors from scratch) TODO: make sure this is local
   const torch::IntArrayRef & getShape() { return _shape; }
   unsigned int getMaxGhostLayer() const { return _max_ghost_layers; }
+
+  /// true when the grid carries lattice Boltzmann populations (a buffer with value dimension Q);
+  /// a [Lattice] alone may only provide the isotropic stencils of an FD problem
+  bool latticeGrid() const { return _lattice_grid; }
+  /// the halo every buffer carries once a [Lattice] is declared, at which the lattice Boltzmann
+  /// computes address their owned cells (1 in parallel, 0 in serial)
+  const unsigned int & getLatticeGhostRadius() const { return _lattice_ghost_radius; }
+  /// owned cells along x, y, z (1 along z in 2D)
+  const std::vector<int64_t> & getOwnedShape() const { return _owned_shape; }
+  /// getOwnedShape() with the lattice size Q appended (once a lattice is added)
+  const std::vector<int64_t> & getOwnedShapeQ() const { return _owned_shape_q; }
+  /// the number of solver substeps taken so far, over all time steps
+  const int & getTotalSteps() const { return _t_total; }
+  /// count one more solver substep (see getTotalSteps())
+  void countSubstep() { ++_t_total; }
+
+  /// run the population boundary conditions (lattice Boltzmann), in input order
+  void applyPopulationBCs();
+
   /// the deepest ghost layer any compute reads of buffer_name (0 if none reads its ghosts)
   unsigned int getBufferGhostLayers(const std::string & buffer_name) const;
   std::vector<int64_t> getLocalTensorShape(const std::vector<int64_t> & extra_dims) const;
@@ -173,6 +196,10 @@ public:
    */
   void runCompute(TensorOperatorBase & compute);
 
+  /// exchange the ghost layers compute requested on each input buffer (the first half of
+  /// runCompute); the solver calls it before each of its substeps
+  void exchangeInputGhostLayers(const TensorOperatorBase & compute);
+
   /// add the lattice (velocity set); at most one per problem
   void addLattice(const std::string & lattice_type,
                   const std::string & name,
@@ -186,8 +213,7 @@ public:
   const SolidMask & solidMask() const { return _solid_mask; }
 
   /// the boundary condition of buffer_name on a face (null if none)
-  const GhostBC * getBoundaryCondition(const std::string & buffer_name,
-                                                       unsigned int face) const
+  const GhostBC * getBoundaryCondition(const std::string & buffer_name, unsigned int face) const
   {
     const auto it = _bcs.find({buffer_name, face});
     return it == _bcs.end() ? nullptr : it->second.get();
@@ -232,9 +258,6 @@ protected:
                                 InputParameters & parameters,
                                 TensorComputeList & list);
 
-  /// called once addLattice has created the lattice
-  virtual void latticeAdded() {}
-
   /// execute initial conditionobjects
   void executeTensorInitialConditions();
 
@@ -255,8 +278,13 @@ protected:
   /// non-periodic face, and that every boundary condition acts on such a buffer
   void checkBoundaryConditions() const;
 
+  /// true on a lattice Boltzmann grid when buffer_name has no ghost-cell boundary condition on
+  /// face: the population boundary conditions close the face, and its ghost cells stay unfilled
+  bool populationFace(const std::string & buffer_name, unsigned int face) const;
+
   /// fill ghost cells for buffer_name on a non-periodic physical domain face
-  /// (direction d, lower or upper side) from its boundary condition
+  /// (direction d, lower or upper side) from its boundary condition (nothing on a population
+  /// face)
   void fillBoundaryGhosts(const std::string & buffer_name,
                           torch::Tensor & tensor,
                           unsigned int d,
@@ -344,6 +372,17 @@ protected:
   unsigned int _max_ghost_layers = 0;
   std::map<std::string, unsigned int> _buffer_ghost_layers;
   std::array<int64_t, 3> _local_tensor_shape{{0, 0, 0}};
+
+  /// see latticeGrid() and getLatticeGhostRadius()
+  bool _lattice_grid = false;
+  unsigned int _lattice_ghost_radius = 0;
+
+  /// see getOwnedShape() and getOwnedShapeQ()
+  std::vector<int64_t> _owned_shape;
+  std::vector<int64_t> _owned_shape_q;
+
+  /// see getTotalSteps()
+  int _t_total = 0;
 
 private:
   std::list<InputParameters> _buffer_params;

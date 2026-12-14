@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMEquilibriumBC.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 registerMooseObject("MarlinApp", LBMDirichletBC);
@@ -46,12 +45,11 @@ LBMEquilibriumBCTempl<kind>::validParams()
 template <LBMEquilibriumBCKind kind>
 LBMEquilibriumBCTempl<kind>::LBMEquilibriumBCTempl(const InputParameters & parameters)
   : PopulationBC(parameters),
-    _f_old(_lb_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
+    _f_old(_tensor_problem.getBufferOld(getParam<TensorInputBufferName>("f_old"), 1)),
     _feq(getInputBuffer("feq")),
     _rho(getInputBuffer("rho")),
     _velocity(getInputBuffer("velocity")),
-    _boundary_value(
-        getParam<Real>(kind == LBMEquilibriumBCKind::VALUE ? "value" : "gradient"))
+    _boundary_value(getParam<Real>(kind == LBMEquilibriumBCKind::VALUE ? "value" : "gradient"))
 {
   if (kind == LBMEquilibriumBCKind::GRADIENT)
     for (const auto f : make_range(6u))

@@ -291,6 +291,7 @@ D = 4
   type = LBMStream
   buffer = 'h f'
   f_old = 'h_post_collision f_post_collision'
+  substeps = 5
 []
 
 [Postprocessors]
@@ -317,8 +318,7 @@ D = 4
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
-  substeps = 5
+  type = TensorProblem
   print_debug_output = true
   scalar_constant_names = 'tau_h D sigma'
   scalar_constant_values = '${tau_h} ${D} ${sigma}'

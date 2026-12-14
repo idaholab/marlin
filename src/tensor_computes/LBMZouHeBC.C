@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMZouHeBC.h"
-#include "LatticeBoltzmannProblem.h"
 #include "Lattice.h"
 
 registerMooseObject("MarlinApp", LBMZouHeDensityBC);
@@ -42,7 +41,7 @@ template <LBMZouHeBCKind kind>
 LBMZouHeBCTempl<kind>::LBMZouHeBCTempl(const InputParameters & parameters)
   : PopulationBC(parameters),
     _f(getInputBufferByName(getParam<TensorInputBufferName>("f"))),
-    _value(_lb_problem.getConstant<Real>(getParam<std::string>("value"))),
+    _value(_tensor_problem.getConstant<Real>(getParam<std::string>("value"))),
     _perturb(kind == LBMZouHeBCKind::VELOCITY && getParam<bool>("perturb"))
 {
   const auto & h = _lattice.host();
@@ -175,10 +174,9 @@ LBMZouHeBCTempl<kind>::d2q9Face(DomainFace face)
   auto f0 = f_face.select(-1, 0);
   auto ft_pos = f_face.select(-1, x ? 2 : 1);
   auto ft_neg = f_face.select(-1, x ? 4 : 3);
-  const std::array<int64_t, 3> out = x ? (upper ? std::array<int64_t, 3>{1, 5, 8}
-                                                : std::array<int64_t, 3>{3, 6, 7})
-                                       : (upper ? std::array<int64_t, 3>{2, 5, 6}
-                                                : std::array<int64_t, 3>{4, 7, 8});
+  const std::array<int64_t, 3> out =
+      x ? (upper ? std::array<int64_t, 3>{1, 5, 8} : std::array<int64_t, 3>{3, 6, 7})
+        : (upper ? std::array<int64_t, 3>{2, 5, 6} : std::array<int64_t, 3>{4, 7, 8});
   auto known = torch::add(f_face.select(-1, out[0]), f_face.select(-1, out[1]))
                    .add_(f_face.select(-1, out[2]))
                    .mul_(2.0)
@@ -276,8 +274,8 @@ LBMZouHeBCTempl<kind>::d2q9Face(DomainFace face)
       const int in_k = lower_in[k];
       const int opp_k = h.op[in_k];
       const double et_opp = e_t[opp_k];
-      auto update = f_face.select(-1, in_k) + 0.5 * et_opp * (ft_neg - ft_pos) -
-                    (1.0 / 6.0) * known * _value;
+      auto update =
+          f_face.select(-1, in_k) + 0.5 * et_opp * (ft_neg - ft_pos) - (1.0 / 6.0) * known * _value;
       u_face.select(-1, opp_k).copy_(update);
     }
   }

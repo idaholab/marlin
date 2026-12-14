@@ -296,16 +296,16 @@ D = 4
   type = LBMStream
   buffer = 'h f'
   f_old = 'h_post_collision f_post_collision'
+  check_interval = 100
+  steady_state_buffer = phi
+  substeps = 500
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
-  substeps = 500
+  type = TensorProblem
   print_debug_output = true
   scalar_constant_names = 'tau_h D sigma'
   scalar_constant_values = '${tau_h} ${D} ${sigma}'
-  log_interval = 100
-  residual_tensor = phi
 []
 
 [Executioner]

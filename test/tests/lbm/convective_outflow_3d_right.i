@@ -142,13 +142,13 @@
   type = LBMStream
   buffer = f
   f_old = fpc
+  substeps = 1
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
+  type = TensorProblem
   scalar_constant_names = 'Uc'
   scalar_constant_values = '0.005'
-  substeps = 1
 []
 
 [Postprocessors]

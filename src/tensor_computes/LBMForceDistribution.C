@@ -37,9 +37,9 @@ LBMForceDistribution::LBMForceDistribution(const InputParameters & parameters)
     _velocity(getInputBuffer("velocity")),
     _forces(getInputBuffer("forces")),
     _tau_tensor(getInputBuffer("tau_tensor")),
-    _tau(_lb_problem.getConstant<Real>(getParam<std::string>("tau"))),
-    _rho_l(_lb_problem.getConstant<Real>(getParam<std::string>("rho_l"))),
-    _rho_g(_lb_problem.getConstant<Real>(getParam<std::string>("rho_g"))),
+    _tau(_tensor_problem.getConstant<Real>(getParam<std::string>("tau"))),
+    _rho_l(_tensor_problem.getConstant<Real>(getParam<std::string>("rho_l"))),
+    _rho_g(_tensor_problem.getConstant<Real>(getParam<std::string>("rho_g"))),
     _is_dynamic_relaxation(getParam<bool>("is_dynamic_relaxation"))
 {
   _source_term = torch::zeros(_tensor_problem.getLocalTensorShape({_lattice._q}),
