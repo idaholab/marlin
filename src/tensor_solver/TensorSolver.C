@@ -75,6 +75,8 @@ TensorSolver::getBufferOldByName(const TensorInputBufferName & buffer_name,
   _input_buffer_ghost_layers[buffer_name] =
       std::max(_input_buffer_ghost_layers[buffer_name], ghost_layers);
   _tensor_problem.registerGhostLayerRequest(buffer_name, ghost_layers);
+  // the solver moves the history it reads
+  _history_buffers.insert(buffer_name);
   return _tensor_problem.getBufferOld(buffer_name, max_states, ghost_layers);
 }
 
@@ -88,6 +90,12 @@ TensorSolver::updateDependencies()
     {
       _compute = cmp;
       _compute->updateDependencies();
+
+      _owned_buffers.clear();
+      _compute->writtenBuffers(_owned_buffers);
+      _owned_buffers.insert(_supplied_buffers.begin(), _supplied_buffers.end());
+      _owned_buffers.insert(_history_buffers.begin(), _history_buffers.end());
+      addOwnedBuffers(_owned_buffers);
       return;
     }
 
@@ -106,11 +114,12 @@ TensorSolver::computeBuffer()
 {
   _sub_time = _time;
   _sub_dt = _dt / _substeps;
+  _failed = false;
 
   for (_substep = 0; _substep < _substeps; _substep++)
   {
     if (advancesStateEverySubstep())
-      _tensor_problem.advanceBufferStates();
+      _tensor_problem.advanceBufferStates(_owned_buffers);
 
     // each substep reads the inputs the previous one wrote: exchange the ghost layers the solver
     // requested on them (after the state moved, as the substep reads the moved state)
@@ -118,11 +127,14 @@ TensorSolver::computeBuffer()
 
     // perform the actual sub timestep
     substep();
+    if (_failed)
+      return;
 
     const auto status = _steady_state.check(_substep);
     if (status == SteadyStateMonitor::Status::DIVERGED)
     {
       _tensor_problem.getMooseApp().getExecutioner()->fixedPointSolve().failStep();
+      _failed = true;
       return;
     }
 
@@ -134,8 +146,10 @@ TensorSolver::computeBuffer()
     if (status == SteadyStateMonitor::Status::STEADY)
       return;
 
-    // we skip the advanceState on the last substep because MOOSE will call that automatically
-    if (!advancesStateEverySubstep() && _substep < _substeps - 1)
-      _tensor_problem.advanceState();
+    // we skip the advance on the last substep because MOOSE advances every buffer at the time
+    // step boundary; like that one, it moves no history in the first time step, which holds only
+    // the initial conditions
+    if (!advancesStateEverySubstep() && _substep < _substeps - 1 && _tensor_problem.timeStep() > 1)
+      _tensor_problem.advanceBufferStates(_owned_buffers);
   }
 }

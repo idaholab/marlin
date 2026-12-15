@@ -28,6 +28,12 @@ public:
   GradientOperatorTempl(const InputParameters & parameters);
 
   virtual void computeBuffer() override;
+
+  /// the input, whose closed-face ghosts the lattice padding fills (isotropic on a lattice grid)
+  virtual std::set<std::string> selfPaddedInputs() const override
+  {
+    return _lattice_padding ? std::set<std::string>{_input_name} : std::set<std::string>{};
+  }
   virtual void gridChanged() override;
 
   /// Parallel FFT uses MPI communication, which cannot be JIT traced

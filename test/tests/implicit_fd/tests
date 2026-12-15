@@ -38,7 +38,20 @@
       csvdiff = be_mode_3d_5pt.csv
       compute_devices = 'cpu cuda'
       min_slots = 2 # memory heavy
-      detail = 'in 3D with the 5-point stencil, and'
+      detail = 'in 3D with the 5-point stencil,'
+    []
+    [2d_3pt_x]
+      type = CSVDiff
+      input = be_mode.i
+      # a mode independent of y: its initial condition broadcasts along y into the ghost layers
+      cli_args = "TensorSolver/linear_solver=TORCH_PCG dt2=0.02 mode='sin(2*pi*x)' dim=1 Outputs/file_base=be_mode_2d_3pt_x"
+      csvdiff = be_mode_2d_3pt_x.csv
+      # max_error is the linear solve's error, up to 1.2e-10 at l_tol = 1e-8, which varies with
+      # the partition
+      abs_zero = 1e-9
+      compute_devices = 'cpu cuda'
+      min_slots = 2 # memory heavy
+      detail = 'in 2D with the 3-point stencil for a mode constant along one axis, and'
     []
     [2d_3pt_mps]
       type = CSVDiff

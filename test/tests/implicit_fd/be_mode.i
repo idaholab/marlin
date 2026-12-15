@@ -10,6 +10,8 @@ dt = 0.01
 dt2 = 0.01
 n = 32
 stencil = 3
+# the mode, and the number of axes it varies along (an x-only mode, dim = 1, is constant along y)
+mode = 'sin(2*pi*x)*sin(2*pi*y)'
 dim = 2
 
 # Symbol of -Laplacian per axis for the wavenumber 2 pi, h = 1/n:
@@ -47,7 +49,7 @@ lambda = '${fparse dim * if(stencil = 3, lambda3, lambda5)}'
     [u_ic]
       type = ParsedCompute
       buffer = u
-      expression = 'sin(2*pi*x)*sin(2*pi*y)'
+      expression = '${mode}'
       extra_symbols = true
     []
   []
@@ -70,7 +72,7 @@ lambda = '${fparse dim * if(stencil = 3, lambda3, lambda5)}'
       type = ParsedCompute
       buffer = gold
       # g(dt)^(t/dt) up to t1 = 5 dt, then g(dt)^5 g(dt2)^((t - t1)/dt2)
-      expression = 'sin(2*pi*x)*sin(2*pi*y) * if(t < t1 + dt / 2, g1^(t / dt), g1^5 * g2^((t - t1) / dt2))'
+      expression = '${mode} * if(t < t1 + dt / 2, g1^(t / dt), g1^5 * g2^((t - t1) / dt2))'
       constant_names = 'g1 g2 dt dt2 t1'
       constant_expressions = '${fparse 1 / (1 + dt * D * lambda)} ${fparse 1 / (1 + dt2 * D * lambda)} ${dt} ${dt2} ${fparse 5 * dt}'
       extra_symbols = true

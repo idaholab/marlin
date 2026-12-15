@@ -6,19 +6,22 @@
 /*                        ALL RIGHTS RESERVED                         */
 /**********************************************************************/
 
-#include "LBMStream.h"
+#include "LBMSolver.h"
 #include "TensorProblem.h"
 #include "Lattice.h"
+#include "PopulationBC.h"
 
 using namespace torch::indexing;
 
-registerMooseObject("MarlinApp", LBMStream);
+registerMooseObject("MarlinApp", LBMSolver);
 
 InputParameters
-LBMStream::validParams()
+LBMSolver::validParams()
 {
   InputParameters params = TensorSolver::validParams();
-  params.addClassDescription("LBM Streaming operation.");
+  params.addClassDescription("Lattice Boltzmann solver: every substep streams the distributions, "
+                             "applies the population boundary conditions and runs the root "
+                             "compute (moments, equilibrium, collision).");
   params.addParam<std::vector<TensorOutputBufferName>>(
       "buffer", {}, "The buffer this solver is writing to");
 
@@ -26,7 +29,7 @@ LBMStream::validParams()
   return params;
 }
 
-LBMStream::LBMStream(const InputParameters & parameters)
+LBMSolver::LBMSolver(const InputParameters & parameters)
   : TensorSolver(parameters),
     _lattice(_tensor_problem.getLattice()),
     _radius(_tensor_problem.getLatticeGhostRadius())
@@ -56,7 +59,19 @@ LBMStream::LBMStream(const InputParameters & parameters)
 }
 
 void
-LBMStream::substep()
+LBMSolver::addOwnedBuffers(std::set<std::string> & owned) const
+{
+  // what they write, and the history they read
+  for (const auto & bc : _tensor_problem.populationBCs())
+  {
+    bc->writtenBuffers(owned);
+    if (bc->isParamValid("f_old"))
+      owned.insert(bc->getParam<TensorInputBufferName>("f_old"));
+  }
+}
+
+void
+LBMSolver::substep()
 {
   // streaming reads the neighbors' old distributions; the boundary conditions then rewrite the
   // populations streamed in from outside the domain, and the root compute (collision, moments)
@@ -67,7 +82,7 @@ LBMStream::substep()
 }
 
 void
-LBMStream::stream()
+LBMSolver::stream()
 {
   // Ensure all input buffers have the same ghost layers
   for (const auto & [name, ghost] : _input_buffer_ghost_layers)
@@ -124,7 +139,7 @@ LBMStream::stream()
 }
 
 torch::Tensor
-LBMStream::nextBuffer(std::size_t v, const torch::Tensor & u)
+LBMSolver::nextBuffer(std::size_t v, const torch::Tensor & u)
 {
   // Reuse the tensor this variable held two substeps ago when nothing else references its
   // storage anymore, instead of allocating (and page-faulting) a new lattice every substep.

@@ -19,7 +19,7 @@ Coordinator for Marlin tensor simulations: owns the Domain, schedules `TensorCom
 A [`[Lattice]`](syntax/Lattice/index.md) block declares the lattice Boltzmann velocity set;
 every buffer then carries one halo layer (`parallel_mode = REAL_SPACE`), in serial too. A buffer
 of lattice Boltzmann populations (`value_dimensions = Q`, see [PlainTensorBuffer.md]) makes the
-grid a lattice Boltzmann grid, which the [LBMStream.md] solver advances. A lattice alone only
+grid a lattice Boltzmann grid, which the [LBMSolver.md] solver advances. A lattice alone only
 provides the isotropic stencils (e.g. [`IsotropicLaplacian`](LaplacianOperator.md)) to
 finite-difference problems.
 

@@ -473,6 +473,14 @@ ImplicitFDSolver::findExplicitComputes()
 }
 
 void
+ImplicitFDSolver::addOwnedBuffers(std::set<std::string> & owned) const
+{
+  for (const auto & field : _fields)
+    for (const auto * op : field._operators)
+      op->writtenBuffers(owned);
+}
+
+void
 ImplicitFDSolver::substep()
 {
   // update the explicit terms (sources); the nonlinear solve evaluates them at its iterates
@@ -664,6 +672,7 @@ ImplicitFDSolver::failSubstep(const std::string & failure)
   for (auto & field : _fields)
     field._u = field._u_old;
   _is_converged = false;
+  _failed = true;
 }
 
 torch::Tensor

@@ -135,7 +135,7 @@
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = f
   f_old = f_post_collision
   steady_state_buffer = speed

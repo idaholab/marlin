@@ -1,0 +1,155 @@
+[Tests]
+  design = 'SolverSequence.md SelectComponent.md'
+  issues = '#200'
+  [lbm_fd_scalar]
+    type = CSVDiff
+    input = sequence_scalar.i
+    csvdiff = sequence_scalar_out.csv
+    # error_max is the linear solve's error (l_tol = 1e-8), about 1e-8, which varies with the
+    # partition
+    abs_zero = 1e-7
+    requirement = 'The system shall run a lattice Boltzmann flow and an implicit finite-difference scalar on one grid in sequence every time step, the scalar decaying by the exact discrete backward Euler factor while the flow develops.'
+    compute_devices = 'cpu cuda'
+    min_parallel = 1
+    max_parallel = 4
+  []
+  [physical_units]
+    type = CSVDiff
+    input = physical_units.i
+    csvdiff = physical_units_out.csv
+    # error_max is round-off, up to 3.4e-14
+    abs_zero = 1e-12
+    requirement = 'The system shall couple a lattice Boltzmann flow to a finite-difference field on a grid in physical units, the lattice spacing being the grid spacing and a lattice time unit the time step over the flow\'s substeps, advecting the field by the flow\'s velocity converted to physical units exactly one cell per step at a Courant number of one.'
+    compute_devices = 'cpu cuda'
+    min_parallel = 1
+    max_parallel = 4
+  []
+  [rayleigh_benard]
+    requirement = 'The system shall solve Rayleigh-Benard convection with a lattice Boltzmann flow driven by the buoyancy of an implicit finite-difference temperature that the flow advects,'
+    [convection]
+      type = CSVDiff
+      input = rayleigh_benard.i
+      csvdiff = rayleigh_benard_out.csv
+      detail = 'forming steady convection rolls above the onset of convection, which carry heat between the walls, and'
+      compute_devices = 'cpu cuda'
+      min_parallel = 1
+      max_parallel = 4
+    []
+    [conduction]
+      type = CSVDiff
+      input = rayleigh_benard.i
+      cli_args = 'Ra=1000 Outputs/file_base=rayleigh_benard_conduction'
+      csvdiff = rayleigh_benard_conduction.csv
+      # u_max is the lattice's spurious flow, about 7e-6, whose round-off varies with the partition
+      override_columns = u_max
+      override_rel_err = 1e-2
+      override_abs_zero = 1e-10
+      detail = 'returning to pure conduction below the onset.'
+      compute_devices = 'cpu cuda'
+      min_parallel = 1
+      max_parallel = 4
+    []
+  []
+  [conjugate_counterflow]
+    type = CSVDiff
+    input = conjugate_counterflow.i
+    csvdiff = conjugate_counterflow_out.csv
+    requirement = 'The system shall solve conjugate heat transfer between two counter-flowing lattice Boltzmann streams split by a conducting solid wall, with inlets and outlets on parts of the domain faces and an implicit finite-difference temperature over the fluid and the solid, the heat the hot stream loses reaching the cold one.'
+    compute_devices = 'cpu cuda'
+    min_parallel = 1
+    max_parallel = 4
+  []
+  [retry]
+    type = CSVDiff
+    input = sequence_retry.i
+    csvdiff = sequence_retry_out.csv
+    expect_out = 'Solve failed, cutting timestep.*Solve failed, cutting timestep'
+    requirement = 'The system shall retry a time step of a solver sequence with a smaller time step when its first solver fails, restarting every solver of the sequence from its previous state.'
+    compute_devices = 'cpu cuda'
+  []
+  [errors]
+    requirement = 'The system shall report an error'
+    [dt_changed]
+      type = RunException
+      input = sequence_scalar.i
+      cli_args = "Executioner/TimeStepper/type=TimeSequenceStepper Executioner/TimeStepper/time_sequence='0 10 15 25'"
+      expect_err = 'The time step changed from 10 to 5, but the lattice Boltzmann solver of the sequence needs a fixed time step'
+      detail = 'when the time step of a sequence with a lattice Boltzmann solver changes,'
+    []
+    [unequal_spacing]
+      type = RunException
+      input = sequence_scalar.i
+      cli_args = 'Domain/xmax=8'
+      expect_err = 'The lattice Boltzmann solver of a SolverSequence needs the same grid spacing on every axis'
+      detail = 'when the grid of a sequence with a lattice Boltzmann solver has different spacings along its axes,'
+    []
+    [no_root_compute]
+      type = RunException
+      input = no_root_compute.i
+      expect_err = 'The solver \[TensorSolver/Solvers/b\] of a SolverSequence needs a root_compute'
+      detail = 'when a solver of a sequence has no root compute,'
+    []
+    [not_listed]
+      type = RunException
+      input = sequence_scalar.i
+      cli_args = 'TensorSolver/solvers=flow'
+      expect_err = "The solver 'scalar' is declared but not listed here"
+      detail = 'when a solver of a sequence is not listed in its solvers,'
+    []
+    [listed_twice]
+      type = RunException
+      input = sequence_scalar.i
+      cli_args = "TensorSolver/solvers='flow scalar flow'"
+      expect_err = "The solver 'flow' is listed twice"
+      detail = 'when a solver is listed twice,'
+    []
+    [shared_buffer]
+      type = RunException
+      input = sequence_scalar.i
+      cli_args = "TensorComputes/Solve/flow/computes='equilibrium collision density_compute velocity_compute lapT_compute'"
+      expect_err = "The buffer 'lapT' is written by both 'flow' and 'scalar'"
+      detail = 'when two solvers of a sequence write the same buffer,'
+    []
+    [not_a_sequence]
+      type = RunException
+      input = sequence_scalar.i
+      cli_args = 'TensorSolver/type=LBMSolver'
+      expect_err = 'The solvers under \[TensorSolver/Solvers\] need \[TensorSolver\] type = SolverSequence'
+      detail = 'when child solvers are declared without a sequence, and'
+    []
+    [missing_field_bc]
+      type = RunException
+      input = missing_field_bc.i
+      expect_err = "Buffer 'T' is read with ghost layers but has no boundary condition on the top face"
+      detail = 'when a finite-difference field on a lattice Boltzmann grid has no boundary condition on a face that only population boundary conditions close,'
+    []
+    [face_region_not_on_face]
+      type = RunException
+      input = conjugate_counterflow.i
+      cli_args = 'TensorComputes/BCs/walls/face_region=1'
+      expect_err = 'Only a boundary condition on a domain face takes a face_region'
+      detail = 'when a population boundary condition that is not on a domain face is given a face region,'
+    []
+    [face_region_solid]
+      type = RunException
+      input = conjugate_counterflow.i
+      cli_args = 'TensorComputes/BCs/hot_inlet/face_region=0'
+      expect_err = 'The face region must be a fluid value of the binary media'
+      detail = 'when the face region of a population boundary condition is the solid value,'
+    []
+    [no_component]
+      type = RunException
+      input = conjugate_counterflow.i
+      cli_args = 'TensorComputes/Postprocess/ux_compute/component=2'
+      expect_err = "The input 'velocity' of shape .* has no component 2"
+      detail = 'when a selected component is beyond the components of a vector buffer,'
+    []
+    [later_failure]
+      type = RunException
+      input = sequence_retry.i
+      cli_args = "TensorSolver/solvers='b a'"
+      expect_err = 'This solver failed after the solvers before it in the sequence advanced the step'
+      detail = 'when a solver fails after the solvers before it advanced the step.'
+    []
+  []
+[]

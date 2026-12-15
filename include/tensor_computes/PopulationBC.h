@@ -25,7 +25,8 @@ public:
 
   PopulationBC(const InputParameters & parameters);
 
-  /// set up what needs the solid mask; the problem calls this once it is attached
+  /// set up what needs the solid mask; the problem calls this once the initial conditions have
+  /// written the media
   void initialize();
 
   virtual void computeBuffer() override;
@@ -59,4 +60,9 @@ protected:
   /// true if this rank has cells of the wall (or region) boundary
   bool _owns_wall = false;
   bool _owns_region = false;
+
+  /// the media value of the face cells a face boundary acts on (-1: every face cell), and the
+  /// face cells outside it (built at the first application)
+  const int _face_region;
+  torch::Tensor _face_region_mask;
 };

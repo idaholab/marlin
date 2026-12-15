@@ -244,7 +244,7 @@
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = 'f g'
   f_old = 'fpc gpc'
   steady_state_buffer = speed

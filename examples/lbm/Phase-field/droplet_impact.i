@@ -318,7 +318,7 @@ D = 5
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = 'h f'
   f_old = 'h_post_collision f_post_collision'
   steady_state_buffer = speed

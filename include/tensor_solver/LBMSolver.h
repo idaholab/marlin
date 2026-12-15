@@ -13,14 +13,15 @@
 class Lattice;
 
 /**
- * LBM Stream object
+ * Lattice Boltzmann solver: every substep streams the distributions, applies the population
+ * boundary conditions and runs the root compute (moments, equilibrium, collision)
  */
-class LBMStream : public TensorSolver
+class LBMSolver : public TensorSolver
 {
 public:
   static InputParameters validParams();
 
-  LBMStream(const InputParameters & parameters);
+  LBMSolver(const InputParameters & parameters);
 
 protected:
   const Lattice & _lattice;
@@ -30,6 +31,9 @@ protected:
 
   /// streaming reads the previous substep's distributions as its old state
   virtual bool advancesStateEverySubstep() const override { return true; }
+
+  /// the buffers the population boundary conditions write, and those they read the history of
+  virtual void addOwnedBuffers(std::set<std::string> & owned) const override;
 
   /// stream the old distributions of every variable into its buffer
   void stream();

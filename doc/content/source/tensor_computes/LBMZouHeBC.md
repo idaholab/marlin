@@ -25,10 +25,22 @@ The incoming populations are then set from their opposites,
 $f_i = f_{\bar{\imath}} + 2 w_i / c_s^2 \, e_i \, \rho u$. D2Q9 uses the Zou-He formulas with the
 tangential momentum correction instead. Every face of the domain is supported.
 
+### Part of a face
+
+With [!param](/TensorComputes/BCs/LBMZouHeVelocityBC/face_region) the condition acts only on
+the face cells where the binary media equals that value, and the other face cells keep what
+streaming and the other boundary conditions give them. This puts an inlet and an outlet on one
+face, e.g. two channels that run in opposite directions, each marked by its own fluid value in
+the media. Every population boundary condition on a domain face takes the parameter.
+
 ## Example Input File Syntax
 
 !listing test/tests/lbm/vertical_density_bcs.i block=TensorComputes/BCs/top
 !listing test/tests/lbm/vertical_velocity_bcs.i block=TensorComputes/BCs/bottom
+
+An inlet on the top channel's cells of the left face:
+
+!listing test/tests/coupling/conjugate_counterflow.i block=TensorComputes/BCs/hot_inlet
 
 !syntax parameters /TensorComputes/BCs/LBMZouHeDensityBC
 

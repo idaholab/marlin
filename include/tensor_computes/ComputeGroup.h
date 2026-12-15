@@ -42,6 +42,12 @@ public:
   /// the grouped computes, in execution order
   const std::vector<std::shared_ptr<TensorOperatorBase>> & getComputes() const { return _computes; }
 
+  virtual void writtenBuffers(std::set<std::string> & written) const override
+  {
+    for (const auto & cmp : _computes)
+      cmp->writtenBuffers(written);
+  }
+
 protected:
   /// nested tensor computes
   std::vector<std::shared_ptr<TensorOperatorBase>> _computes;

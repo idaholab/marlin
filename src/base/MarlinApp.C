@@ -156,6 +156,9 @@ MarlinApp::registerAll(Factory & f, ActionFactory & af, Syntax & syntax)
 
   // Create TensorSolver
   registerSyntaxTask("CreateTensorSolverAction", "TensorSolver", "create_tensor_solver");
+  // the child solvers of a SolverSequence (created after it, in input order)
+  registerSyntaxTask("EmptyAction", "TensorSolver/Solvers", "no_action");
+  registerSyntaxTask("CreateTensorSolverAction", "TensorSolver/Solvers/*", "create_tensor_solver");
   registerMooseObjectTask("create_tensor_solver", TensorSolver, false);
   addTaskDependency("create_tensor_solver", "add_tensor_output");
 

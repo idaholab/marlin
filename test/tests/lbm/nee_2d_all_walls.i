@@ -133,7 +133,7 @@
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = f
   f_old = fpc
   substeps = 1

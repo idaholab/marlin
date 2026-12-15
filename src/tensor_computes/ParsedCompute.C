@@ -216,8 +216,12 @@ ParsedCompute::computeBuffer()
   // Evaluate using JIT-compiled graph
   _u = _parser.eval(_params);
 
+  // a real result of another type (if() with constant branches is a float32 tensor, a comparison
+  // a bool one) becomes the buffer's type
   if (_is_integer)
     _u = _u.to(MooseTensor::intTensorOptions());
+  else if (!_u.is_complex() && _u.dtype() != MooseTensor::floatTensorOptions().dtype())
+    _u = _u.to(MooseTensor::floatTensorOptions());
 
   // optionally expand the tensor
   if (!_domain.isRealSpaceMode())
@@ -241,9 +245,24 @@ ParsedCompute::computeBuffer()
   if (_domain.isRealSpaceMode())
   {
     const auto desired = _tensor_problem.getLocalTensorShape({});
-    const auto cur_sizes = _u.sizes();
-    if (static_cast<std::size_t>(_dim) > cur_sizes.size())
+    if (static_cast<std::size_t>(_dim) > _u.sizes().size())
       mooseError("ParsedCompute produced fewer spatial dims than expected.");
+
+    // an expression independent of an axis (e.g. of x only) broadcasts along it: expand it to
+    // the padded extent there, rather than zero padding a single slice (contiguous, as the ghost
+    // exchange and the boundary conditions write the buffer in place)
+    std::vector<int64_t> expanded(_u.sizes().begin(), _u.sizes().end());
+    bool broadcast = false;
+    for (const auto d : make_range(_dim))
+      if (expanded[d] == 1 && desired[d] > 1)
+      {
+        expanded[d] = desired[d];
+        broadcast = true;
+      }
+    if (broadcast)
+      _u = _u.expand(expanded).contiguous();
+
+    const auto cur_sizes = _u.sizes();
 
     std::vector<int64_t> pad;
     pad.reserve(_dim * 2);

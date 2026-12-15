@@ -4,7 +4,7 @@
     input = channel2D.i
     csvdiff = channel2D.csv
     requirement = 'The system shall be able to solve a 2D channel flow problem.'
-    design = 'LBMStream.md'
+    design = 'LBMSolver.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -12,7 +12,7 @@
   []
   [non_periodic_axis]
     requirement = 'The system shall solve lattice Boltzmann problems on an axis that is not periodic, closed by population boundary conditions, with the result of the same problem on a periodic axis closed by the same boundary conditions,'
-    design = 'LBMStream.md TensorProblem.md'
+    design = 'LBMSolver.md TensorProblem.md'
     [channel_walls]
       type = CSVDiff
       input = channel2D.i
@@ -508,7 +508,7 @@
 
     requirement = 'The system shall abort transient simulation when lattice Boltzmann solve diverges.'
     issues = '#149'
-    design = 'LBMStream.md'
+    design = 'LBMSolver.md'
   []
   [stop_at_steady_state]
     type = RunApp
@@ -521,6 +521,6 @@
     compute_devices = 'cpu cuda mps xpu'
     min_slots = 3 # as abort_on_nan
     requirement = 'The system shall stop the lattice Boltzmann substeps of a time step once the change of the monitored buffer is below the steady-state tolerance.'
-    design = 'LBMStream.md'
+    design = 'LBMSolver.md'
   []
 []

@@ -43,8 +43,8 @@ public:
   /**
    * A copy of the media, with its ghost layers, where the wall layer (the fluid cells, media > 0,
    * next to a solid cell, media == 0) is marked -1. Built at the first call and kept for the run
-   * (a later attach() does not rebuild it); the population BCs make that call at setup, before the
-   * initial conditions run. The neighbors come from the exchanged ghost layers; beyond a
+   * (a later attach() does not rebuild it); the population BCs make that call once the initial
+   * conditions have written the media. The neighbors come from the exchanged ghost layers; beyond a
    * non-periodic domain face this rank owns (owns_face, per DomainFace) no cell is solid.
    */
   const torch::Tensor & wallLayer(unsigned int dim,

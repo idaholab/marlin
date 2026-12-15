@@ -177,11 +177,6 @@ TensorProblem::init()
   if (!variable_mapping.empty())
     mooseInfo("Direct buffer to solution vector mappings:\n", variable_mapping);
 
-  // the population boundary conditions run in input order; their solid-mask setup needs the
-  // attached mask
-  for (auto & bc : _population_bcs)
-    bc->initialize();
-
   // a face of a lattice Boltzmann grid is periodic (periodic_directions), or a population
   // boundary condition closes it
   if (_lattice_grid)
@@ -225,6 +220,11 @@ TensorProblem::execute(const ExecFlagType & exec_type)
     executeTensorInitialConditions();
     buildSolidMask();
 
+    // the population boundary conditions' solid-mask setup (the wall layer, the region cells),
+    // from the media the initial conditions left
+    for (auto & bc : _population_bcs)
+      bc->initialize();
+
     executeTensorOutputs(EXEC_INITIAL);
   }
 
@@ -265,9 +265,15 @@ TensorProblem::execute(const ExecFlagType & exec_type)
 void
 TensorProblem::executeTensorInitialConditions()
 {
-  // run ICs
+  // run ICs; the solid mask follows the media as soon as its initial condition wrote it (which
+  // may replace the buffer's storage), so the initial conditions after it fill the right solid
+  // cells (they run after it: the lattice Boltzmann computes request the media)
   for (auto & ic : _ics)
+  {
     runCompute(*ic);
+    if (!_media_name.empty() && ic->getSuppliedItems().count(_media_name))
+      buildSolidMask();
+  }
 
   // compile ist of compute output tensors
   std::set<std::string> _is_output;
@@ -549,10 +555,19 @@ TensorProblem::applyPopulationBCs()
 void
 TensorProblem::advanceBufferStates()
 {
+  std::set<std::string> all;
+  for (const auto & pair : _tensor_buffer)
+    all.insert(pair.first);
+  advanceBufferStates(all);
+}
+
+void
+TensorProblem::advanceBufferStates(const std::set<std::string> & buffers)
+{
   // move buffers in time
   std::size_t total_max = 0;
-  for (auto & pair : _tensor_buffer)
-    total_max = std::max(total_max, pair.second->advanceState());
+  for (const auto & name : buffers)
+    total_max = std::max(total_max, getBufferBase(name).advanceState());
 
   // move dt in time (UGH, we need the _substep_dt!!!!)
   if (_old_dt.size() < total_max)
@@ -607,9 +622,12 @@ TensorProblem::addTensorBuffer(const std::string & buffer_type,
                                 ? parameters.get<std::vector<std::string>>("value_dimensions")
                                 : std::vector<std::string>{};
   if (std::find(value_dims.begin(), value_dims.end(), "Q") != value_dims.end())
+  {
     // its faces are periodic along the domain's periodic_directions, and closed by the population
     // boundary conditions of [TensorComputes/BCs] on the others
     _lattice_grid = true;
+    _population_buffers.insert(buffer_name);
+  }
 
   // store variable mapping
   const auto & var_names = parameters.get<std::vector<AuxVariableName>>("map_to_aux_variable");
@@ -694,7 +712,10 @@ TensorProblem::attachSolidMask()
   const auto ghost = getMaxGhostLayer();
   const auto & media = getBuffer(_media_name, ghost);
   _solid_mask.attach(media, ownedView(media, _dim, ghost));
-  exchangeGhostLayers(_media_name, ghost);
+  // the media is geometry with no boundary condition: its halo comes from the neighboring ranks
+  // and periodic images, and the nearest owned cell beyond a non-periodic domain face (face data
+  // along every axis)
+  exchangeGhostLayers(_media_name, ghost, int(_dim));
 }
 
 void
@@ -706,6 +727,8 @@ TensorProblem::buildSolidMask()
   const auto ghost = getMaxGhostLayer();
   const auto & media = getBuffer(_media_name, ghost);
   _solid_mask.attach(media, ownedView(media, _dim, ghost));
+  // and the halo of the media the initial conditions wrote (see attachSolidMask)
+  exchangeGhostLayers(_media_name, ghost, int(_dim));
   _solid_mask.build();
 }
 
@@ -785,12 +808,25 @@ TensorProblem::addTensorOutput(const std::string & output_type,
 void
 TensorProblem::checkBoundaryConditions() const
 {
+  // on a lattice Boltzmann grid the population boundary conditions close a face for the
+  // populations (value dimension Q), and the isotropic stencils pad their input's ghosts there
+  // themselves; any other compute reading a buffer's ghosts reads what its boundary conditions
+  // fill, as on any grid
+  std::set<std::string> needs_bcs;
+  for (const auto & cmp : _computes)
+  {
+    const auto padded = cmp->selfPaddedInputs();
+    for (const auto & [buffer_name, ghost_layers] : cmp->getInputGhostLayers())
+      if (ghost_layers > 0 && !padded.count(buffer_name) && !_population_buffers.count(buffer_name))
+        needs_bcs.insert(buffer_name);
+  }
+
   const auto & periodic = _domain.getPeriodicDirections();
   for (const auto & [buffer_name, ghost_layers] : _buffer_ghost_layers)
     for (const auto d : make_range(_dim))
       for (const auto face : {2 * d, 2 * d + 1})
         if (ghost_layers > 0 && !periodic[d] && !_bcs.count({buffer_name, face}) &&
-            !populationFace(buffer_name, face))
+            (!populationFace(buffer_name, face) || needs_bcs.count(buffer_name)))
           mooseError("Buffer '",
                      buffer_name,
                      "' is read with ghost layers but has no boundary condition on the ",
@@ -1132,7 +1168,7 @@ TensorProblem::exchangeInputGhostLayers(const TensorOperatorBase & compute)
 }
 
 void
-TensorProblem::setSolver(std::shared_ptr<TensorSolver> solver,
+TensorProblem::setSolver(std::shared_ptr<TensorOperatorBase> solver,
                          const MooseTensor::Key<CreateTensorSolverAction> &)
 {
   if (_solver)

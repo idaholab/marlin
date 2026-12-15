@@ -76,9 +76,12 @@ public:
   // move tensors in time
   void advanceState() override;
 
-  /// push every buffer's current state into its history (no MOOSE state, no first-step guard);
-  /// for solvers that keep their own substep history, such as lattice Boltzmann streaming
+  /// push every buffer's current state into its history (no MOOSE state, no first-step guard)
   void advanceBufferStates();
+  /// the same, for the given buffers only: a solver that keeps its own substep history, such as
+  /// lattice Boltzmann streaming, moves the history of the buffers it owns
+  /// (TensorSolver::ownedBuffers()), leaving those of the other solvers alone
+  void advanceBufferStates(const std::set<std::string> & buffers);
 
   // recompute quantities on grid size change
   virtual void gridChanged();
@@ -179,13 +182,16 @@ public:
   template <typename T>
   void declareConstant(const std::string & name, const T & value);
 
-  /// The CreateTensorSolverAction calls this to set the active solver
-  void setSolver(std::shared_ptr<TensorSolver> solver,
+  /// The CreateTensorSolverAction calls this to set the active solver (a TensorSolver, or a
+  /// SolverSequence of them)
+  void setSolver(std::shared_ptr<TensorOperatorBase> solver,
                  const MooseTensor::Key<CreateTensorSolverAction> &);
 
   /// get a reference to the current solver
   template <typename T>
   T & getSolver() const;
+  /// the current solver (nullptr before the CreateTensorSolverAction sets it)
+  TensorOperatorBase * solver() const { return _solver.get(); }
 
   static TensorProblem & cast(MooseObject * moose_object, Problem & problem);
 
@@ -200,6 +206,12 @@ public:
   /// runCompute); the solver calls it before each of its substeps
   void exchangeInputGhostLayers(const TensorOperatorBase & compute);
 
+  /// the lattice Boltzmann boundary conditions, in input order
+  const std::vector<std::shared_ptr<PopulationBC>> & populationBCs() const
+  {
+    return _population_bcs;
+  }
+
   /// add the lattice (velocity set); at most one per problem
   void addLattice(const std::string & lattice_type,
                   const std::string & name,
@@ -211,6 +223,8 @@ public:
 
   /// the solid cells of the media buffer (`binary_media`); inactive if there is none
   const SolidMask & solidMask() const { return _solid_mask; }
+  /// the name of the media buffer (empty if there is none)
+  const TensorInputBufferName & mediaName() const { return _media_name; }
 
   /// the boundary condition of buffer_name on a face (null if none)
   const GhostBC * getBoundaryCondition(const std::string & buffer_name, unsigned int face) const
@@ -362,7 +376,7 @@ protected:
       _var_to_buffer;
 
   /// The [TensorSolver]
-  std::shared_ptr<TensorSolver> _solver;
+  std::shared_ptr<TensorOperatorBase> _solver;
 
   /// parameters
   std::map<std::string, std::unique_ptr<Marlin::ConstantBase>> _constants;
@@ -375,6 +389,8 @@ protected:
 
   /// see latticeGrid() and getLatticeGhostRadius()
   bool _lattice_grid = false;
+  /// the buffers of lattice Boltzmann populations (value dimension Q)
+  std::set<std::string> _population_buffers;
   unsigned int _lattice_ghost_radius = 0;
 
   /// see getOwnedShape() and getOwnedShapeQ()

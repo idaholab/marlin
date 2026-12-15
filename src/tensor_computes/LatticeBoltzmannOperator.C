@@ -37,6 +37,11 @@ LatticeBoltzmannOperator::LatticeBoltzmannOperator(const InputParameters & param
 {
   if (std::find(_solid_values.begin(), _solid_values.end(), 0) == _solid_values.end())
     paramError("solid_values", "Must contain 0, the value of solid cells.");
+
+  // the solid cells are filled from the media (SolidMask): whatever writes it, e.g. an initial
+  // condition, runs first
+  if (!_tensor_problem.mediaName().empty())
+    _requested_buffers.insert(_tensor_problem.mediaName());
   if (_lattice.dim() != _dim)
     mooseError("The ",
                _lattice.dim(),

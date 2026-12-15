@@ -40,6 +40,13 @@ public:
   /// Helper to recursively update dependencies for grouped operators
   virtual void updateDependencies() {}
 
+  /// insert every buffer this compute writes (a group: every buffer any of its computes writes,
+  /// also those it reads back, which getSuppliedItems() leaves out)
+  virtual void writtenBuffers(std::set<std::string> & written) const
+  {
+    written.insert(_supplied_buffers.begin(), _supplied_buffers.end());
+  }
+
   /// perform the computation (run it through TensorProblem::runCompute, which first exchanges
   /// the ghost layers it requested)
   virtual void computeBuffer() = 0;
@@ -104,6 +111,11 @@ public:
   {
     return _input_buffer_ghost_layers;
   }
+
+  /// the inputs read with ghost layers whose ghosts this compute fills itself on the closed
+  /// faces of a lattice Boltzmann grid (the isotropic stencils' edge padding), so they need no
+  /// boundary condition there
+  virtual std::set<std::string> selfPaddedInputs() const { return {}; }
 
   /// the owned block of a buffer padded with the problem's ghost layers, shifted by shift cells
   /// along axis (see ownedView)

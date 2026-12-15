@@ -343,7 +343,7 @@ Gx = 2.53e-07 #  '${uc} * (${mu_l}  + ${mu_g}) / (${h}^2)'
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = 'h f'
   f_old = 'h_post_collision f_post_collision'
   steady_state_buffer = speed

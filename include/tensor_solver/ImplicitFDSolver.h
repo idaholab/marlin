@@ -104,6 +104,9 @@ protected:
 
   virtual void substep() override;
 
+  /// the outputs of the field operators, which the solve writes besides the root compute
+  virtual void addOwnedBuffers(std::set<std::string> & owned) const override;
+
   /// iterations of a linear solve, and the reason it failed (empty if it converged)
   struct SolveResult
   {

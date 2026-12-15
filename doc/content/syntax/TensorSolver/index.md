@@ -1,6 +1,8 @@
 # TensorSolver System
 
 Tensor solvers perform time integration of the [Solve](Solve/index.md) operators in the simulation.
+A [SolverSequence.md] couples several solvers on one grid, declared under
+[`[TensorSolver/Solvers]`](Solvers/index.md).
 
 ## Example Input File Syntax
 
