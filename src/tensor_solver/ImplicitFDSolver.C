@@ -122,10 +122,6 @@ ImplicitFDSolver::validParams()
                              linear_solver,
                              "Linear solver backend. AUTO selects TORCH_PCG on MPS and PETSC on "
                              "all other devices.");
-  params.addRangeCheckedParam<Real>(
-      "l_tol", 1e-8, "l_tol > 0", "Relative tolerance on the unpreconditioned residual norm");
-  params.addRangeCheckedParam<unsigned int>(
-      "l_max_its", 10000, "l_max_its > 0", "Maximum number of linear iterations");
   MooseEnum smoother("CHEBYSHEV DAMPED_JACOBI", "CHEBYSHEV");
   params.addParam<MooseEnum>(
       "smoother",
@@ -170,6 +166,11 @@ ImplicitFDSolver::validParams()
   params += Moose::PetscSupport::getPetscValidParams();
   params.suppressParameter<MooseEnum>("solve_type");
   params.suppressParameter<MooseEnum>("mffd_type");
+  // Declared after getPetscValidParams, which can add MOOSE's l_tol and l_max_its
+  params.addRangeCheckedParam<Real>(
+      "l_tol", 1e-8, "l_tol > 0", "Relative tolerance on the unpreconditioned residual norm");
+  params.addRangeCheckedParam<unsigned int>(
+      "l_max_its", 10000, "l_max_its > 0", "Maximum number of linear iterations");
   // one solve per time step; a failed solve is retried with a smaller dt
   params.suppressParameter<unsigned int>("substeps");
 
