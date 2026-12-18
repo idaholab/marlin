@@ -470,6 +470,18 @@ expandLabels(const torch::Tensor & labels,
   if (labels.dim() < spatial_dim)
     mooseError("Labels tensor has fewer dimensions than the spatial dimension.");
 
+  // id stacks are expanded one channel at a time: the channels are independent
+  // and the temporaries of the expansion then have the size of a single channel
+  if (labels.dim() == spatial_dim + 1)
+  {
+    auto result = torch::empty(
+        labels.sizes(),
+        labels.options().dtype(labels.scalar_type() == torch::kInt32 ? torch::kInt32 : torch::kInt64));
+    for (int64_t c = 0; c < labels.size(-1); ++c)
+      result.select(-1, c).copy_(expandLabels(labels.select(-1, c), steps, wrap, spatial_dim));
+    return result;
+  }
+
   // breadth-first expansion: cells are claimed by the first label front that
   // reaches them (ties resolved towards the larger id) and never overwritten,
   // so the expanded regions form a (Chebyshev) nearest-grain partition
@@ -512,12 +524,13 @@ stackColorLabels(const torch::Tensor & grain_ids,
   std::vector<int64_t> colors(grain_colors.begin(), grain_colors.end());
   const auto cell_color = applyLabelMap(grain_ids, colors);
 
-  std::vector<torch::Tensor> channels;
-  channels.reserve(n_colors);
+  auto shape = grain_ids.sizes().vec();
+  shape.push_back(n_colors);
+  auto stack = torch::empty(shape, grain_ids.options().dtype(stack_dtype));
   const auto background = torch::full_like(grain_ids, -1);
   for (int c = 0; c < n_colors; ++c)
-    channels.push_back(torch::where(cell_color == c, grain_ids, background).to(stack_dtype));
-  return torch::stack(channels, -1);
+    stack.select(-1, c).copy_(torch::where(cell_color == c, grain_ids, background));
+  return stack;
 }
 
 std::vector<std::pair<int64_t, int64_t>>
@@ -533,15 +546,19 @@ extractStackAdjacencyPairs(const torch::Tensor & id_stack,
 
   // half of the full neighborhood suffices (pairs are unordered)
   const auto offsets = neighborOffsets(spatial_dim, spatial_dim == 2 ? 8 : 26);
-  std::vector<torch::Tensor> a, b;
-  for (std::size_t i = 0; i < offsets.size() / 2; ++i)
+  for (int64_t c = 0; c < id_stack.size(-1); ++c)
   {
-    const auto neighbor = shiftTensorOffset(id_stack, offsets[i], spatial_dim, wrap, /*fill=*/-1);
-    const auto m = (id_stack >= 0) & (neighbor >= 0) & (id_stack != neighbor);
-    a.push_back(id_stack.masked_select(m));
-    b.push_back(neighbor.masked_select(m));
+    const auto channel = id_stack.select(-1, c);
+    std::vector<torch::Tensor> a, b;
+    for (std::size_t i = 0; i < offsets.size() / 2; ++i)
+    {
+      const auto neighbor = shiftTensorOffset(channel, offsets[i], spatial_dim, wrap, /*fill=*/-1);
+      const auto m = (channel >= 0) & (neighbor >= 0) & (channel != neighbor);
+      a.push_back(channel.masked_select(m));
+      b.push_back(neighbor.masked_select(m));
+    }
+    collectUniquePairs(torch::cat(a), torch::cat(b), pairs);
   }
-  collectUniquePairs(torch::cat(a), torch::cat(b), pairs);
   sortUniquePairs(pairs);
   return pairs;
 }
@@ -556,9 +573,13 @@ extractProximityPairs(const torch::Tensor & grain_ids, const torch::Tensor & far
     mooseError("Id stack must have one channel dimension after the spatial dimensions.");
 
   // compare in the type of the stack (no int64 copy of an int32 stack)
-  const auto owner = grain_ids.to(far_stack.scalar_type()).unsqueeze(-1).expand_as(far_stack);
-  const auto m = (owner >= 0) & (far_stack >= 0) & (owner != far_stack);
-  collectUniquePairs(owner.masked_select(m), far_stack.masked_select(m), pairs);
+  const auto owner = grain_ids.to(far_stack.scalar_type());
+  for (int64_t c = 0; c < far_stack.size(-1); ++c)
+  {
+    const auto far = far_stack.select(-1, c);
+    const auto m = (owner >= 0) & (far >= 0) & (owner != far);
+    collectUniquePairs(owner.masked_select(m), far.masked_select(m), pairs);
+  }
   sortUniquePairs(pairs);
   return pairs;
 }
@@ -1192,10 +1213,14 @@ proximityPairs(const torch::Tensor & grain_ids,
 
   // any color: a footprint expanded by 2*halo_width+1 reaches the other grain's
   // own cells (gap <= 2*halo_width); exact in the owned region
-  const auto far_stack = expandLabels(id_stack, halo_width + 1, wrap, spatial_dim);
-  const auto cross = extractProximityPairs(crop(grain_ids, 0), crop(far_stack, 0));
-
-  pairs.insert(pairs.end(), cross.begin(), cross.end());
+  // (one channel at a time, the further expanded stack is never held as a whole)
+  const auto owned_ids = crop(grain_ids, 0);
+  for (int64_t c = 0; c < id_stack.size(-1); ++c)
+  {
+    const auto far = expandLabels(id_stack.select(-1, c), halo_width + 1, wrap, spatial_dim);
+    const auto cross = extractProximityPairs(owned_ids, crop(far, 0).unsqueeze(-1));
+    pairs.insert(pairs.end(), cross.begin(), cross.end());
+  }
   sortUniquePairs(pairs);
   return pairs;
 }

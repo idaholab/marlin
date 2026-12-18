@@ -219,9 +219,11 @@ either); after a restart ids are re-seeded.
 ### Memory of the id stacks
 
 The per-OP id stacks hold one id per OP and cell and dominate the memory of a
-tracking step: the stack expanded by `halo_width`, transiently a second one
-expanded to `2*halo_width+1`, and the persistent per-OP stack kept between
-steps. By default (`id_stack_type = int32`) they are stored as 32 bit integers,
+tracking step: the stack expanded by `halo_width` and the persistent per-OP
+stack kept between steps. The stacks are built, expanded and searched for
+pairs one channel at a time, so the temporaries of these operations have the
+size of a single channel; in particular the stack expanded to `2*halo_width+1`
+for the cross-colour pairs never exists as a whole. By default (`id_stack_type = int32`) they are stored as 32 bit integers,
 half the memory of `int64`; the results are identical as long as all grain ids
 are below 2^31, which the tracker checks (use `int64` beyond that). Index operations convert one channel at a time, so
 an int32 stack never exists as a whole in int64. The dominant grain id grids
@@ -321,6 +323,31 @@ counterpart for a large GPU: by default 1200 grains on 24 OPs in 256^3 cells
 grain ids seed the tracker. On the initial condition the tracker moves about a
 fifth of the grains to resolve the proximity conflicts the initial coloring
 leaves. Options scale the case (`--grains 5000 --nx 400 --ops 26`).
+
+`polycrystal_3d.py --grains 9600 --nx 512` writes `polycrystal_3d_512.i`
+(9600 grains, 512^3 cells), which needs more than one large GPU: one MPI rank
+per GPU, `Domain/parallel_mode=FFT_SLAB` and `Domain/gpu_aware_mpi=true`.
+Measured on NVIDIA H200 GPUs (141 GB) in single precision with 24 OPs, for 50
+time steps of 200 substeps:
+
+| Case | GPUs | Memory per GPU | Time per substep | Wall time | Grains |
+| - | - | - | - | - | - |
+| 256^3, 1200 grains | 1 | 24 GB | 0.040 s | 7 min | 1200 -> 435 |
+| 256^3, 1200 grains | 2 | 18 GB | 0.064 s | 11 min | 1200 -> 435 |
+| 512^3, 9600 grains | 2 | 134 GB | 0.45 s | 76 min | 9600 -> 3476 |
+
+All three runs finish without conflicts, spurious nucleations or a rising grain
+count, and conserve the total volume. On the initial condition the tracker
+moves about a fifth of the grains (1814 of 9600). The memory is what
+`nvidia-smi` reports and includes memory cached by the allocator; plan for
+about 2 GB per million cells of a rank.
+
+The results do not depend on the number of ranks beyond round-off: the 256^3
+case on two GPUs matches the single GPU run to 1e-6 in the integral of the
+sum of squares and ends with the same 435 grains (single precision; one extra
+single-cell split event late in the run). One GPU is faster while the case
+fits. Without GPU-aware MPI every transform copies the fields through the
+host, which made the 512^3 case 45 times slower (20 s per substep).
 
 The remap moves the order parameter buffers and their old states. History that
 a time integrator keeps of *derived* buffers (e.g. nonlinear terms in
