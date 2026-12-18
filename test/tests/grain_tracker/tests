@@ -143,4 +143,36 @@
     min_parallel = 2
     max_parallel = 2
   []
+
+  [identity]
+    type = CSVDiff
+    input = grain_tracker_identity.i
+    csvdiff = grain_tracker_identity_out.csv
+    requirement = 'The system shall track grain identities by overlap with the previous grain '
+                  'id field, seed the persistent ids from a user supplied grain id map, keep '
+                  'them through shape changes and remaps, and report absorbed grains.'
+    max_parallel = 1
+  []
+
+  [identity_real_space]
+    type = CSVDiff
+    input = grain_tracker_identity.i
+    csvdiff = grain_tracker_identity_par_out.csv
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=grain_tracker_identity_par_out"
+    requirement = 'The system shall assign the same persistent grain ids in REAL_SPACE parallel '
+                  'mode as in serial, independent of the domain decomposition.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [identity_fft_slab]
+    type = CSVDiff
+    input = grain_tracker_identity.i
+    csvdiff = grain_tracker_identity_slab_out.csv
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_tracker_identity_slab_out"
+    requirement = 'The system shall assign the same persistent grain ids in FFT_SLAB parallel '
+                  'mode as in serial, independent of the domain decomposition.'
+    min_parallel = 2
+    max_parallel = 2
+  []
 []

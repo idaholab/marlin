@@ -17,9 +17,10 @@ GrainTrackerPostprocessor::validParams()
 {
   InputParameters params = GeneralPostprocessor::validParams();
   params.addClassDescription(
-      "Report the grain count, cumulative remap count, or conflict count from a GrainTracker.");
+      "Report the grain count, cumulative remap count, conflict count, or a cumulative identity "
+      "event count (nucleated, split, absorbed, vanished grains) from a GrainTracker.");
   params.addRequiredParam<TensorComputeName>("grain_tracker", "GrainTracker compute object.");
-  MooseEnum value_type("count remapped conflicts", "count");
+  MooseEnum value_type("count remapped conflicts nucleated split absorbed vanished", "count");
   params.addParam<MooseEnum>("value_type", value_type, "Quantity to report.");
   return params;
 }
@@ -40,5 +41,13 @@ GrainTrackerPostprocessor::getValue() const
     return _grain_tracker.getRemapCount();
   if (_value_type == "conflicts")
     return _grain_tracker.getConflictCount();
+  if (_value_type == "nucleated")
+    return _grain_tracker.getEventCount(GrainRemap::GrainEvent::NUCLEATED);
+  if (_value_type == "split")
+    return _grain_tracker.getEventCount(GrainRemap::GrainEvent::SPLIT);
+  if (_value_type == "absorbed")
+    return _grain_tracker.getEventCount(GrainRemap::GrainEvent::ABSORBED);
+  if (_value_type == "vanished")
+    return _grain_tracker.getEventCount(GrainRemap::GrainEvent::VANISHED);
   return _grain_tracker.getGrainCount();
 }

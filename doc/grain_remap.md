@@ -9,7 +9,8 @@ OP as long as they are spaced sufficiently far apart. The grain tracker
 
 1. detects grains (connected components where one OP is maximal and above a
    threshold),
-2. tracks their identity across time steps (persistent ids),
+2. tracks their identity across time steps (persistent ids, by overlap with the
+   previous grain id field),
 3. detects when two grains sharing an OP approach each other closer than an
    exclusion distance, and
 4. moves one of them to a free OP without perturbing the solution.
@@ -32,6 +33,7 @@ The `GrainTracker` compute runs in the `[TensorComputes/Postprocess]` group:
       connectivity = minimal         # face neighbors (or 'full' incl. corners)
       interval = 5                   # run every 5 steps
       grain_id_buffer = grain_id     # optional: per-cell persistent grain id
+      initial_grain_id_buffer = ic_id # optional: user grain ids for the first step
       on_conflict = error            # or 'warn'
     []
   []
@@ -40,7 +42,8 @@ The `GrainTracker` compute runs in the `[TensorComputes/Postprocess]` group:
 
 The order parameter buffers are remapped **in place**, including old states (time
 integrator history, `remap_old_states = true`). Scalar diagnostics are available
-through `GrainTrackerPostprocessor` (`value_type = count | remapped | conflicts`).
+through `GrainTrackerPostprocessor` (`value_type = count | remapped | conflicts`
+and the cumulative identity event counts).
 
 `halo_width` is the remap halo in cells. A remap moves the field of a grain
 within its footprint dilated by `halo_width`, so it should span the diffuse
@@ -93,7 +96,9 @@ the op buffers, cropped to the owned region plus the ghost ring.
    post-exchange labels differ yield equivalence pairs; pairs are allgathered and
    merged with a union-find into dense grain ids (deterministic: ordered by
    smallest label).
-6. **Persistence:** see *Grain identity across steps* below.
+6. **Canonical numbering and persistence:** grains are renumbered by their
+   smallest global cell index (an `MPI_MIN` reduction) and matched to the
+   previous step by overlap; see *Grain identity across steps* below.
 7. **Proximity graph (device):** the grain id grid is distributed over one
    channel per OP (`stackColorLabels`) and every channel is expanded by
    `halo_width` with breadth-first label fronts (first-arrival ownership, never
@@ -127,52 +132,62 @@ the op buffers, cropped to the owned region plus the ghost ring.
 
 ## Grain identity across steps
 
-Within one tracking step grains carry dense ids 0..N-1 (an artifact of the
-labeling order, not stable). Stable identity is provided by the
-`persistent_id`, maintained by `matchPersistentGrains`:
+Within one tracking step grains carry dense ids 0..N-1, numbered in ascending
+order of each grain's smallest global cell index (`sortGrainsByMinIndex`). This
+numbering depends on the field only, not on the labeling order or the domain
+decomposition, so all tie breaks downstream and the order in which new ids are
+issued are identical in serial and parallel runs.
 
-1. Every grain is characterized by its volume-weighted centroid (in global cell
-   coordinates, exact even for grains spanning periodic boundaries via the
-   circular-mean moments) and its volume.
-2. The full distance matrix between the current grain list and the previous
-   step's list is evaluated with **minimum-image distances** on periodic
-   dimensions, giving for each current grain its nearest previous grain and
-   vice versa.
-3. A pair is matched only if it is **mutually nearest** (each is the other's
-   closest), the distance is within `tracking_tolerance` (cells), and the
-   volume ratio is within `tracking_volume_ratio`. Mutual nearestness makes the
-   matching one-to-one without a global assignment solve; the guards reject
-   coincidental proximity of a nucleated or drastically changed grain.
-4. Matched grains inherit the previous grain's `persistent_id`. Unmatched
-   grains receive fresh ids from a **monotone counter** held by the
-   `GrainTracker` (`_next_persistent_id`), so ids of vanished grains are never
-   reused for later nucleations.
+Stable identity is the `persistent_id`, maintained by `matchByOverlap`. The
+tracker keeps the persistent id of the grain owning each cell from the previous
+tracking step (`GrainTracker::getGrainIds()`, owned region, on the device).
 
-Since the grain list (volumes, centroids) is reduced identically on all ranks,
-the matching is deterministic and needs no communication; the previous list is
-simply each rank's stored copy.
+1. **Overlap counts (device):** `computeOverlaps` counts the cells shared by
+   every (current grain, previous id) pair. Only owned cells are involved, so
+   no ghost exchange is needed; the counts are summed over the ranks.
+2. **Candidates:** every current grain is a candidate for the previous id it
+   shares most cells with.
+3. **Keeper:** a previous id is kept by its candidate with the largest overlap.
+   The other candidates **split** off it: they receive a new id and record the
+   previous id as `parent_id`.
+4. **No overlap:** a current grain that overlaps nothing is matched by centroid
+   (mutually nearest, within `tracking_tolerance` cells and
+   `tracking_volume_ratio`) against the previous grains that overlap nothing
+   either. This covers small grains that moved further than their own size
+   between tracking steps. Without such a match the grain is **nucleated**.
+5. **Lost ids:** a previous id that no current grain keeps was **absorbed** (it
+   overlaps a current grain; the event names the grain holding most of its
+   former cells) or **vanished** (no overlap).
 
-Event semantics:
+New ids come from a monotone counter, so ids are never reused. The events of
+the last tracking step are available through `GrainTracker::getEvents()`, the
+cumulative counts through `GrainTrackerPostprocessor`
+(`value_type = nucleated | split | absorbed | vanished`).
 
-- **Vanished grain:** its previous entry finds no mutual partner; the id simply
-  drops out of the list (and is never reassigned).
-- **Nucleated grain:** no partner within tolerance; gets a fresh id.
-- **Merging grains:** the merged grain is mutually nearest to (usually) the
-  larger parent and inherits that id; the other parent's id ends.
-- **Splitting grain:** one fragment (usually the larger) keeps the id, other
-  fragments are treated as new grains.
-- A fast-moving grain that travels more than `tracking_tolerance` cells between
-  tracking steps loses its identity — choose `interval` and the tolerance so
-  expected boundary migration per tracking interval stays well below it.
+Overlap tracking is robust as long as a grain still overlaps its own previous
+footprint more than any other grain does; choose `interval` such that boundary
+migration per tracking interval stays below the size of the smallest grains of
+interest. Unlike centroid matching it is not disturbed by shape changes, by
+neighbors disappearing, or by grains that span a periodic direction.
+
+### Seeding ids from a grain id map
+
+`initial_grain_id_buffer` names a buffer with one grain id per cell
+(non-negative integers, negative where there is no grain), typically written by
+the initial condition or read from a microstructure file. It takes the place of
+the previous id grid in the first tracking step, so grains receive the ids of
+the map through the same overlap rules: if several detected grains share an id
+of the map, the largest keeps it and the others become split children; grains
+outside the map are nucleated with ids above the largest id of the map.
+Without the map, ids are issued in the canonical grain order.
 
 There is intentionally no remap-coupling in identity bookkeeping: the OP a
 grain occupies is always re-detected from the field (argmax), never inferred
 from the previous step's color assignment, so a tracking mismatch can never
 read a grain from the wrong channel during remapping.
 
-Possible future refinement (as in MOOSE's GrainTracker): halo-overlap based
-matching, which handles fast motion and merge/split events more explicitly than
-centroid proximity.
+Tracker state is not checkpointed (Marlin tensor buffers are not restartable
+either); after a restart ids are re-seeded.
 
 ## Library layer
 
@@ -185,7 +200,8 @@ free functions operating on plain tensors plus a `Geometry` descriptor
   ops, works for int64 on CPU/CUDA/MPS), `stackColorLabels`, `proximityPairs`
 - `computeComponentMoments`, `detectSeamEquivalences`, `mergeLabels`,
   `finalizeGrains` (circular-mean centroids)
-- `matchPersistentGrains`, `buildAdjacencyLists`,
+- `computeComponentMinIndex`, `sortGrainsByMinIndex`, `computeOverlaps`,
+  `mergeOverlaps`, `matchByOverlap`, `mutualNearestMatches`, `buildAdjacencyLists`,
   `greedyRecolor`, `applyLabelMap`, `remapOrderParameterStack`, `remapIdStack`
 - `runRemapStep`: complete serial pipeline (used by unit tests and useful for
   scripting); the distributed pipeline lives in the `GrainTracker` compute.
@@ -210,5 +226,4 @@ free functions operating on plain tensors plus a `Geometry` descriptor
   run labeling/tracking on a block-reduced grid and upsample the grain id map.
 - Faster CCL via pointer jumping if grain diameters grow large (the current
   propagation needs O(diameter) device passes).
-- Halo-overlap based tracking (instead of centroid matching) for very fast moving
-  or splitting/merging grains.
+- Checkpointing of the tracker state together with the tensor buffers.

@@ -14,6 +14,8 @@
 #include <cmath>
 #include <limits>
 #include <numeric>
+#include <map>
+#include <tuple>
 #include <set>
 
 namespace GrainRemap
@@ -646,15 +648,132 @@ finalizeGrains(const std::vector<ComponentMoments> & label_moments,
 }
 
 std::vector<int64_t>
-matchPersistentGrains(const std::vector<GrainMeta> & previous,
-                      std::vector<GrainMeta> & current,
-                      const GrainRemapOptions & options,
-                      const Geometry & geom,
-                      int64_t first_new_id)
+computeComponentMinIndex(const torch::Tensor & labels, int64_t n_labels, const Geometry & geom)
 {
-  std::vector<int64_t> persistent(current.size(), -1);
-  if (current.empty())
-    return persistent;
+  std::vector<int64_t> result(static_cast<std::size_t>(n_labels),
+                              std::numeric_limits<int64_t>::max());
+  if (n_labels == 0)
+    return result;
+  const int spatial_dim = geom.spatial_dim;
+
+  // owned region; scatter_reduce is not available for int64 on MPS
+  auto owned = labels.to(torch::kInt64);
+  for (int d = 0; d < spatial_dim; ++d)
+    owned = owned.narrow(d, geom.pad, geom.owned[d]);
+  if (owned.is_mps())
+    owned = owned.to(torch::kCPU);
+  owned = owned.contiguous();
+
+  // global row-major cell index
+  const auto opts = torch::TensorOptions().dtype(torch::kInt64).device(owned.device());
+  auto index = torch::zeros(owned.sizes(), opts);
+  for (int d = 0; d < spatial_dim; ++d)
+  {
+    std::vector<int64_t> shape(spatial_dim, 1);
+    shape[d] = geom.owned[d];
+    index = index * geom.global[d] + (torch::arange(geom.owned[d], opts) + geom.global_begin[d]).view(shape);
+  }
+
+  const auto valid = (owned >= 0).reshape({-1});
+  const auto idx = owned.reshape({-1}).masked_select(valid);
+  if (idx.numel() == 0)
+    return result;
+  const auto values = index.reshape({-1}).masked_select(valid);
+
+  auto mins = torch::full({n_labels}, std::numeric_limits<int64_t>::max(), opts);
+  mins = mins.scatter_reduce(0, idx, values, "amin", /*include_self=*/true).to(torch::kCPU);
+  const auto * ptr = mins.data_ptr<int64_t>();
+  std::copy(ptr, ptr + n_labels, result.begin());
+  return result;
+}
+
+std::vector<int64_t>
+sortGrainsByMinIndex(std::vector<int64_t> & label_to_grain,
+                     const std::vector<int64_t> & label_min_index,
+                     int64_t n_grains)
+{
+  if (label_to_grain.size() != label_min_index.size())
+    mooseError("Label map and label minimum index must have the same length.");
+
+  std::vector<int64_t> grain_min(static_cast<std::size_t>(n_grains),
+                                 std::numeric_limits<int64_t>::max());
+  for (std::size_t l = 0; l < label_to_grain.size(); ++l)
+    grain_min[label_to_grain[l]] = std::min(grain_min[label_to_grain[l]], label_min_index[l]);
+
+  std::vector<int64_t> order(static_cast<std::size_t>(n_grains));
+  std::iota(order.begin(), order.end(), 0);
+  std::stable_sort(order.begin(),
+                   order.end(),
+                   [&](int64_t a, int64_t b) { return grain_min[a] < grain_min[b]; });
+
+  std::vector<int64_t> new_id(static_cast<std::size_t>(n_grains));
+  std::vector<int64_t> sorted_min(static_cast<std::size_t>(n_grains));
+  for (int64_t i = 0; i < n_grains; ++i)
+  {
+    new_id[order[i]] = i;
+    sorted_min[i] = grain_min[order[i]];
+  }
+  for (auto & g : label_to_grain)
+    g = new_id[g];
+  return sorted_min;
+}
+
+std::vector<Overlap>
+computeOverlaps(const torch::Tensor & current_ids, const torch::Tensor & previous_ids)
+{
+  std::vector<Overlap> overlaps;
+  if (!current_ids.defined() || !previous_ids.defined())
+    return overlaps;
+  if (!current_ids.sizes().equals(previous_ids.sizes()))
+    mooseError("Current and previous grain id grids must have identical shapes.");
+
+  const auto m = (current_ids >= 0) & (previous_ids >= 0);
+  auto cur = current_ids.masked_select(m);
+  if (cur.numel() == 0)
+    return overlaps;
+  auto prev = previous_ids.masked_select(m);
+
+  const int64_t base = prev.max().item<int64_t>() + 1;
+  auto keys = cur * base + prev;
+  if (keys.is_mps())
+    keys = keys.to(torch::kCPU);
+  const auto unique = torch::_unique2(keys, /*sorted=*/true, /*return_inverse=*/false, /*return_counts=*/true);
+  const auto values = std::get<0>(unique).to(torch::kCPU).contiguous();
+  const auto counts = std::get<2>(unique).to(torch::kCPU).contiguous();
+  const auto * pv = values.data_ptr<int64_t>();
+  const auto * pc = counts.data_ptr<int64_t>();
+  overlaps.reserve(values.numel());
+  for (int64_t i = 0; i < values.numel(); ++i)
+    overlaps.push_back({pv[i] / base, pv[i] % base, pc[i]});
+  return overlaps;
+}
+
+std::vector<Overlap>
+mergeOverlaps(std::vector<Overlap> overlaps)
+{
+  std::sort(overlaps.begin(),
+            overlaps.end(),
+            [](const Overlap & a, const Overlap & b)
+            { return std::tie(a.current, a.previous) < std::tie(b.current, b.previous); });
+  std::vector<Overlap> merged;
+  for (const auto & o : overlaps)
+    if (!merged.empty() && merged.back().current == o.current &&
+        merged.back().previous == o.previous)
+      merged.back().count += o.count;
+    else
+      merged.push_back(o);
+  return merged;
+}
+
+std::vector<int64_t>
+mutualNearestMatches(const std::vector<GrainMeta> & previous,
+                     const std::vector<GrainMeta> & current,
+                     const GrainRemapOptions & options,
+                     const Geometry & geom)
+{
+  std::vector<int64_t> matches(current.size(), -1);
+  if (current.empty() || previous.empty())
+    return matches;
 
   const auto distance = [&](const GrainMeta & a, const GrainMeta & b)
   {
@@ -700,24 +819,164 @@ matchPersistentGrains(const std::vector<GrainMeta> & previous,
       }
     }
 
-  int64_t next_persistent = first_new_id;
-  for (const auto & g : previous)
-    next_persistent = std::max(next_persistent, g.persistent_id + 1);
-
   for (std::size_t i = 0; i < current.size(); ++i)
   {
     const auto p = best_prev[i];
     const bool mutual = p >= 0 && best_curr[p] == static_cast<int64_t>(i);
     if (mutual && best_prev_dist[i] <= options.tracking_tolerance &&
         volume_compatible(current[i], previous[p]))
-      persistent[i] =
-          previous[p].persistent_id >= 0 ? previous[p].persistent_id : static_cast<int64_t>(p);
+      matches[i] = p;
+  }
+  return matches;
+}
+
+std::vector<int64_t>
+matchPersistentGrains(const std::vector<GrainMeta> & previous,
+                      std::vector<GrainMeta> & current,
+                      const GrainRemapOptions & options,
+                      const Geometry & geom,
+                      int64_t first_new_id)
+{
+  std::vector<int64_t> persistent(current.size(), -1);
+  const auto matches = mutualNearestMatches(previous, current, options, geom);
+
+  int64_t next_persistent = first_new_id;
+  for (const auto & g : previous)
+    next_persistent = std::max(next_persistent, g.persistent_id + 1);
+
+  for (std::size_t i = 0; i < current.size(); ++i)
+  {
+    const auto p = matches[i];
+    if (p >= 0)
+      persistent[i] = previous[p].persistent_id >= 0 ? previous[p].persistent_id : p;
     else
       persistent[i] = next_persistent++;
     current[i].persistent_id = persistent[i];
   }
-
   return persistent;
+}
+
+void
+matchByOverlap(const std::vector<GrainMeta> & previous,
+               std::vector<GrainMeta> & current,
+               const std::vector<Overlap> & overlaps,
+               const GrainRemapOptions & options,
+               const Geometry & geom,
+               int64_t & next_id,
+               std::vector<GrainEvent> & events)
+{
+  events.clear();
+  const auto n = static_cast<int64_t>(current.size());
+
+  // never reuse an id
+  std::map<int64_t, std::size_t> previous_index;
+  for (std::size_t j = 0; j < previous.size(); ++j)
+  {
+    next_id = std::max(next_id, previous[j].persistent_id + 1);
+    previous_index[previous[j].persistent_id] = j;
+  }
+  for (const auto & o : overlaps)
+    next_id = std::max(next_id, o.previous + 1);
+
+  // candidate previous id of each current grain: the one it shares most cells
+  // with (ties towards the smaller previous id)
+  std::vector<int64_t> candidate(n, -1), candidate_count(n, 0);
+  // the current grain each previous id shares most cells with (ties towards the smaller index)
+  std::map<int64_t, std::pair<int64_t, int64_t>> top_current; // previous id -> (count, current)
+  for (const auto & o : overlaps)
+  {
+    if (o.current < 0 || o.current >= n)
+      mooseError("Overlap entry refers to grain ", o.current, " outside [0, ", n, ").");
+    if (o.count > candidate_count[o.current] ||
+        (o.count == candidate_count[o.current] && o.previous < candidate[o.current]))
+    {
+      candidate[o.current] = o.previous;
+      candidate_count[o.current] = o.count;
+    }
+    auto it = top_current.find(o.previous);
+    if (it == top_current.end() || o.count > it->second.first ||
+        (o.count == it->second.first && o.current < it->second.second))
+      top_current[o.previous] = {o.count, o.current};
+  }
+
+  // a previous id is kept by its candidate with the largest overlap
+  std::map<int64_t, int64_t> keeper; // previous id -> current
+  for (int64_t i = 0; i < n; ++i)
+    if (candidate[i] >= 0)
+    {
+      auto it = keeper.find(candidate[i]);
+      if (it == keeper.end() || candidate_count[i] > candidate_count[it->second])
+        keeper[candidate[i]] = i;
+    }
+
+  // centroid fallback for current grains without any overlap, against the
+  // previous grains that overlap nothing
+  std::vector<GrainMeta> lost_previous, new_current;
+  std::vector<int64_t> new_current_index;
+  for (const auto & g : previous)
+    if (top_current.count(g.persistent_id) == 0)
+      lost_previous.push_back(g);
+  for (int64_t i = 0; i < n; ++i)
+    if (candidate[i] < 0)
+    {
+      new_current.push_back(current[i]);
+      new_current_index.push_back(i);
+    }
+  std::vector<int64_t> fallback(n, -1);
+  const auto fallback_matches = mutualNearestMatches(lost_previous, new_current, options, geom);
+  for (std::size_t k = 0; k < new_current.size(); ++k)
+    if (fallback_matches[k] >= 0)
+      fallback[new_current_index[k]] = lost_previous[fallback_matches[k]].persistent_id;
+
+  // assign ids; new ids are issued in ascending order of the grain index
+  for (int64_t i = 0; i < n; ++i)
+  {
+    auto & g = current[i];
+    g.parent_id = -1;
+    int64_t inherited = -1;
+    if (candidate[i] >= 0 && keeper[candidate[i]] == i)
+      inherited = candidate[i];
+    else if (fallback[i] >= 0)
+      inherited = fallback[i];
+
+    if (inherited >= 0)
+    {
+      g.persistent_id = inherited;
+      const auto it = previous_index.find(inherited);
+      if (it != previous_index.end())
+        g.parent_id = previous[it->second].parent_id;
+    }
+    else
+    {
+      g.persistent_id = next_id++;
+      if (candidate[i] >= 0)
+      {
+        g.parent_id = candidate[i];
+        events.push_back({GrainEvent::SPLIT, g.persistent_id, g.parent_id});
+      }
+      else
+        events.push_back({GrainEvent::NUCLEATED, g.persistent_id, -1});
+    }
+  }
+
+  // fate of the previous ids that did not survive
+  std::set<int64_t> surviving, lost;
+  for (const auto & g : current)
+    surviving.insert(g.persistent_id);
+  for (const auto & g : previous)
+    if (surviving.count(g.persistent_id) == 0)
+      lost.insert(g.persistent_id);
+  for (const auto & [p, top] : top_current)
+    if (surviving.count(p) == 0)
+      lost.insert(p);
+  for (const auto p : lost)
+  {
+    const auto it = top_current.find(p);
+    if (it != top_current.end())
+      events.push_back({GrainEvent::ABSORBED, p, current[it->second.second].persistent_id});
+    else
+      events.push_back({GrainEvent::VANISHED, p, -1});
+  }
 }
 
 std::vector<std::vector<int64_t>>
@@ -918,7 +1177,9 @@ remapIdStack(const torch::Tensor & id_stack, const std::vector<int> & new_colors
 RemapResult
 runRemapStep(torch::Tensor & eta,
              const GrainRemapOptions & options_in,
-             const std::vector<GrainMeta> & previous_grains)
+             const std::vector<GrainMeta> & previous_grains,
+             const torch::Tensor & previous_ids,
+             int64_t * next_id)
 {
   RemapResult result;
   if (eta.dim() < 3)
@@ -968,15 +1229,30 @@ runRemapStep(torch::Tensor & eta,
   // handled inside the labeling, so there are no seam equivalences)
   const auto moments = computeComponentMoments(combined, n_labels, geom);
   int64_t n_grains = 0;
-  const auto label_to_grain = mergeLabels(n_labels, {}, n_grains);
+  auto label_to_grain = mergeLabels(n_labels, {}, n_grains);
+  const auto grain_min_index = sortGrainsByMinIndex(
+      label_to_grain, computeComponentMinIndex(combined, n_labels, geom), n_grains);
   auto grains = finalizeGrains(moments, label_to_grain, label_color, n_grains, geom);
+  for (int64_t g = 0; g < n_grains; ++g)
+    grains[g].min_index = grain_min_index[g];
 
-  // persistence tracking
-  matchPersistentGrains(previous_grains, grains, options, geom);
-
-  // grain id grid (same as labels here, but apply the map for generality)
+  // dense grain id grid in canonical order
   auto grain_ids = applyLabelMap(combined, label_to_grain);
   result.grain_ids = grain_ids;
+
+  // persistence tracking
+  int64_t local_next_id = 0;
+  matchByOverlap(previous_grains,
+                 grains,
+                 computeOverlaps(grain_ids, previous_ids),
+                 options,
+                 geom,
+                 next_id ? *next_id : local_next_id,
+                 result.events);
+  std::vector<int64_t> persistent_map(grains.size());
+  for (std::size_t i = 0; i < grains.size(); ++i)
+    persistent_map[i] = grains[i].persistent_id;
+  result.persistent_ids = applyLabelMap(grain_ids, persistent_map);
 
   // proximity graph on the per-color id stack
   std::vector<int> grain_colors(grains.size());

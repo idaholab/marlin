@@ -103,12 +103,18 @@ GrainTracker::validParams()
       "(including corners, 8/26).");
   params.addParam<Real>("tracking_tolerance",
                         3.0,
-                        "Maximum centroid travel distance (in cells) between tracking "
-                        "steps for matching grains.");
+                        "Grains are tracked by overlap with their previous footprint. A grain "
+                        "that overlaps nothing is matched to a grain that vanished without "
+                        "overlap if their centroids are within this distance (in cells).");
   params.addParam<Real>("tracking_volume_ratio",
                         4.0,
-                        "Maximum relative volume change between tracking steps for matching "
-                        "grains (0 disables the check).");
+                        "Maximum relative volume change for the centroid based matching of "
+                        "non-overlapping grains (0 disables the check).");
+  params.addParam<TensorInputBufferName>(
+      "initial_grain_id_buffer",
+      "Buffer holding a grain id per cell (non-negative integers, negative for no grain), "
+      "e.g. from the initial condition. Grains detected in the first tracking step take "
+      "their persistent id from this map.");
   params.addRangeCheckedParam<unsigned int>(
       "interval", 1, "interval > 0", "Run the tracker every `interval` executions.");
   params.addParam<TensorOutputBufferName>(
@@ -135,7 +141,13 @@ GrainTracker::GrainTracker(const InputParameters & parameters)
     _remap_old_states(getParam<bool>("remap_old_states")),
     _on_conflict(getParam<MooseEnum>("on_conflict")),
     _grain_id_buffer(nullptr),
+    _initial_grain_ids(isParamValid("initial_grain_id_buffer")
+                           ? &getInputBufferByName(
+                                 getParam<TensorInputBufferName>("initial_grain_id_buffer"))
+                           : nullptr),
     _next_persistent_id(0),
+    _event_counts{},
+    _tracking_step(0),
     _execution_count(0),
     _total_remaps(0),
     _last_conflicts(0)
@@ -178,6 +190,14 @@ GrainTracker::check()
                    ") in direction ",
                    d,
                    ". Reduce halo_width or use fewer ranks.");
+}
+
+void
+GrainTracker::recordEvents(std::vector<GrainRemap::GrainEvent> events)
+{
+  _events = std::move(events);
+  for (const auto & e : _events)
+    _event_counts[e.type]++;
 }
 
 void
@@ -365,8 +385,20 @@ GrainTracker::trackAndRemap()
   if (n_labels == 0)
   {
     // no grains anywhere; reset state (all ranks reach this together)
+    std::vector<GrainEvent> events;
+    for (const auto & g : _grains)
+      events.push_back({GrainEvent::VANISHED, g.persistent_id, -1});
+    recordEvents(std::move(events));
     _grains.clear();
     _last_conflicts = 0;
+    _tracking_step++;
+    _persistent_ids =
+        torch::full(std::vector<int64_t>(owned.begin(), owned.begin() + spatial_dim),
+                    -1,
+                    torch::TensorOptions().dtype(torch::kInt64).device(eta.device()));
+    std::vector<int64_t> stack_shape(owned.begin(), owned.begin() + spatial_dim);
+    stack_shape.push_back(n_colors);
+    _op_persistent_ids = torch::full(stack_shape, -1, _persistent_ids.options());
     if (_grain_id_buffer)
       *_grain_id_buffer =
           torch::full(_op_tensors[0]->sizes(), -1.0, MooseTensor::floatTensorOptions());
@@ -401,17 +433,66 @@ GrainTracker::trackAndRemap()
     equivalences = allgatherPairs(equivalences, comm, comm_ranks);
 
   int64_t n_grains = 0;
-  const auto label_to_grain = mergeLabels(n_labels, equivalences, n_grains);
-  auto grains = finalizeGrains(moments, label_to_grain, label_color, n_grains, geom);
+  auto label_to_grain = mergeLabels(n_labels, equivalences, n_grains);
 
-  // persistent grain identities
-  matchPersistentGrains(_grains, grains, options, geom, _next_persistent_id);
-  for (const auto & g : grains)
-    _next_persistent_id = std::max(_next_persistent_id, g.persistent_id + 1);
+  // number the grains by their smallest global cell index, so that everything
+  // downstream (tie breaking, id issuance) is independent of the decomposition
+  auto label_min_index = computeComponentMinIndex(labels, n_labels, geom);
+  if (comm_ranks > 1)
+    MPI_Allreduce(MPI_IN_PLACE,
+                  label_min_index.data(),
+                  static_cast<int>(label_min_index.size()),
+                  MPI_INT64_T,
+                  MPI_MIN,
+                  comm);
+  const auto grain_min_index = sortGrainsByMinIndex(label_to_grain, label_min_index, n_grains);
+  auto grains = finalizeGrains(moments, label_to_grain, label_color, n_grains, geom);
+  for (int64_t g = 0; g < n_grains; ++g)
+    grains[g].min_index = grain_min_index[g];
+
+  auto grain_ids = applyLabelMap(labels, label_to_grain);
+
+  // persistent grain identities: overlap of the owned cells with the persistent
+  // id grid of the previous tracking step (or the user supplied grain id map)
+  torch::Tensor previous_ids = _persistent_ids;
+  if (_tracking_step == 0 && _initial_grain_ids)
+  {
+    if (!_initial_grain_ids->defined())
+      paramError("initial_grain_id_buffer", "The initial grain id buffer is not initialized.");
+    auto initial = *_initial_grain_ids;
+    for (unsigned int d = 0; d < _dim; ++d)
+      if (initial.dim() <= static_cast<int64_t>(d) || initial.size(d) != owned[d] + 2 * buffer_pad)
+        paramError("initial_grain_id_buffer",
+                   "The initial grain id buffer must be a scalar field on the full grid.");
+    previous_ids = ownedRegion(initial, buffer_pad).round().to(torch::kInt64).clamp_min(-1);
+
+    // ids issued by the tracker start above the largest id of the map
+    int64_t max_id = previous_ids.numel() ? previous_ids.max().item<int64_t>() : -1;
+    if (comm_ranks > 1)
+      MPI_Allreduce(MPI_IN_PLACE, &max_id, 1, MPI_INT64_T, MPI_MAX, comm);
+    _next_persistent_id = std::max(_next_persistent_id, max_id + 1);
+  }
+
+  auto overlaps = computeOverlaps(ownedRegion(grain_ids, hw), previous_ids);
+  if (comm_ranks > 1)
+  {
+    std::vector<int64_t> flat;
+    flat.reserve(overlaps.size() * Overlap::packed_size);
+    for (const auto & o : overlaps)
+      flat.insert(flat.end(), {o.current, o.previous, o.count});
+    const auto all = allgatherInt64(flat, comm, comm_ranks);
+    overlaps.clear();
+    for (std::size_t i = 0; i + 2 < all.size(); i += Overlap::packed_size)
+      overlaps.push_back({all[i], all[i + 1], all[i + 2]});
+  }
+  overlaps = mergeOverlaps(std::move(overlaps));
+
+  std::vector<GrainEvent> events;
+  matchByOverlap(_grains, grains, overlaps, options, geom, _next_persistent_id, events);
+  recordEvents(std::move(events));
 
   // proximity graph: grains separated by a gap of at most 2*halo_width cells.
   // The per-color id stack dilates every grain through the grains of other colors.
-  auto grain_ids = applyLabelMap(labels, label_to_grain);
   std::vector<int> grain_colors(grains.size());
   for (std::size_t i = 0; i < grains.size(); ++i)
     grain_colors[i] = grains[i].color;
@@ -517,22 +598,36 @@ GrainTracker::trackAndRemap()
     _total_remaps += remapped.size();
   }
 
+  // persistent ids per cell (dominant grain) and per order parameter (after the remap)
+  std::vector<int64_t> persistent_map(grains.size());
+  for (std::size_t i = 0; i < grains.size(); ++i)
+    persistent_map[i] = grains[i].persistent_id;
+  _persistent_ids = ownedRegion(applyLabelMap(grain_ids, persistent_map), hw).contiguous();
+  _op_persistent_ids = ownedRegion(applyLabelMap(id_stack, persistent_map), hw).contiguous();
+  _tracking_step++;
+
   // optional persistent grain id output for visualization/postprocessing
   if (_grain_id_buffer)
   {
-    std::vector<int64_t> persistent_map(grains.size());
-    for (std::size_t i = 0; i < grains.size(); ++i)
-      persistent_map[i] = grains[i].persistent_id;
-    const auto id_grid = ownedRegion(applyLabelMap(grain_ids, persistent_map), hw);
-
     auto out = torch::full(_op_tensors[0]->sizes(), -1.0, MooseTensor::floatTensorOptions());
-    ownedRegion(out, buffer_pad).copy_(id_grid.to(out.dtype()));
+    ownedRegion(out, buffer_pad).copy_(_persistent_ids.to(out.dtype()));
     *_grain_id_buffer = out;
   }
 
   _console << "GrainTracker '" << name() << "': " << grains.size() << " grain(s)";
   if (!remapped.empty())
     _console << ", remapped " << remapped.size() << " grain(s)";
+  if (_tracking_step > 1)
+  {
+    static const std::array<const char *, GrainEvent::n_types> event_names{
+        {"nucleated", "split", "absorbed", "vanished"}};
+    std::array<std::size_t, GrainEvent::n_types> counts{};
+    for (const auto & e : _events)
+      counts[e.type]++;
+    for (int t = 0; t < GrainEvent::n_types; ++t)
+      if (counts[t])
+        _console << ", " << counts[t] << " " << event_names[t];
+  }
   _console << std::endl;
 
   _grains = std::move(grains);
