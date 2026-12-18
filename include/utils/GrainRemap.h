@@ -68,8 +68,9 @@ struct GrainRemapOptions
 
   /// integer type of the per-color id stacks (torch::kInt64 or torch::kInt32).
   /// The stacks hold n_colors ids per cell and dominate the memory of a
-  /// tracking step; int32 halves them and suffices for ids below 2^31.
-  torch::Dtype stack_dtype = torch::kInt64;
+  /// tracking step; int32 needs half the memory of int64 and suffices for ids
+  /// below 2^31.
+  torch::Dtype stack_dtype = torch::kInt32;
 
   /// default connectivity (face neighbors) for a given spatial dimension
   static int defaultConnectivity(int spatial_dim) { return spatial_dim == 2 ? 4 : 6; }
@@ -217,7 +218,7 @@ torch::Tensor expandLabels(const torch::Tensor & labels,
 torch::Tensor stackColorLabels(const torch::Tensor & grain_ids,
                                const std::vector<int> & grain_colors,
                                int n_colors,
-                               torch::Dtype stack_dtype = torch::kInt64);
+                               torch::Dtype stack_dtype = torch::kInt32);
 
 /// Error unless stack_dtype is int64 or int32 and can hold ids up to max_id.
 void checkStackType(torch::Dtype stack_dtype, int64_t max_id);

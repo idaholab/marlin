@@ -740,9 +740,10 @@ TEST(GrainRemap, int32IdStackMatchesInt64)
   auto eta64 = makeStripes(8, 64, 3, {-20, 22, 26, 44, 90}, {0, 1, 0, 1});
   auto eta32 = eta64.clone();
 
-  const auto res64 = GrainRemap::runRemapStep(eta64, options, {});
-  options.stack_dtype = torch::kInt32;
+  // int32 is the default
   const auto res32 = GrainRemap::runRemapStep(eta32, options, {});
+  options.stack_dtype = torch::kInt64;
+  const auto res64 = GrainRemap::runRemapStep(eta64, options, {});
 
   EXPECT_EQ(res64.id_stack.scalar_type(), torch::kInt64);
   EXPECT_EQ(res32.id_stack.scalar_type(), torch::kInt32);

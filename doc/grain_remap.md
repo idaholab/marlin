@@ -35,7 +35,7 @@ The `GrainTracker` compute runs in the `[TensorComputes/Postprocess]` group:
       grain_id_buffer = grain_id     # optional: per-cell persistent grain id
       initial_grain_id_buffer = ic_id # optional: user grain ids for the first step
       on_conflict = error            # or 'warn'
-      id_stack_type = int32          # or 'int64' (default): type of the per-OP id stacks
+      id_stack_type = int32          # (default) or 'int64': type of the per-OP id stacks
     []
   []
 []
@@ -204,9 +204,9 @@ either); after a restart ids are re-seeded.
 The per-OP id stacks hold one id per OP and cell and dominate the memory of a
 tracking step: the stack expanded by `halo_width`, transiently a second one
 expanded to `2*halo_width+1`, and the persistent per-OP stack kept between
-steps. `id_stack_type = int32` stores them as 32 bit integers (half the
-memory); the results are identical as long as all grain ids are below 2^31,
-which the tracker checks. Index operations convert one channel at a time, so
+steps. By default (`id_stack_type = int32`) they are stored as 32 bit integers,
+half the memory of `int64`; the results are identical as long as all grain ids
+are below 2^31, which the tracker checks (use `int64` beyond that). Index operations convert one channel at a time, so
 an int32 stack never exists as a whole in int64. The dominant grain id grids
 and the labels stay int64.
 

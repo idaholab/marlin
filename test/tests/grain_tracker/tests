@@ -233,52 +233,52 @@
     max_parallel = 2
   []
 
-  # int32 id stacks must reproduce the int64 results (same outputs and golds as
-  # the tests they follow)
-  [dense_int32]
+  # int64 id stacks must reproduce the results of the default int32 stacks (same
+  # outputs and golds as the tests they follow)
+  [dense_int64]
     type = CSVDiff
     input = grain_tracker_dense.i
     csvdiff = grain_tracker_dense_out.csv
     rel_err = 1e-4
-    cli_args = "TensorComputes/Postprocess/tracker/id_stack_type=int32"
+    cli_args = "TensorComputes/Postprocess/tracker/id_stack_type=int64"
     prereq = dense
     requirement = 'The system shall remap grains in a dense polycrystal identically with '
-                  '32 bit grain id stacks.'
+                  '64 bit grain id stacks.'
     max_parallel = 1
   []
 
-  [properties_int32]
+  [properties_int64]
     type = CSVDiff
     input = grain_tracker_properties.i
     csvdiff = 'grain_tracker_properties_out.csv grain_tracker_properties_out_grain_data_0006.csv grain_tracker_properties_out_grain_data_0010.csv'
-    cli_args = "TensorComputes/Postprocess/tracker/id_stack_type=int32"
+    cli_args = "TensorComputes/Postprocess/tracker/id_stack_type=int64"
     prereq = properties
     requirement = 'The system shall produce the same grain identities, per-grain properties '
-                  'and property fields with 32 bit grain id stacks.'
+                  'and property fields with 64 bit grain id stacks.'
     max_parallel = 1
   []
 
-  [properties_int32_real_space]
+  [properties_int64_real_space]
     type = CSVDiff
     input = grain_tracker_properties.i
     csvdiff = 'grain_tracker_properties_par_out.csv grain_tracker_properties_par_out_grain_data_0006.csv grain_tracker_properties_par_out_grain_data_0010.csv'
     cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=grain_tracker_properties_par_out "
-               "TensorComputes/Postprocess/tracker/id_stack_type=int32"
+               "TensorComputes/Postprocess/tracker/id_stack_type=int64"
     prereq = properties_real_space
     requirement = 'The system shall produce the same grain identities, per-grain properties '
-                  'and property fields with 32 bit grain id stacks in REAL_SPACE parallel mode.'
+                  'and property fields with 64 bit grain id stacks in REAL_SPACE parallel mode.'
     min_parallel = 2
     max_parallel = 2
   []
 
-  [growth_int32]
+  [growth_int64]
     type = CSVDiff
     input = grain_tracker_growth.i
     csvdiff = 'grain_tracker_growth_out.csv grain_tracker_growth_out_grain_data_0012.csv'
     rel_err = 2e-2
-    cli_args = "TensorComputes/Postprocess/tracker/id_stack_type=int32"
+    cli_args = "TensorComputes/Postprocess/tracker/id_stack_type=int64"
     prereq = growth
-    requirement = 'The system shall reproduce the tracked grain growth simulation with 32 bit '
+    requirement = 'The system shall reproduce the tracked grain growth simulation with 64 bit '
                   'grain id stacks.'
     max_parallel = 1
   []

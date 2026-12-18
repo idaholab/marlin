@@ -124,8 +124,8 @@ so the dilation passes *through* grains of other colors.
   the cell it names.
 - Measured (Apple silicon, MPS, 60 periodic Voronoi grains on 8 OPs): 1024^2
   6.9 s -> 1.0 s, 128^3 8.7 s -> 0.8 s, with bit-identical labels.
-- `id_stack_type = int32 | int64` selects the integer type of the per-OP id
-  stacks at runtime (int32 halves their memory, identical results).
+- `id_stack_type = int32 (default) | int64` selects the integer type of the
+  per-OP id stacks at runtime (int32 halves their memory, identical results).
 - Not done: less frequent convergence checks (no clear gain once pointer
   jumping bounds the sweep count).
 
