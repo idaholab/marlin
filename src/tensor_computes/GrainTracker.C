@@ -170,14 +170,14 @@ GrainTracker::check()
 
   if (_domain.isRealSpaceMode() || partitioned)
     for (unsigned int d = 0; d < _dim; ++d)
-      if (static_cast<int64_t>(_halo_width) > owned[d])
-        mooseError("halo_width (",
-                   _halo_width,
-                   ") exceeds the owned local extent (",
+      if (static_cast<int64_t>(2 * _halo_width + 1) > owned[d])
+        mooseError("The tracking ghost ring (2*halo_width+1 = ",
+                   2 * _halo_width + 1,
+                   " cells) exceeds the owned local extent (",
                    owned[d],
                    ") in direction ",
                    d,
-                   ".");
+                   ". Reduce halo_width or use fewer ranks.");
 }
 
 void
@@ -259,7 +259,7 @@ GrainTracker::trackAndRemap()
 
   // Layouts:
   // - distributed (REAL_SPACE, FFT_SLAB, FFT_PENCIL): the tracker assembles a
-  //   work tensor of the owned region plus a halo_width ring and fills the ring
+  //   work tensor of the owned region plus a 2*halo_width+1 ring and fills the ring
   //   by ghost exchange (neighbouring ranks and periodic images). The ring on a
   //   non-periodic physical face stays empty (zero), so no grain extends there.
   //   REAL_SPACE buffers carry the problem's padding, which is cropped away.
@@ -277,7 +277,8 @@ GrainTracker::trackAndRemap()
   const bool distributed = realspace || partitioned;
   const int comm_ranks = distributed ? n_ranks : 1;
   const int my_part = distributed ? rank : 0;
-  const int64_t hw = distributed ? _halo_width : 0;
+  // ghost ring: proximity detection looks 2*halo_width+1 cells beyond the owned region
+  const int64_t hw = distributed ? 2 * _halo_width + 1 : 0;
   const bool ghosted = hw > 0;
 
   Geometry geom;
@@ -408,13 +409,19 @@ GrainTracker::trackAndRemap()
   for (const auto & g : grains)
     _next_persistent_id = std::max(_next_persistent_id, g.persistent_id + 1);
 
-  // adjacency between grains within 2*halo_width of each other
+  // proximity graph: grains separated by a gap of at most 2*halo_width cells.
+  // The per-color id stack dilates every grain through the grains of other colors.
   auto grain_ids = applyLabelMap(labels, label_to_grain);
-  auto expanded = expandLabels(grain_ids, static_cast<int>(_halo_width), wrap);
-  if (ghosted)
-    HaloCommunication::exchangeGhostTensor(expanded, hw, _domain);
+  std::vector<int> grain_colors(grains.size());
+  for (std::size_t i = 0; i < grains.size(); ++i)
+    grain_colors[i] = grains[i].color;
+  auto id_stack = expandLabels(stackColorLabels(grain_ids, grain_colors, n_colors),
+                               static_cast<int>(_halo_width),
+                               wrap,
+                               spatial_dim);
 
-  auto adjacency_pairs = extractAdjacencyPairs(expanded, options.connectivity, wrap);
+  auto adjacency_pairs = proximityPairs(
+      grain_ids, id_stack, static_cast<int>(_halo_width), spatial_dim, wrap, hw);
   if (comm_ranks > 1)
     adjacency_pairs = allgatherPairs(adjacency_pairs, comm, comm_ranks);
   const auto adjacency = buildAdjacencyLists(n_grains, adjacency_pairs);
@@ -451,27 +458,18 @@ GrainTracker::trackAndRemap()
       mooseWarning(message);
   }
 
-  std::vector<int> old_color_vec(grains.size());
-  std::vector<int> new_color_vec(grains.size());
   std::vector<int64_t> remapped;
   for (std::size_t i = 0; i < grains.size(); ++i)
   {
     grains[i].new_color = new_colors[i];
-    old_color_vec[i] = grains[i].color;
-    new_color_vec[i] = new_colors[i];
     if (new_colors[i] != grains[i].color)
       remapped.push_back(static_cast<int64_t>(i));
   }
 
-  // move recolored grains to their new order parameters (dilated footprint only)
+  // move recolored grains to their new order parameters (expanded footprint only)
   if (!remapped.empty())
   {
-    std::vector<int64_t> changed_map(static_cast<std::size_t>(n_grains), -1);
-    for (const auto gid : remapped)
-      changed_map[gid] = gid;
-    const auto changed_expanded = applyLabelMap(expanded, changed_map);
-
-    remapOrderParameters(eta, changed_expanded, old_color_vec, new_color_vec);
+    remapOrderParameterStack(eta, id_stack, new_colors);
 
     // write back the owned region of the work tensor (stale buffer ghosts are refreshed by the
     // problem's exchange before the next ghosted read)
@@ -483,7 +481,7 @@ GrainTracker::trackAndRemap()
     // buffer layout (padded in REAL_SPACE mode); only their owned region is remapped.
     if (_remap_old_states)
     {
-      const auto changed_states = ownedRegion(changed_expanded, hw);
+      const auto owned_stack = ownedRegion(id_stack, hw);
 
       std::size_t n_states = std::numeric_limits<std::size_t>::max();
       for (auto * buf : _op_buffers)
@@ -509,12 +507,13 @@ GrainTracker::trackAndRemap()
           continue;
 
         auto old_eta = torch::stack(old_crops, -1);
-        remapOrderParameters(old_eta, changed_states, old_color_vec, new_color_vec);
+        remapOrderParameterStack(old_eta, owned_stack, new_colors);
         for (int c = 0; c < n_colors; ++c)
           old_crops[c].copy_(old_eta.select(-1, c));
       }
     }
 
+    id_stack = remapIdStack(id_stack, new_colors);
     _total_remaps += remapped.size();
   }
 

@@ -1,0 +1,4 @@
+time,conflicts,grains,int_eta0,int_eta1,int_eta2,max_sum,min_sum,remapped
+0,0,0,0,0,0,0,0,0
+1,0,4,576,768,704,1,1,1
+2,0,4,576,768,704,1,1,1
