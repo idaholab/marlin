@@ -261,51 +261,141 @@ computeColorMasks(const torch::Tensor & eta, double threshold)
 }
 
 torch::Tensor
+computeCellColors(const torch::Tensor & eta, double threshold)
+{
+  if (eta.dim() < 2)
+    mooseError("eta must have at least 2 dimensions (spatial + order parameter).");
+  const auto max_result = eta.max(-1);
+  const torch::Tensor max_vals = std::get<0>(max_result);
+  const torch::Tensor argmax = std::get<1>(max_result);
+  return torch::where(max_vals > threshold, argmax, torch::full_like(argmax, -1));
+}
+
+namespace
+{
+
+/**
+ * Connected components of equal non-negative cell color (background -1).
+ * Returns for every foreground cell the smallest (flat cell index + 1) of its
+ * component, background 0. Each sweep pulls the smallest label from the
+ * neighbors of the same color and then follows the labels as pointers to the
+ * cell they name (pointer jumping), which converges in far fewer sweeps than
+ * the component diameter.
+ */
+torch::Tensor
+propagateMinLabels(const torch::Tensor & cell_color,
+                   int connectivity,
+                   const std::array<bool, 3> & wrap)
+{
+  const int spatial_dim = static_cast<int>(cell_color.dim());
+  const auto offsets = neighborOffsets(spatial_dim, connectivity);
+  const auto foreground = cell_color >= 0;
+
+  auto labels = torch::zeros(cell_color.sizes(), cell_color.options().dtype(torch::kInt64));
+  const auto flat = torch::arange(cell_color.numel(), labels.options());
+  labels = torch::where(foreground, flat.view(cell_color.sizes()) + 1, labels);
+
+  // neighbors of the same color (fixed during the iteration)
+  std::vector<torch::Tensor> same_color;
+  same_color.reserve(offsets.size());
+  for (const auto & off : offsets)
+    same_color.push_back(
+        foreground &
+        (shiftTensorOffset(cell_color, off, spatial_dim, wrap, /*fill=*/-1) == cell_color));
+
+  bool changed = true;
+  while (changed)
+  {
+    auto updated = labels;
+    for (std::size_t i = 0; i < offsets.size(); ++i)
+    {
+      const auto neighbor = shiftTensorOffset(labels, offsets[i], spatial_dim, wrap, /*fill=*/0);
+      updated = torch::where(same_color[i] & (neighbor < updated), neighbor, updated);
+    }
+
+    // a label names a cell of the same component whose label is at most as
+    // large: replace every label by the label of the cell it names
+    for (int jump = 0; jump < 2; ++jump)
+    {
+      const auto pointed = updated.view({-1}).index({(updated - 1).clamp_min(0).view({-1})});
+      updated = torch::where(foreground, pointed.view(updated.sizes()), updated);
+    }
+
+    changed = torch::any(updated != labels).item<bool>();
+    labels = std::move(updated);
+  }
+  return labels;
+}
+
+/// unique positive labels (ascending) and the label grid compacted to 0..N-1 (background -1)
+torch::Tensor
+compactLabels(const torch::Tensor & labels, torch::Tensor & unique_cpu)
+{
+  unique_cpu = torch::Tensor();
+  if (labels.numel() == 0 || labels.max().item<int64_t>() == 0)
+    return torch::full_like(labels, -1);
+
+  const auto max_label = labels.max().item<int64_t>();
+  auto unique = uniqueInt64(labels.view({-1}));
+  unique_cpu = unique.masked_select(unique > 0).to(torch::kCPU).contiguous();
+
+  auto map_cpu = torch::full({max_label + 1}, -1, torch::TensorOptions().dtype(torch::kInt64));
+  map_cpu.index_put_({unique_cpu}, torch::arange(unique_cpu.numel(), map_cpu.options()));
+  const auto map_dev = map_cpu.to(labels.device());
+  return torch::where(labels > 0, map_dev.index({labels}), torch::full_like(labels, -1));
+}
+
+} // namespace
+
+torch::Tensor
 labelConnectedComponents(const torch::Tensor & mask,
                          int connectivity,
                          const std::array<bool, 3> & wrap)
 {
   if (!mask.defined())
     mooseError("Mask tensor is undefined.");
-  const int spatial_dim = static_cast<int>(mask.dim());
-  const auto offsets = neighborOffsets(spatial_dim, connectivity);
 
-  // initialize foreground with unique ids (flat index + 1), background zero
-  auto labels = torch::zeros(mask.sizes(), mask.options().dtype(torch::kInt64));
-  auto flat = torch::arange(mask.numel(), labels.options());
-  labels = torch::where(mask, flat.view(mask.sizes()) + 1, labels);
+  // a mask is a single color
+  const auto cell_color = mask.to(torch::kInt64) - 1;
+  torch::Tensor unique;
+  return compactLabels(propagateMinLabels(cell_color, connectivity, wrap), unique);
+}
 
-  bool changed = true;
-  while (changed)
-  {
-    // pull the minimal positive neighbor id (background stays zero)
-    auto updated = labels.clone();
-    for (const auto & off : offsets)
-    {
-      const auto neighbor = shiftTensorOffset(labels, off, spatial_dim, wrap, /*fill=*/0);
-      updated = torch::where((neighbor > 0) & (neighbor < updated), neighbor, updated);
-    }
-    changed = torch::any(updated != labels).item<bool>();
-    labels = std::move(updated);
-  }
+torch::Tensor
+labelColoredComponents(const torch::Tensor & cell_color,
+                       int n_colors,
+                       int connectivity,
+                       const std::array<bool, 3> & wrap,
+                       std::vector<int64_t> & offsets,
+                       std::vector<int64_t> & counts)
+{
+  if (!cell_color.defined())
+    mooseError("Cell color tensor is undefined.");
+  offsets.assign(n_colors, 0);
+  counts.assign(n_colors, 0);
 
-  if (labels.numel() == 0 || labels.max().item<int64_t>() == 0)
-    return torch::full_like(labels, -1);
+  // one labeling pass for all colors
+  torch::Tensor unique;
+  auto labels = compactLabels(propagateMinLabels(cell_color, connectivity, wrap), unique);
+  if (!unique.defined() || unique.numel() == 0)
+    return labels;
+  const auto n_labels = unique.numel();
 
-  // compress to contiguous ids 0..N-1, background -1
-  const auto max_label = labels.max().item<int64_t>();
-  auto unique = uniqueInt64(labels.view({-1}));
-  unique = unique.masked_select(unique > 0);
+  // color of each component, read at the cell that names it
+  const auto color_cpu =
+      cell_color.reshape({-1}).index({(unique - 1).to(cell_color.device())}).to(torch::kCPU);
+  const auto * color = color_cpu.data_ptr<int64_t>();
+  for (int64_t l = 0; l < n_labels; ++l)
+    counts[color[l]]++;
+  for (int c = 1; c < n_colors; ++c)
+    offsets[c] = offsets[c - 1] + counts[c - 1];
 
-  auto map_cpu = torch::full({max_label + 1}, -1, torch::TensorOptions().dtype(torch::kInt64));
-  auto map_acc = map_cpu.accessor<int64_t, 1>();
-  const auto unique_cpu = unique.to(torch::kCPU);
-  const auto * unique_ptr = unique_cpu.data_ptr<int64_t>();
-  for (int64_t i = 0; i < unique_cpu.numel(); ++i)
-    map_acc[unique_ptr[i]] = i;
-  auto map_dev = map_cpu.to(labels.device());
-
-  return torch::where(labels > 0, map_dev.index({labels}), torch::full_like(labels, -1));
+  // number the components color by color, in ascending order of their first cell
+  std::vector<int64_t> next = offsets;
+  std::vector<int64_t> renumber(static_cast<std::size_t>(n_labels));
+  for (int64_t l = 0; l < n_labels; ++l)
+    renumber[l] = next[color[l]]++;
+  return applyLabelMap(labels, renumber);
 }
 
 torch::Tensor
@@ -1202,15 +1292,14 @@ runRemapStep(torch::Tensor & eta,
   }
   geom.periodic = options.wrap;
 
-  // detection and per-color labeling
-  const auto masks = computeColorMasks(eta, options.threshold);
-  std::vector<torch::Tensor> per_color_labels;
-  per_color_labels.reserve(masks.size());
-  for (const auto & mask : masks)
-    per_color_labels.push_back(labelConnectedComponents(mask, options.connectivity, options.wrap));
-
+  // detection and labeling (all colors in one pass)
   std::vector<int64_t> offsets, counts;
-  auto combined = buildGlobalContiguousLabels(per_color_labels, offsets, counts);
+  auto combined = labelColoredComponents(computeCellColors(eta, options.threshold),
+                                         n_colors,
+                                         options.connectivity,
+                                         options.wrap,
+                                         offsets,
+                                         counts);
   const int64_t n_labels = std::accumulate(counts.begin(), counts.end(), int64_t(0));
 
   result.grain_ids =

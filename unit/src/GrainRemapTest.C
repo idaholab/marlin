@@ -111,6 +111,70 @@ TEST(GrainRemap, labelConnectedComponentsPeriodicWrap)
   EXPECT_EQ(labels_wrap.index({4, 5}).item<int64_t>(), -1);
 }
 
+TEST(GrainRemap, labelColoredComponentsMatchesPerColorLabeling)
+{
+  // random dense color field with winding components
+  torch::manual_seed(11);
+  const int n_colors = 4;
+  for (const auto & shape : std::vector<std::vector<int64_t>>{{40, 56}, {12, 14, 16}})
+  {
+    const int dim = static_cast<int>(shape.size());
+    auto eta_shape = shape;
+    eta_shape.push_back(n_colors);
+    auto eta = torch::rand(eta_shape, floatOpts());
+    // smooth a little so that components are larger than single cells
+    for (int d = 0; d < dim; ++d)
+      eta = eta + torch::roll(eta, 1, d) + torch::roll(eta, -1, d);
+    eta = eta / eta.max();
+
+    for (const auto & wrap : {no_wrap, wrap_xy})
+      for (const int connectivity : {dim == 2 ? 4 : 6, dim == 2 ? 8 : 26})
+      {
+        const auto masks = GrainRemap::computeColorMasks(eta, 0.3);
+        std::vector<torch::Tensor> per_color;
+        for (const auto & mask : masks)
+          per_color.push_back(GrainRemap::labelConnectedComponents(mask, connectivity, wrap));
+        std::vector<int64_t> ref_offsets, ref_counts;
+        const auto reference =
+            GrainRemap::buildGlobalContiguousLabels(per_color, ref_offsets, ref_counts);
+
+        std::vector<int64_t> offsets, counts;
+        const auto labels = GrainRemap::labelColoredComponents(
+            GrainRemap::computeCellColors(eta, 0.3), n_colors, connectivity, wrap, offsets, counts);
+
+        EXPECT_EQ(offsets, ref_offsets);
+        EXPECT_EQ(counts, ref_counts);
+        EXPECT_TRUE(torch::equal(labels, reference));
+      }
+  }
+}
+
+TEST(GrainRemap, labelConnectedComponentsLongWindingComponent)
+{
+  // a spiral: one component whose length is many times the grid size
+  const int64_t n = 41;
+  auto mask = makeBool({n, n});
+  int64_t top = 0, bottom = n - 1, left = 0, right = n - 1;
+  while (top <= bottom && left <= right)
+  {
+    mask.index_put_({top, torch::indexing::Slice(left, right + 1)}, true);
+    mask.index_put_({torch::indexing::Slice(top, bottom + 1), right}, true);
+    mask.index_put_({bottom, torch::indexing::Slice(left, right + 1)}, true);
+    if (top + 2 <= bottom)
+      mask.index_put_({torch::indexing::Slice(top + 2, bottom + 1), left}, true);
+    // step two cells inwards, connected to the previous ring at its start
+    if (top + 2 <= bottom && left + 1 <= right)
+      mask.index_put_({top + 2, left + 1}, true);
+    top += 2;
+    bottom -= 2;
+    left += 2;
+    right -= 2;
+  }
+  auto labels = GrainRemap::labelConnectedComponents(mask, 4, no_wrap);
+  EXPECT_EQ(labels.max().item<int64_t>(), 0);
+  EXPECT_TRUE(torch::equal(labels >= 0, mask));
+}
+
 TEST(GrainRemap, expandLabels)
 {
   auto labels = torch::full({9, 9}, -1, floatOpts().dtype(torch::kInt64));
