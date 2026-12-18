@@ -219,9 +219,11 @@ either); after a restart ids are re-seeded.
 ### Memory of the id stacks
 
 The per-OP id stacks hold one id per OP and cell and dominate the memory of a
-tracking step: the stack expanded by `halo_width`, transiently a second one
-expanded to `2*halo_width+1`, and the persistent per-OP stack kept between
-steps. By default (`id_stack_type = int32`) they are stored as 32 bit integers,
+tracking step: the stack expanded by `halo_width` and the persistent per-OP
+stack kept between steps. The stacks are built, expanded and searched for
+pairs one channel at a time, so the temporaries of these operations have the
+size of a single channel; in particular the stack expanded to `2*halo_width+1`
+for the cross-colour pairs never exists as a whole. By default (`id_stack_type = int32`) they are stored as 32 bit integers,
 half the memory of `int64`; the results are identical as long as all grain ids
 are below 2^31, which the tracker checks (use `int64` beyond that). Index operations convert one channel at a time, so
 an int32 stack never exists as a whole in int64. The dominant grain id grids
@@ -321,6 +323,14 @@ counterpart for a large GPU: by default 1200 grains on 24 OPs in 256^3 cells
 grain ids seed the tracker. On the initial condition the tracker moves about a
 fifth of the grains to resolve the proximity conflicts the initial coloring
 leaves. Options scale the case (`--grains 5000 --nx 400 --ops 26`).
+
+`polycrystal_3d.py --grains 9600 --nx 512 --gpus 8` writes
+`polycrystal_3d_8gpu.i` for eight GPUs (one MPI rank per GPU through
+`Domain/device_names`, `mpiexec -n 8`). The tracker results do not depend on
+the number of ranks: the 256^3 case gives the same grain counts, remaps and
+events on 1 and 8 ranks. Measured memory (single precision, 24 OPs, Apple MPS):
+1.7 GB per million cells on one device, 0.8 GB + 2.0 GB per million cells of
+a rank on 8 ranks.
 
 The remap moves the order parameter buffers and their old states. History that
 a time integrator keeps of *derived* buffers (e.g. nonlinear terms in

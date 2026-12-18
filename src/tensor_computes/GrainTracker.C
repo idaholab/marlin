@@ -339,7 +339,8 @@ GrainTracker::trackAndRemap()
     auto inner = eta;
     for (int d = 0; d < spatial_dim; ++d)
       inner = inner.narrow(d, hw, owned[d]);
-    inner.copy_(torch::stack(crops, -1));
+    for (int c = 0; c < n_colors; ++c)
+      inner.select(-1, c).copy_(crops[c]);
     HaloCommunication::exchangeGhostTensor(eta, hw, _domain);
   }
   else
