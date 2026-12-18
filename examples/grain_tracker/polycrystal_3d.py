@@ -12,7 +12,7 @@ starting from the seed indices, and a GrainProperty attaches a random
 orientation to every grain.
 
     ./polycrystal_3d.py > polycrystal_3d.i                    # 1200 grains, 256^3, 24 OPs
-    ./polycrystal_3d.py --grains 9600 --nx 512 --gpus 8 > polycrystal_3d_8gpu.i
+    ./polycrystal_3d.py --grains 9600 --nx 512 > polycrystal_3d_8gpu.i
     ./polycrystal_3d.py --grains 60 --nx 64 --ops 16 --steps 5 --substeps 100 > small.i
 
     marlin-opt -i polycrystal_3d.i                            # one device

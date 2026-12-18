@@ -324,8 +324,8 @@ grain ids seed the tracker. On the initial condition the tracker moves about a
 fifth of the grains to resolve the proximity conflicts the initial coloring
 leaves. Options scale the case (`--grains 5000 --nx 400 --ops 26`).
 
-`polycrystal_3d.py --grains 9600 --nx 512 --gpus 8` writes
-`polycrystal_3d_8gpu.i` for eight GPUs (one MPI rank per GPU through
+`polycrystal_3d.py --grains 9600 --nx 512` writes
+`polycrystal_3d_8gpu.i` for eight GPUs (one MPI rank per GPU, assigned by the scheduler or with `--gpus N` through
 `Domain/device_names`, `mpiexec -n 8`). The tracker results do not depend on
 the number of ranks: the 256^3 case gives the same grain counts, remaps and
 events on 1 and 8 ranks. Measured memory (single precision, 24 OPs, Apple MPS):
