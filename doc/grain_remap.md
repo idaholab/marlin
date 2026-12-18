@@ -53,6 +53,23 @@ grains separated by a gap of at most `2*halo_width` cells, are considered
 conflicting and may not share an OP. The gap is measured through whatever lies
 in between (empty matrix or other grains).
 
+### When the tracker runs
+
+The `Postprocess` group is executed once on the initial condition and once at
+the end of every MOOSE time step (every `interval`-th of these executions for
+the tracker). It is **not** executed between the substeps of the tensor solver:
+all `substeps` of a time step run with a fixed assignment of grains to order
+parameters. Detection, identity tracking, remapping and the property fields
+therefore see the state once per time step.
+
+This sets the time step: between two tracker executions a grain boundary must
+move less than the margins the tracker works with. Two grains on the same OP
+are at least `2*halo_width` cells apart after a tracker execution, and they
+merge if they close that gap before the next one; a per-OP property field
+covers a grain's footprint dilated by `halo_width`. Choose `dt` (= `substeps`
+times the solver substep) such that boundaries move at most about `halo_width`
+cells per time step, and reduce `dt`, not `substeps`, to track more often.
+
 ### Parallelism and periodicity
 
 The tracker treats exactly the directions listed in `Domain/periodic_directions`
@@ -298,6 +315,13 @@ per-grain table. Against a reference run with one OP per grain the tracked run
 gives the same grain count at every step, per-grain volumes within one cell
 and centroids within 0.07 cells after 16000 solver substeps (24 -> 16 grains).
 
+`examples/grain_tracker/polycrystal_3d.py` generates the three dimensional
+counterpart for a large GPU: by default 1200 grains on 24 OPs in 256^3 cells
+(`polycrystal_3d.i`), initialized on the device by `PolycrystalVoronoi`, whose
+grain ids seed the tracker. On the initial condition the tracker moves about a
+fifth of the grains to resolve the proximity conflicts the initial coloring
+leaves. Options scale the case (`--grains 5000 --nx 400 --ops 26`).
+
 The remap moves the order parameter buffers and their old states. History that
 a time integrator keeps of *derived* buffers (e.g. nonlinear terms in
 reciprocal space for multi-step predictors of order > 1) is not remapped; it
@@ -317,8 +341,12 @@ is inconsistent for the first substep after a remap.
   parallel runs: isolated grains, a dense polycrystal (remap through a thin
   grain, sum of OPs conserved), identity tracking with a user grain id map
   (ids identical in serial and parallel), and per-grain properties (fields
-  following the grains through remaps, per-grain table), and a solver coupled
-  grain growth run with fewer OPs than grains.
+  following the grains through remaps, per-grain table), a solver coupled
+  grain growth run with fewer OPs than grains, and the `PolycrystalVoronoi`
+  initial condition in 3D (same grains in serial and parallel).
+- `unit/src/VoronoiTessellationTest.C` checks the tiled nearest/second nearest
+  seed search against a brute force search (2D/3D, periodic or not, blocks
+  reaching outside the box), the seed generator and the balanced coloring.
 
 ## Future work
 

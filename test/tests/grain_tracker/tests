@@ -282,4 +282,47 @@
                   'grain id stacks.'
     max_parallel = 1
   []
+
+  [polycrystal_voronoi]
+    type = CSVDiff
+    input = polycrystal_voronoi.i
+    csvdiff = 'polycrystal_voronoi_out.csv polycrystal_voronoi_out_grain_data_0001.csv'
+    requirement = 'The system shall initialize a three dimensional polycrystal as a diffuse '
+                  'periodic Voronoi tessellation on fewer order parameters than grains, with '
+                  'touching grains on different order parameters, the order parameters summing '
+                  'to one, and grain ids that seed the grain tracker.'
+    max_parallel = 1
+  []
+
+  [polycrystal_voronoi_real_space]
+    type = CSVDiff
+    input = polycrystal_voronoi.i
+    csvdiff = 'polycrystal_voronoi_par_out.csv polycrystal_voronoi_par_out_grain_data_0001.csv'
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=polycrystal_voronoi_par_out"
+    requirement = 'The system shall build the same Voronoi polycrystal in REAL_SPACE parallel '
+                  'mode as in serial.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [polycrystal_voronoi_fft_slab]
+    type = CSVDiff
+    input = polycrystal_voronoi.i
+    csvdiff = 'polycrystal_voronoi_slab_out.csv polycrystal_voronoi_slab_out_grain_data_0001.csv'
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=polycrystal_voronoi_slab_out"
+    requirement = 'The system shall build the same Voronoi polycrystal in FFT_SLAB parallel '
+                  'mode as in serial.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [polycrystal_voronoi_too_few_ops]
+    type = RunException
+    input = polycrystal_voronoi.i
+    cli_args = "TensorComputes/Initialize/grains/op_buffers='gr0 gr1 gr2 gr3'"
+    expect_err = 'need at least \d+ order parameters'
+    requirement = 'The system shall report the number of order parameters a Voronoi '
+                  'polycrystal needs if too few are supplied.'
+    max_parallel = 1
+  []
 []
