@@ -120,8 +120,11 @@ collectUniquePairs(const torch::Tensor & a,
 {
   if (a.numel() == 0)
     return;
-  const auto lo = torch::minimum(a, b);
-  const auto hi = torch::maximum(a, b);
+  // the selected values may come from an int32 id stack; keys need int64
+  const auto a64 = a.to(torch::kInt64);
+  const auto b64 = b.to(torch::kInt64);
+  const auto lo = torch::minimum(a64, b64);
+  const auto hi = torch::maximum(a64, b64);
   const int64_t base = hi.max().item<int64_t>() + 1;
   const auto keys = uniqueInt64(lo * base + hi).to(torch::kCPU).contiguous();
   const auto * pk = keys.data_ptr<int64_t>();
@@ -154,6 +157,19 @@ applyLabelMap(const torch::Tensor & labels, const std::vector<int64_t> & map)
   auto clamped = labels.clamp_min(0);
   auto mapped = map_dev.index({clamped});
   return torch::where(labels >= 0, mapped, result);
+}
+
+torch::Tensor
+applyLabelMapStack(const torch::Tensor & id_stack, const std::vector<int64_t> & map)
+{
+  if (!map.empty())
+    checkStackType(id_stack.scalar_type(), *std::max_element(map.begin(), map.end()));
+
+  // channel by channel, so that an int32 stack never exists as a whole in int64
+  auto result = torch::full_like(id_stack, -1);
+  for (int64_t c = 0; c < id_stack.size(-1); ++c)
+    result.select(-1, c).copy_(applyLabelMap(id_stack.select(-1, c).to(torch::kInt64), map));
+  return result;
 }
 
 Geometry
@@ -457,7 +473,8 @@ expandLabels(const torch::Tensor & labels,
   // breadth-first expansion: cells are claimed by the first label front that
   // reaches them (ties resolved towards the larger id) and never overwritten,
   // so the expanded regions form a (Chebyshev) nearest-grain partition
-  auto current = labels.to(torch::kInt64);
+  // int32 id stacks are expanded in place of their type
+  auto current = labels.scalar_type() == torch::kInt32 ? labels : labels.to(torch::kInt64);
   for (int step = 0; step < steps; ++step)
   {
     // separable per-axis max gives the full 3^d neighborhood of the step start
@@ -473,13 +490,24 @@ expandLabels(const torch::Tensor & labels,
   return current;
 }
 
+void
+checkStackType(torch::Dtype stack_dtype, int64_t max_id)
+{
+  if (stack_dtype != torch::kInt64 && stack_dtype != torch::kInt32)
+    mooseError("The id stack type must be int64 or int32.");
+  if (stack_dtype == torch::kInt32 && max_id > std::numeric_limits<int32_t>::max())
+    mooseError("Grain id ", max_id, " does not fit into an int32 id stack; use int64.");
+}
+
 torch::Tensor
 stackColorLabels(const torch::Tensor & grain_ids,
                  const std::vector<int> & grain_colors,
-                 int n_colors)
+                 int n_colors,
+                 torch::Dtype stack_dtype)
 {
   if (!grain_ids.defined())
     mooseError("Grain id tensor is undefined.");
+  checkStackType(stack_dtype, static_cast<int64_t>(grain_colors.size()));
 
   std::vector<int64_t> colors(grain_colors.begin(), grain_colors.end());
   const auto cell_color = applyLabelMap(grain_ids, colors);
@@ -488,7 +516,7 @@ stackColorLabels(const torch::Tensor & grain_ids,
   channels.reserve(n_colors);
   const auto background = torch::full_like(grain_ids, -1);
   for (int c = 0; c < n_colors; ++c)
-    channels.push_back(torch::where(cell_color == c, grain_ids, background));
+    channels.push_back(torch::where(cell_color == c, grain_ids, background).to(stack_dtype));
   return torch::stack(channels, -1);
 }
 
@@ -527,7 +555,8 @@ extractProximityPairs(const torch::Tensor & grain_ids, const torch::Tensor & far
   if (far_stack.dim() != grain_ids.dim() + 1)
     mooseError("Id stack must have one channel dimension after the spatial dimensions.");
 
-  const auto owner = grain_ids.unsqueeze(-1).expand_as(far_stack);
+  // compare in the type of the stack (no int64 copy of an int32 stack)
+  const auto owner = grain_ids.to(far_stack.scalar_type()).unsqueeze(-1).expand_as(far_stack);
   const auto m = (owner >= 0) & (far_stack >= 0) & (owner != far_stack);
   collectUniquePairs(owner.masked_select(m), far_stack.masked_select(m), pairs);
   sortUniquePairs(pairs);
@@ -1199,7 +1228,8 @@ findChannelMoves(const torch::Tensor & flat_ids, const std::vector<int> & new_co
 
   for (int64_t c = 0; c < n_colors; ++c)
   {
-    const auto ids = flat_ids.select(1, c);
+    // one channel at a time as int64 (index tensors must be int64)
+    const auto ids = flat_ids.select(1, c).to(torch::kInt64);
     const auto cn = cn_map.index({ids.clamp_min(0)});
     const auto rows = torch::nonzero((ids >= 0) & (cn != c) & (cn >= 0) & (cn < n_colors)).view(-1);
     if (rows.numel() == 0)
@@ -1347,10 +1377,11 @@ runRemapStep(torch::Tensor & eta,
   std::vector<int> grain_colors(grains.size());
   for (std::size_t i = 0; i < grains.size(); ++i)
     grain_colors[i] = grains[i].color;
-  auto id_stack = expandLabels(stackColorLabels(grain_ids, grain_colors, n_colors),
-                               options.halo_width,
-                               options.wrap,
-                               spatial_dim);
+  auto id_stack =
+      expandLabels(stackColorLabels(grain_ids, grain_colors, n_colors, options.stack_dtype),
+                   options.halo_width,
+                   options.wrap,
+                   spatial_dim);
   const auto pairs =
       proximityPairs(grain_ids, id_stack, options.halo_width, spatial_dim, options.wrap);
   const auto adjacency = buildAdjacencyLists(n_grains, pairs);

@@ -121,6 +121,13 @@ GrainTracker::validParams()
       "grain_id_buffer", "Optional output buffer holding the persistent grain id per cell.");
   params.addParam<bool>(
       "remap_old_states", true, "Also remap old states (time integrator history).");
+  MooseEnum id_stack_type("int64 int32", "int64");
+  params.addParam<MooseEnum>(
+      "id_stack_type",
+      id_stack_type,
+      "Integer type of the per order parameter grain id stacks. They hold one id per order "
+      "parameter and cell and dominate the memory of a tracking step; int32 halves them and "
+      "is sufficient as long as all grain ids are below 2^31.");
   MooseEnum on_conflict("error warn", "error");
   params.addParam<MooseEnum>("on_conflict",
                              on_conflict,
@@ -140,6 +147,7 @@ GrainTracker::GrainTracker(const InputParameters & parameters)
     _interval(getParam<unsigned int>("interval")),
     _remap_old_states(getParam<bool>("remap_old_states")),
     _on_conflict(getParam<MooseEnum>("on_conflict")),
+    _stack_dtype(getParam<MooseEnum>("id_stack_type") == "int32" ? torch::kInt32 : torch::kInt64),
     _grain_id_buffer(nullptr),
     _initial_grain_ids(isParamValid("initial_grain_id_buffer")
                            ? &getInputBufferByName(
@@ -369,6 +377,7 @@ GrainTracker::trackAndRemap()
   options.tracking_tolerance = _tracking_tolerance;
   options.tracking_volume_ratio = _tracking_volume_ratio;
   options.wrap = wrap;
+  options.stack_dtype = _stack_dtype;
 
   // assemble the stacked working field (owned region + active halo ring)
   // owned views of the buffers (written back after remapping)
@@ -438,7 +447,7 @@ GrainTracker::trackAndRemap()
                     torch::TensorOptions().dtype(torch::kInt64).device(eta.device()));
     std::vector<int64_t> stack_shape(owned.begin(), owned.begin() + spatial_dim);
     stack_shape.push_back(n_colors);
-    _op_persistent_ids = torch::full(stack_shape, -1, _persistent_ids.options());
+    _op_persistent_ids = torch::full(stack_shape, -1, _persistent_ids.options().dtype(_stack_dtype));
     if (_grain_id_buffer)
       *_grain_id_buffer =
           torch::full(_op_tensors[0]->sizes(), -1.0, MooseTensor::floatTensorOptions());
@@ -536,7 +545,7 @@ GrainTracker::trackAndRemap()
   std::vector<int> grain_colors(grains.size());
   for (std::size_t i = 0; i < grains.size(); ++i)
     grain_colors[i] = grains[i].color;
-  auto id_stack = expandLabels(stackColorLabels(grain_ids, grain_colors, n_colors),
+  auto id_stack = expandLabels(stackColorLabels(grain_ids, grain_colors, n_colors, _stack_dtype),
                                static_cast<int>(_halo_width),
                                wrap,
                                spatial_dim);
@@ -643,7 +652,7 @@ GrainTracker::trackAndRemap()
   for (std::size_t i = 0; i < grains.size(); ++i)
     persistent_map[i] = grains[i].persistent_id;
   _persistent_ids = ownedRegion(applyLabelMap(grain_ids, persistent_map), hw).contiguous();
-  _op_persistent_ids = ownedRegion(applyLabelMap(id_stack, persistent_map), hw).contiguous();
+  _op_persistent_ids = applyLabelMapStack(ownedRegion(id_stack, hw), persistent_map);
   _tracking_step++;
 
   // optional persistent grain id output for visualization/postprocessing

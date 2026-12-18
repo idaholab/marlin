@@ -66,6 +66,11 @@ struct GrainRemapOptions
   /// is performed (serial / un-partitioned dimensions without halo exchange).
   std::array<bool, 3> wrap{{false, false, false}};
 
+  /// integer type of the per-color id stacks (torch::kInt64 or torch::kInt32).
+  /// The stacks hold n_colors ids per cell and dominate the memory of a
+  /// tracking step; int32 halves them and suffices for ids below 2^31.
+  torch::Dtype stack_dtype = torch::kInt64;
+
   /// default connectivity (face neighbors) for a given spatial dimension
   static int defaultConnectivity(int spatial_dim) { return spatial_dim == 2 ? 4 : 6; }
 };
@@ -193,6 +198,7 @@ torch::Tensor buildGlobalContiguousLabels(const std::vector<torch::Tensor> & per
  * Portable to CPU/CUDA/MPS (no pooling ops). Dimensions flagged in `wrap` expand
  * periodically. Only the leading `spatial_dim` dimensions are expanded (default:
  * all); trailing dimensions are independent channels (see stackColorLabels).
+ * int32 labels stay int32, all other types are expanded as int64.
  */
 torch::Tensor expandLabels(const torch::Tensor & labels,
                            int steps,
@@ -205,10 +211,23 @@ torch::Tensor expandLabels(const torch::Tensor & labels,
  * where the cell's grain has color c and -1 elsewhere. Expanding this stack
  * dilates every grain through the grains of all other colors, which a single
  * id grid cannot represent in a dense polycrystal (no background to expand into).
+ * The stack has the integer type `stack_dtype` (int64 or int32), which
+ * expandLabels, proximityPairs, remapIdStack and applyLabelMapStack preserve.
  */
 torch::Tensor stackColorLabels(const torch::Tensor & grain_ids,
                                const std::vector<int> & grain_colors,
-                               int n_colors);
+                               int n_colors,
+                               torch::Dtype stack_dtype = torch::kInt64);
+
+/// Error unless stack_dtype is int64 or int32 and can hold ids up to max_id.
+void checkStackType(torch::Dtype stack_dtype, int64_t max_id);
+
+/**
+ * applyLabelMap for a per-color id stack: the result keeps the integer type of
+ * the stack (map values must fit), and an int32 stack is never converted to
+ * int64 as a whole.
+ */
+torch::Tensor applyLabelMapStack(const torch::Tensor & id_stack, const std::vector<int64_t> & map);
 
 /**
  * Unique pairs (a < b) of grains of the same color whose expanded footprints
