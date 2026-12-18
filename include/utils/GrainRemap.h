@@ -99,6 +99,35 @@ struct GrainMeta
   int new_color = -1;         ///< order parameter after recoloring
   int64_t volume = 0;         ///< volume in cells
   std::array<double, 3> centroid{{0.0, 0.0, 0.0}}; ///< global cell coordinates
+  int64_t parent_id = -1;     ///< persistent id of the grain this one split off from (-1: none)
+  int64_t min_index = -1;     ///< smallest global (row-major) cell index of the grain
+};
+
+/// Number of cells shared by a grain of the current step and a grain id of the previous step.
+struct Overlap
+{
+  int64_t current;  ///< dense grain id of the current step
+  int64_t previous; ///< persistent grain id of the previous step
+  int64_t count;    ///< number of shared cells
+
+  /// number of int64 values in the flattened representation
+  static constexpr int packed_size = 3;
+};
+
+/// Identity event detected between two tracking steps.
+struct GrainEvent
+{
+  enum Type
+  {
+    NUCLEATED = 0, ///< a grain appeared (id: its new persistent id)
+    SPLIT,         ///< a grain split off another one (id: new id, other: parent id)
+    ABSORBED,      ///< a grain disappeared into another one (id: lost id, other: absorber id)
+    VANISHED,      ///< a grain disappeared without a successor (id: lost id)
+    n_types
+  };
+  Type type;
+  int64_t id;
+  int64_t other = -1;
 };
 
 /// Standard disjoint set with path compression and union by rank.
@@ -221,19 +250,84 @@ std::vector<GrainMeta> finalizeGrains(const std::vector<ComponentMoments> & labe
                                       const Geometry & geom);
 
 /**
- * Track grains across remap steps by mutual-nearest centroid matching with
- * minimum-image distances for periodic dimensions and a relative volume guard.
- * Sets persistent_id on `current`; colors are not modified (the detected color is
- * authoritative). Unmatched grains receive fresh ids starting at
- * max(first_new_id, max persistent id in `previous` + 1); pass a monotone
- * counter as first_new_id to prevent ids of vanished grains from being reused.
- * Returns the persistent ids.
+ * Smallest global row-major cell index of each label in [0, n_labels) over the
+ * owned region (std::numeric_limits<int64_t>::max() for labels without owned
+ * cells). Reducible across ranks with a minimum.
+ */
+std::vector<int64_t>
+computeComponentMinIndex(const torch::Tensor & labels, int64_t n_labels, const Geometry & geom);
+
+/**
+ * Renumber the dense grain ids in label_to_grain in ascending order of the
+ * smallest global cell index of each grain. The numbering is then a property
+ * of the field alone, independent of the domain decomposition and the labeling
+ * order. Returns the smallest cell index per (renumbered) grain.
+ */
+std::vector<int64_t> sortGrainsByMinIndex(std::vector<int64_t> & label_to_grain,
+                                          const std::vector<int64_t> & label_min_index,
+                                          int64_t n_grains);
+
+/**
+ * Count the cells shared between the grains of the current step (dense ids)
+ * and the grain ids of the previous step (persistent ids). Both grids must
+ * have the same shape (owned region) with background -1. Counts are additive
+ * across ranks (see mergeOverlaps).
+ */
+std::vector<Overlap> computeOverlaps(const torch::Tensor & current_ids,
+                                     const torch::Tensor & previous_ids);
+
+/// Sum the counts of identical (current, previous) entries; the result is sorted.
+std::vector<Overlap> mergeOverlaps(std::vector<Overlap> overlaps);
+
+/**
+ * Mutual-nearest centroid matching with minimum-image distances for periodic
+ * dimensions, a distance tolerance, and a relative volume guard. Returns for
+ * each current grain the index of its match in `previous` or -1.
+ */
+std::vector<int64_t> mutualNearestMatches(const std::vector<GrainMeta> & previous,
+                                          const std::vector<GrainMeta> & current,
+                                          const GrainRemapOptions & options,
+                                          const Geometry & geom);
+
+/**
+ * Track grains across remap steps by centroid matching alone (see
+ * mutualNearestMatches). Sets persistent_id on `current`; colors are not
+ * modified (the detected color is authoritative). Unmatched grains receive
+ * fresh ids starting at max(first_new_id, max persistent id in `previous` + 1);
+ * pass a monotone counter as first_new_id to prevent ids of vanished grains
+ * from being reused. Returns the persistent ids.
  */
 std::vector<int64_t> matchPersistentGrains(const std::vector<GrainMeta> & previous,
                                            std::vector<GrainMeta> & current,
                                            const GrainRemapOptions & options,
                                            const Geometry & geom,
                                            int64_t first_new_id = 0);
+
+/**
+ * Track grains across tracking steps by spatial overlap with the previous
+ * step's persistent id grid. Sets persistent_id and parent_id on `current`.
+ *
+ * - Every current grain is a candidate for the previous id it shares most
+ *   cells with. A previous id is kept by its candidate with the largest
+ *   overlap; the other candidates split off it (new id, parent_id set).
+ * - Current grains without any overlap are matched by centroid
+ *   (mutualNearestMatches) against the previous grains that overlap nothing;
+ *   otherwise they are nucleated (new id).
+ * - Previous ids that no current grain keeps were absorbed (they overlap a
+ *   current grain) or vanished.
+ *
+ * `previous` is the previous grain list (may be empty when the previous ids
+ * come from a user supplied grain id map). New ids are issued from `next_id`
+ * in ascending order of the current grain index; `next_id` is advanced and
+ * always exceeds every id seen, so ids are never reused.
+ */
+void matchByOverlap(const std::vector<GrainMeta> & previous,
+                    std::vector<GrainMeta> & current,
+                    const std::vector<Overlap> & overlaps,
+                    const GrainRemapOptions & options,
+                    const Geometry & geom,
+                    int64_t & next_id,
+                    std::vector<GrainEvent> & events);
 
 /**
  * Proximity graph of the grains: unique pairs (a < b) of grains separated by a
@@ -309,16 +403,26 @@ struct RemapResult
   std::vector<int64_t> remapped_grains;
   /// grains that could not be assigned a conflict-free order parameter
   std::vector<int64_t> conflicts;
+  /// persistent grain id per cell (int64, -1 background); pass it to the next step
+  torch::Tensor persistent_ids;
+  /// identity events relative to the previous step
+  std::vector<GrainEvent> events;
 };
 
 /**
  * Convenience driver for the complete serial (single-tensor) remap step:
- * detection, labeling, moments, persistence tracking, adjacency, recoloring, and
- * in-place remap of eta. Periodicity is handled through options.wrap. For
+ * detection, labeling, moments, persistence tracking, proximity graph,
+ * recoloring, and in-place remap of eta. Periodicity is handled through
+ * options.wrap. Identities are tracked by overlap with `previous_ids` (the
+ * persistent_ids of the previous result, or a user supplied grain id map); if
+ * it is undefined only centroid matching against `previous_grains` is used.
+ * `next_id` (optional) is the monotone id counter carried between steps. For
  * distributed operation use the individual building blocks (see GrainTracker).
  */
 RemapResult runRemapStep(torch::Tensor & eta,
                          const GrainRemapOptions & options,
-                         const std::vector<GrainMeta> & previous_grains);
+                         const std::vector<GrainMeta> & previous_grains,
+                         const torch::Tensor & previous_ids = {},
+                         int64_t * next_id = nullptr);
 
 } // namespace GrainRemap

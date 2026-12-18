@@ -80,8 +80,9 @@ so the dilation passes *through* grains of other colors.
   matcher. Grains then carry the user's numbering.
 - Event log (`born`, `split`, `absorbed`, `vanished`) kept per tracking step
   and exposed through the tracker API.
-- Restart: id counter, grain records, registry and previous id grid are
-  restartable data.
+- Restart: not implemented. Marlin does not checkpoint tensor buffers, so the
+  order parameters themselves cannot be restarted; tracker checkpointing is
+  deferred until they can.
 
 ## Phase 2 — grain registry and property table
 

@@ -13,6 +13,7 @@
 #include <torch/torch.h>
 
 #include <algorithm>
+#include <limits>
 
 namespace
 {
@@ -485,6 +486,184 @@ TEST(GrainRemap, persistentIdsOfVanishedGrainsAreNotReused)
       GrainRemap::matchPersistentGrains(previous, current, options, geom, /*first_new_id=*/8);
   EXPECT_EQ(ids[0], 3);
   EXPECT_EQ(ids[1], 8);
+}
+
+TEST(GrainRemap, canonicalGrainOrder)
+{
+  // labels in arbitrary order; grains are renumbered by their first cell
+  auto labels = torch::full({4, 6}, -1, floatOpts().dtype(torch::kInt64));
+  labels.index_put_({3, 0}, 0);
+  labels.index_put_({0, 4}, 1);
+  labels.index_put_({1, 1}, 2);
+  labels.index_put_({2, 5}, 2);
+
+  auto geom = GrainRemap::Geometry::serial(labels);
+  const auto min_index = GrainRemap::computeComponentMinIndex(labels, 4, geom);
+  EXPECT_EQ(min_index[0], 18);
+  EXPECT_EQ(min_index[1], 4);
+  EXPECT_EQ(min_index[2], 7);
+  EXPECT_EQ(min_index[3], std::numeric_limits<int64_t>::max());
+
+  // an offset slab reports global indices
+  auto slab = geom;
+  slab.global = {{8, 6, 0}};
+  slab.global_begin = {{4, 0, 0}};
+  EXPECT_EQ(GrainRemap::computeComponentMinIndex(labels, 4, slab)[1], 4 * 6 + 4);
+
+  std::vector<int64_t> label_to_grain = {0, 1, 2};
+  const auto sorted =
+      GrainRemap::sortGrainsByMinIndex(label_to_grain, {min_index[0], min_index[1], min_index[2]}, 3);
+  EXPECT_EQ(label_to_grain, (std::vector<int64_t>{2, 0, 1}));
+  EXPECT_EQ(sorted, (std::vector<int64_t>{4, 7, 18}));
+}
+
+TEST(GrainRemap, computeOverlaps)
+{
+  auto current = torch::full({2, 6}, -1, floatOpts().dtype(torch::kInt64));
+  auto previous = current.clone();
+  current.index_put_({torch::indexing::Slice(), torch::indexing::Slice(0, 3)}, 0);
+  current.index_put_({torch::indexing::Slice(), torch::indexing::Slice(3, 5)}, 1);
+  previous.index_put_({torch::indexing::Slice(), torch::indexing::Slice(0, 2)}, 7);
+  previous.index_put_({torch::indexing::Slice(), torch::indexing::Slice(2, 6)}, 40);
+
+  auto overlaps = GrainRemap::computeOverlaps(current, previous);
+  // doubling the list and merging doubles the counts (rank reduction)
+  auto doubled = overlaps;
+  doubled.insert(doubled.end(), overlaps.begin(), overlaps.end());
+  overlaps = GrainRemap::mergeOverlaps(overlaps);
+  doubled = GrainRemap::mergeOverlaps(doubled);
+
+  ASSERT_EQ(overlaps.size(), 3u);
+  EXPECT_EQ(overlaps[0].current, 0);
+  EXPECT_EQ(overlaps[0].previous, 7);
+  EXPECT_EQ(overlaps[0].count, 4);
+  EXPECT_EQ(overlaps[1].current, 0);
+  EXPECT_EQ(overlaps[1].previous, 40);
+  EXPECT_EQ(overlaps[1].count, 2);
+  EXPECT_EQ(overlaps[2].current, 1);
+  EXPECT_EQ(overlaps[2].previous, 40);
+  EXPECT_EQ(overlaps[2].count, 4);
+  ASSERT_EQ(doubled.size(), 3u);
+  EXPECT_EQ(doubled[2].count, 8);
+
+  EXPECT_TRUE(GrainRemap::computeOverlaps(current, torch::Tensor()).empty());
+}
+
+TEST(GrainRemap, matchByOverlapEvents)
+{
+  using GrainRemap::GrainEvent;
+  GrainRemap::Geometry geom;
+  geom.spatial_dim = 2;
+  geom.owned = {{64, 64, 0}};
+  geom.global = {{64, 64, 0}};
+  GrainRemap::GrainRemapOptions options;
+
+  auto grain = [](int64_t pid, double y, double x, int64_t volume)
+  {
+    GrainRemap::GrainMeta g;
+    g.persistent_id = pid;
+    g.centroid = {{y, x, 0.0}};
+    g.volume = volume;
+    return g;
+  };
+
+  // previous grains 3, 5, 6, 9, 11
+  std::vector<GrainRemap::GrainMeta> previous = {grain(3, 10, 10, 100),
+                                                 grain(5, 30, 30, 100),
+                                                 grain(6, 50, 50, 20),
+                                                 grain(9, 10, 50, 30),
+                                                 grain(11, 50, 10, 40)};
+  previous[1].parent_id = 2;
+
+  // current grains:
+  //  0: grain 3 after absorbing grain 6 (far from both old centroids)
+  //  1, 2: grain 5 split in two (grain 1 holds the larger part)
+  //  3: overlaps nothing, close to the old centroid of grain 9 (centroid fallback)
+  //  4: overlaps nothing, far from everything (nucleated)
+  // grain 11 overlaps nothing and has no successor (vanished)
+  std::vector<GrainRemap::GrainMeta> current = {grain(-1, 25, 25, 120),
+                                                grain(-1, 28, 28, 60),
+                                                grain(-1, 34, 34, 40),
+                                                grain(-1, 11, 51, 28),
+                                                grain(-1, 30, 60, 10)};
+  std::vector<GrainRemap::Overlap> overlaps = {
+      {0, 3, 90}, {0, 6, 15}, {1, 5, 55}, {2, 5, 35}, {2, 6, 1}};
+
+  int64_t next_id = 0;
+  std::vector<GrainEvent> events;
+  GrainRemap::matchByOverlap(previous, current, overlaps, options, geom, next_id, events);
+
+  EXPECT_EQ(current[0].persistent_id, 3);
+  EXPECT_EQ(current[1].persistent_id, 5);
+  EXPECT_EQ(current[1].parent_id, 2); // lineage is carried along
+  EXPECT_EQ(current[2].persistent_id, 12);
+  EXPECT_EQ(current[2].parent_id, 5);
+  EXPECT_EQ(current[3].persistent_id, 9);
+  EXPECT_EQ(current[4].persistent_id, 13);
+  EXPECT_EQ(current[4].parent_id, -1);
+  EXPECT_EQ(next_id, 14);
+
+  auto has = [&](GrainEvent::Type type, int64_t id, int64_t other)
+  {
+    return std::any_of(events.begin(),
+                       events.end(),
+                       [&](const GrainEvent & e)
+                       { return e.type == type && e.id == id && e.other == other; });
+  };
+  EXPECT_EQ(events.size(), 4u);
+  EXPECT_TRUE(has(GrainEvent::SPLIT, 12, 5));
+  EXPECT_TRUE(has(GrainEvent::NUCLEATED, 13, -1));
+  EXPECT_TRUE(has(GrainEvent::ABSORBED, 6, 3));
+  EXPECT_TRUE(has(GrainEvent::VANISHED, 11, -1));
+}
+
+TEST(GrainRemap, remapStepTracksByOverlap)
+{
+  // a grain that changes shape so much that its centroid jumps keeps its id
+  // through overlap, where centroid matching alone would lose it
+  const int64_t n = 48;
+  GrainRemap::GrainRemapOptions options;
+  options.threshold = 0.1;
+  options.halo_width = 2;
+
+  auto eta = torch::zeros({n, n, 2}, floatOpts());
+  eta.index_put_({torch::indexing::Slice(10, 14), torch::indexing::Slice(4, 40), 0}, 1.0);
+  eta.index_put_({torch::indexing::Slice(30, 40), torch::indexing::Slice(30, 40), 1}, 1.0);
+  int64_t next_id = 0;
+  auto res = GrainRemap::runRemapStep(eta, options, {}, {}, &next_id);
+  ASSERT_EQ(res.grains.size(), 2u);
+  EXPECT_EQ(res.grains[0].persistent_id, 0);
+  EXPECT_EQ(res.grains[1].persistent_id, 1);
+  EXPECT_EQ(next_id, 2);
+
+  // the bar retracts to its right end (centroid moves by 13 cells), the block
+  // vanishes, and a new grain nucleates elsewhere
+  auto eta2 = torch::zeros({n, n, 2}, floatOpts());
+  eta2.index_put_({torch::indexing::Slice(10, 14), torch::indexing::Slice(30, 40), 0}, 1.0);
+  eta2.index_put_({torch::indexing::Slice(40, 44), torch::indexing::Slice(4, 8), 1}, 1.0);
+
+  auto centroid_only = GrainRemap::runRemapStep(eta2, options, res.grains);
+  EXPECT_NE(centroid_only.grains[0].persistent_id, 0);
+
+  auto res2 = GrainRemap::runRemapStep(eta2, options, res.grains, res.persistent_ids, &next_id);
+  ASSERT_EQ(res2.grains.size(), 2u);
+  EXPECT_EQ(res2.grains[0].persistent_id, 0);
+  EXPECT_EQ(res2.grains[1].persistent_id, 2);
+  EXPECT_EQ(next_id, 3);
+  EXPECT_EQ(res2.persistent_ids.index({12, 35}).item<int64_t>(), 0);
+  EXPECT_EQ(res2.persistent_ids.index({42, 6}).item<int64_t>(), 2);
+  ASSERT_EQ(res2.events.size(), 2u);
+
+  // a user supplied id map seeds the ids of the first step
+  auto map = torch::full({n, n}, -1, floatOpts().dtype(torch::kInt64));
+  map.index_put_({torch::indexing::Slice(0, 24)}, 17);
+  map.index_put_({torch::indexing::Slice(24, n)}, 4);
+  int64_t seeded_next = 0;
+  auto seeded = GrainRemap::runRemapStep(eta, options, {}, map, &seeded_next);
+  ASSERT_EQ(seeded.grains.size(), 2u);
+  EXPECT_EQ(seeded.grains[0].persistent_id, 17);
+  EXPECT_EQ(seeded.grains[1].persistent_id, 4);
+  EXPECT_EQ(seeded_next, 18);
 }
 
 TEST(GrainRemap, remapStepSeparatesCloseGrains)
