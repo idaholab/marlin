@@ -12,6 +12,7 @@
 #include "MarlinUtils.h"
 
 #include <mpi.h>
+#include <algorithm>
 #include <vector>
 
 namespace HaloCommunication
@@ -231,6 +232,55 @@ exchangeGhostTensor(torch::Tensor & tensor,
       }
     }
   }
+}
+
+/// Allgather a variable-length int64 vector from all ranks (identity for one rank).
+std::vector<int64_t>
+allgatherInt64(const std::vector<int64_t> & local, MPI_Comm comm, int n_ranks)
+{
+  if (n_ranks == 1)
+    return local;
+
+  const int n_local = static_cast<int>(local.size());
+  std::vector<int> counts(n_ranks);
+  MPI_Allgather(&n_local, 1, MPI_INT, counts.data(), 1, MPI_INT, comm);
+
+  std::vector<int> displs(n_ranks, 0);
+  for (int r = 1; r < n_ranks; ++r)
+    displs[r] = displs[r - 1] + counts[r - 1];
+  const int total = displs[n_ranks - 1] + counts[n_ranks - 1];
+
+  std::vector<int64_t> result(total);
+  MPI_Allgatherv(local.data(),
+                 n_local,
+                 MPI_INT64_T,
+                 result.data(),
+                 counts.data(),
+                 displs.data(),
+                 MPI_INT64_T,
+                 comm);
+  return result;
+}
+
+std::vector<std::pair<int64_t, int64_t>>
+allgatherPairs(const std::vector<std::pair<int64_t, int64_t>> & local, MPI_Comm comm, int n_ranks)
+{
+  std::vector<int64_t> flat;
+  flat.reserve(local.size() * 2);
+  for (const auto & [a, b] : local)
+  {
+    flat.push_back(a);
+    flat.push_back(b);
+  }
+  const auto all = allgatherInt64(flat, comm, n_ranks);
+
+  std::vector<std::pair<int64_t, int64_t>> pairs;
+  pairs.reserve(all.size() / 2);
+  for (std::size_t i = 0; i + 1 < all.size(); i += 2)
+    pairs.emplace_back(all[i], all[i + 1]);
+  std::sort(pairs.begin(), pairs.end());
+  pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
+  return pairs;
 }
 
 } // namespace HaloCommunication

@@ -9,7 +9,12 @@
 
 #include <torch/torch.h>
 
+#include <mpi.h>
+
+#include <cstdint>
 #include <functional>
+#include <utility>
+#include <vector>
 
 class DomainAction;
 
@@ -35,5 +40,12 @@ void exchangeGhostTensor(torch::Tensor & tensor,
                          const DomainAction & domain,
                          const BoundaryFill & fill_boundary = {},
                          int skip_axis = -1);
+
+/// Allgather a variable-length int64 vector from all ranks (identity for one rank).
+std::vector<int64_t> allgatherInt64(const std::vector<int64_t> & local, MPI_Comm comm, int n_ranks);
+
+/// Allgather id pairs from all ranks; the result is sorted and free of duplicates.
+std::vector<std::pair<int64_t, int64_t>>
+allgatherPairs(const std::vector<std::pair<int64_t, int64_t>> & local, MPI_Comm comm, int n_ranks);
 
 } // namespace HaloCommunication

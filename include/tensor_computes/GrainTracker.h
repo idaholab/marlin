@@ -60,9 +60,10 @@ public:
    */
   const torch::Tensor & getGrainIds() const { return _persistent_ids; }
   /**
-   * Per order parameter persistent grain ids ([*owned, n_op], int64, -1
-   * background): channel c holds the id of the grain occupying order parameter
-   * c within halo_width of each cell, after remapping.
+   * Per order parameter persistent grain ids ([*owned, n_op], int64 or int32
+   * according to id_stack_type, -1 background): channel c holds the id of the
+   * grain occupying order parameter c within halo_width of each cell, after
+   * remapping.
    */
   const torch::Tensor & getOpGrainIds() const { return _op_persistent_ids; }
   /// number of order parameters
@@ -112,6 +113,8 @@ protected:
   const bool _remap_old_states;
   /// error or warn when grains cannot be assigned conflict-free order parameters
   const MooseEnum _on_conflict;
+  /// integer type of the per order parameter id stacks
+  const torch::Dtype _stack_dtype;
   /// optional output buffer holding the persistent grain id per cell
   torch::Tensor * _grain_id_buffer;
   /// optional user supplied grain id map seeding the persistent ids at the first tracking step

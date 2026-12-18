@@ -22,60 +22,6 @@
 
 registerMooseObject("MarlinApp", GrainTracker);
 
-namespace
-{
-
-/// Allgather a variable-length int64 vector from all ranks (identity for one rank).
-std::vector<int64_t>
-allgatherInt64(const std::vector<int64_t> & local, MPI_Comm comm, int n_ranks)
-{
-  if (n_ranks == 1)
-    return local;
-
-  const int n_local = static_cast<int>(local.size());
-  std::vector<int> counts(n_ranks);
-  MPI_Allgather(&n_local, 1, MPI_INT, counts.data(), 1, MPI_INT, comm);
-
-  std::vector<int> displs(n_ranks, 0);
-  for (int r = 1; r < n_ranks; ++r)
-    displs[r] = displs[r - 1] + counts[r - 1];
-  const int total = displs[n_ranks - 1] + counts[n_ranks - 1];
-
-  std::vector<int64_t> result(total);
-  MPI_Allgatherv(local.data(),
-                 n_local,
-                 MPI_INT64_T,
-                 result.data(),
-                 counts.data(),
-                 displs.data(),
-                 MPI_INT64_T,
-                 comm);
-  return result;
-}
-
-std::vector<std::pair<int64_t, int64_t>>
-allgatherPairs(const std::vector<std::pair<int64_t, int64_t>> & local, MPI_Comm comm, int n_ranks)
-{
-  std::vector<int64_t> flat;
-  flat.reserve(local.size() * 2);
-  for (const auto & [a, b] : local)
-  {
-    flat.push_back(a);
-    flat.push_back(b);
-  }
-  const auto all = allgatherInt64(flat, comm, n_ranks);
-
-  std::vector<std::pair<int64_t, int64_t>> pairs;
-  pairs.reserve(all.size() / 2);
-  for (std::size_t i = 0; i + 1 < all.size(); i += 2)
-    pairs.emplace_back(all[i], all[i + 1]);
-  std::sort(pairs.begin(), pairs.end());
-  pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
-  return pairs;
-}
-
-} // namespace
-
 InputParameters
 GrainTracker::validParams()
 {
@@ -121,6 +67,13 @@ GrainTracker::validParams()
       "grain_id_buffer", "Optional output buffer holding the persistent grain id per cell.");
   params.addParam<bool>(
       "remap_old_states", true, "Also remap old states (time integrator history).");
+  MooseEnum id_stack_type("int32 int64", "int32");
+  params.addParam<MooseEnum>(
+      "id_stack_type",
+      id_stack_type,
+      "Integer type of the per order parameter grain id stacks. They hold one id per order "
+      "parameter and cell and dominate the memory of a tracking step; int32 needs half the "
+      "memory of int64 and is sufficient as long as all grain ids are below 2^31.");
   MooseEnum on_conflict("error warn", "error");
   params.addParam<MooseEnum>("on_conflict",
                              on_conflict,
@@ -140,6 +93,7 @@ GrainTracker::GrainTracker(const InputParameters & parameters)
     _interval(getParam<unsigned int>("interval")),
     _remap_old_states(getParam<bool>("remap_old_states")),
     _on_conflict(getParam<MooseEnum>("on_conflict")),
+    _stack_dtype(getParam<MooseEnum>("id_stack_type") == "int32" ? torch::kInt32 : torch::kInt64),
     _grain_id_buffer(nullptr),
     _initial_grain_ids(isParamValid("initial_grain_id_buffer")
                            ? &getInputBufferByName(
@@ -369,6 +323,7 @@ GrainTracker::trackAndRemap()
   options.tracking_tolerance = _tracking_tolerance;
   options.tracking_volume_ratio = _tracking_volume_ratio;
   options.wrap = wrap;
+  options.stack_dtype = _stack_dtype;
 
   // assemble the stacked working field (owned region + active halo ring)
   // owned views of the buffers (written back after remapping)
@@ -438,7 +393,7 @@ GrainTracker::trackAndRemap()
                     torch::TensorOptions().dtype(torch::kInt64).device(eta.device()));
     std::vector<int64_t> stack_shape(owned.begin(), owned.begin() + spatial_dim);
     stack_shape.push_back(n_colors);
-    _op_persistent_ids = torch::full(stack_shape, -1, _persistent_ids.options());
+    _op_persistent_ids = torch::full(stack_shape, -1, _persistent_ids.options().dtype(_stack_dtype));
     if (_grain_id_buffer)
       *_grain_id_buffer =
           torch::full(_op_tensors[0]->sizes(), -1.0, MooseTensor::floatTensorOptions());
@@ -470,7 +425,7 @@ GrainTracker::trackAndRemap()
     equivalences = detectSeamEquivalences(pre, labels, geom);
   }
   if (comm_ranks > 1)
-    equivalences = allgatherPairs(equivalences, comm, comm_ranks);
+    equivalences = HaloCommunication::allgatherPairs(equivalences, comm, comm_ranks);
 
   int64_t n_grains = 0;
   auto label_to_grain = mergeLabels(n_labels, equivalences, n_grains);
@@ -520,7 +475,7 @@ GrainTracker::trackAndRemap()
     flat.reserve(overlaps.size() * Overlap::packed_size);
     for (const auto & o : overlaps)
       flat.insert(flat.end(), {o.current, o.previous, o.count});
-    const auto all = allgatherInt64(flat, comm, comm_ranks);
+    const auto all = HaloCommunication::allgatherInt64(flat, comm, comm_ranks);
     overlaps.clear();
     for (std::size_t i = 0; i + 2 < all.size(); i += Overlap::packed_size)
       overlaps.push_back({all[i], all[i + 1], all[i + 2]});
@@ -536,7 +491,7 @@ GrainTracker::trackAndRemap()
   std::vector<int> grain_colors(grains.size());
   for (std::size_t i = 0; i < grains.size(); ++i)
     grain_colors[i] = grains[i].color;
-  auto id_stack = expandLabels(stackColorLabels(grain_ids, grain_colors, n_colors),
+  auto id_stack = expandLabels(stackColorLabels(grain_ids, grain_colors, n_colors, _stack_dtype),
                                static_cast<int>(_halo_width),
                                wrap,
                                spatial_dim);
@@ -544,7 +499,7 @@ GrainTracker::trackAndRemap()
   auto adjacency_pairs = proximityPairs(
       grain_ids, id_stack, static_cast<int>(_halo_width), spatial_dim, wrap, hw);
   if (comm_ranks > 1)
-    adjacency_pairs = allgatherPairs(adjacency_pairs, comm, comm_ranks);
+    adjacency_pairs = HaloCommunication::allgatherPairs(adjacency_pairs, comm, comm_ranks);
   const auto adjacency = buildAdjacencyLists(n_grains, adjacency_pairs);
 
   // recolor, processing large grains first (deterministic across ranks)
@@ -643,7 +598,7 @@ GrainTracker::trackAndRemap()
   for (std::size_t i = 0; i < grains.size(); ++i)
     persistent_map[i] = grains[i].persistent_id;
   _persistent_ids = ownedRegion(applyLabelMap(grain_ids, persistent_map), hw).contiguous();
-  _op_persistent_ids = ownedRegion(applyLabelMap(id_stack, persistent_map), hw).contiguous();
+  _op_persistent_ids = applyLabelMapStack(ownedRegion(id_stack, hw), persistent_map);
   _tracking_step++;
 
   // optional persistent grain id output for visualization/postprocessing

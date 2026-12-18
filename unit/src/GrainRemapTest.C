@@ -730,6 +730,48 @@ TEST(GrainRemap, remapStepTracksByOverlap)
   EXPECT_EQ(seeded_next, 18);
 }
 
+TEST(GrainRemap, int32IdStackMatchesInt64)
+{
+  // dense stripes (remap through a thin grain) with both stack types
+  GrainRemap::GrainRemapOptions options;
+  options.threshold = 0.1;
+  options.halo_width = 6;
+
+  auto eta64 = makeStripes(8, 64, 3, {-20, 22, 26, 44, 90}, {0, 1, 0, 1});
+  auto eta32 = eta64.clone();
+
+  // int32 is the default
+  const auto res32 = GrainRemap::runRemapStep(eta32, options, {});
+  options.stack_dtype = torch::kInt64;
+  const auto res64 = GrainRemap::runRemapStep(eta64, options, {});
+
+  EXPECT_EQ(res64.id_stack.scalar_type(), torch::kInt64);
+  EXPECT_EQ(res32.id_stack.scalar_type(), torch::kInt32);
+  EXPECT_FALSE(res32.remapped_grains.empty());
+  EXPECT_EQ(res32.remapped_grains, res64.remapped_grains);
+  EXPECT_TRUE(torch::equal(eta32, eta64));
+  EXPECT_TRUE(torch::equal(res32.id_stack.to(torch::kInt64), res64.id_stack));
+  ASSERT_EQ(res32.grains.size(), res64.grains.size());
+  for (std::size_t i = 0; i < res32.grains.size(); ++i)
+    EXPECT_EQ(res32.grains[i].new_color, res64.grains[i].new_color);
+
+  // the building blocks keep the type of the stack
+  auto ids = torch::full({1, 12}, -1, floatOpts().dtype(torch::kInt64));
+  ids.index_put_({0, torch::indexing::Slice(0, 5)}, 0);
+  ids.index_put_({0, torch::indexing::Slice(8, 12)}, 1);
+  auto stack = GrainRemap::stackColorLabels(ids, {0, 0}, 2, torch::kInt32);
+  EXPECT_EQ(stack.scalar_type(), torch::kInt32);
+  auto expanded = GrainRemap::expandLabels(stack, 2, no_wrap, 2);
+  EXPECT_EQ(expanded.scalar_type(), torch::kInt32);
+  EXPECT_EQ(GrainRemap::remapIdStack(expanded, {1, 0}).scalar_type(), torch::kInt32);
+  auto mapped = GrainRemap::applyLabelMapStack(expanded, {70, 900});
+  EXPECT_EQ(mapped.scalar_type(), torch::kInt32);
+  EXPECT_EQ(mapped.index({0, 0, 0}).item<int64_t>(), 70);
+  EXPECT_EQ(mapped.index({0, 11, 0}).item<int64_t>(), 900);
+  EXPECT_EQ(mapped.index({0, 0, 1}).item<int64_t>(), -1);
+  EXPECT_EQ(GrainRemap::proximityPairs(ids, expanded, 2, 2, no_wrap).size(), 1u);
+}
+
 TEST(GrainRemap, remapStepSeparatesCloseGrains)
 {
   const int64_t n = 64;

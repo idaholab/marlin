@@ -174,7 +174,7 @@ torch::Tensor
 GrainProperty::makeField(const torch::Tensor & table, const torch::Tensor & ids) const
 {
   // row 0 of the table is the background
-  auto values = table.index({ids + 1});
+  auto values = table.index({ids.to(torch::kInt64) + 1});
   if (_n_components == 1)
     values = values.squeeze(-1);
   return _tracker->toBufferLayout(values, _background_value);
