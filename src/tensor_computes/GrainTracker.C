@@ -164,6 +164,9 @@ GrainTracker::GrainTracker(const InputParameters & parameters)
     _op_buffers.push_back(dynamic_cast<TensorBuffer<torch::Tensor> *>(&getBufferBase(name)));
   }
 
+  // lets other computes of the group order themselves after the tracker
+  _supplied_buffers.insert(dependencyItem(name()));
+
   if (isParamValid("grain_id_buffer"))
     _grain_id_buffer =
         &getOutputBufferByName<torch::Tensor>(getParam<TensorOutputBufferName>("grain_id_buffer"));
@@ -218,6 +221,27 @@ GrainTracker::ownedRegion(const torch::Tensor & t, int64_t pad) const
   return view;
 }
 
+torch::Tensor
+GrainTracker::toBufferLayout(const torch::Tensor & owned_values,
+                             const std::vector<Real> & fill) const
+{
+  const int64_t buffer_pad = _domain.isRealSpaceMode() ? _tensor_problem.getMaxGhostLayer() : 0;
+  const auto values = owned_values.to(MooseTensor::floatTensorOptions());
+  if (buffer_pad == 0)
+    return values;
+
+  auto shape = values.sizes().vec();
+  for (unsigned int d = 0; d < _dim; ++d)
+    shape[d] += 2 * buffer_pad;
+  torch::Tensor out;
+  if (fill.size() == 1)
+    out = torch::full(shape, fill[0], values.options());
+  else
+    out = torch::tensor(fill, values.options()).expand(shape).clone();
+  ownedRegion(out, buffer_pad).copy_(values);
+  return out;
+}
+
 std::vector<torch::Tensor>
 GrainTracker::cropOpBuffers(int64_t buffer_pad)
 {
@@ -262,6 +286,10 @@ void
 GrainTracker::trackAndRemap()
 {
   using namespace GrainRemap;
+
+  // check() is only invoked for computes of the Solve group
+  if (_tracking_step == 0)
+    check();
 
   const bool realspace = _domain.isRealSpaceMode();
   const auto comm = _domain.getMPIComm();
@@ -608,11 +636,7 @@ GrainTracker::trackAndRemap()
 
   // optional persistent grain id output for visualization/postprocessing
   if (_grain_id_buffer)
-  {
-    auto out = torch::full(_op_tensors[0]->sizes(), -1.0, MooseTensor::floatTensorOptions());
-    ownedRegion(out, buffer_pad).copy_(_persistent_ids.to(out.dtype()));
-    *_grain_id_buffer = out;
-  }
+    *_grain_id_buffer = toBufferLayout(_persistent_ids, {-1.0});
 
   _console << "GrainTracker '" << name() << "': " << grains.size() << " grain(s)";
   if (!remapped.empty())

@@ -189,6 +189,65 @@ read a grain from the wrong channel during remapping.
 Tracker state is not checkpointed (Marlin tensor buffers are not restartable
 either); after a restart ids are re-seeded.
 
+## Per-grain properties
+
+Besides the dominant grain id per cell, the tracker keeps the **per-OP
+persistent id stack** (`GrainTracker::getOpGrainIds()`, `[*owned, n_op]`):
+channel `c` holds the persistent id of the grain occupying OP `c` within
+`halo_width` of each cell, after remapping. It is the per-OP id stack of the
+remap step, which is permuted together with the order parameters. Inside a
+grain boundary it identifies both adjacent grains, each through its own OP.
+
+`GrainProperty` (Postprocess group, runs after the tracker) attaches a
+`k`-component property to the persistent ids and writes it as fields:
+
+```
+[TensorComputes]
+  [Postprocess]
+    [tracker]
+      type = GrainTracker
+      op_buffers = 'eta0 eta1 eta2'
+      initial_grain_id_buffer = ic_id
+    []
+    [orientation]
+      type = GrainProperty
+      grain_tracker = tracker
+      source = random_quaternion        # or constant | random | file
+      op_buffers = 'q0 q1 q2'           # per-OP fields
+      grain_buffer = q                  # dominant grain field (optional)
+    []
+    [theta01]
+      type = GrainMisorientation
+      buffer = theta01
+      quaternion_a = q0
+      quaternion_b = q1
+      symmetry = cubic
+    []
+  []
+[]
+```
+
+- A grain gets its value once, when its id first appears. Split children
+  inherit from their parent; other grains draw from the source. `file` reads
+  rows `id v1 ... vk` and pairs with `initial_grain_id_buffer`; the random
+  sources hash (seed, id, component), so they are independent of the domain
+  decomposition and of the order in which grains appear.
+- Per-OP fields are `table[op_ids[..., c]]`, the dominant grain field is
+  `table[grain_ids]` (device gathers); cells without a grain hold
+  `background_value`.
+- The fields are refreshed in every tracking step, after the remap, so a
+  property follows its grain to its new OP in the same step. A property
+  weighted field `sum_c eta_c * p_c` is therefore independent of the OP
+  assignment (tested in `grain_tracker_properties.i`).
+- `GrainMisorientation` turns two quaternion fields into a (cubic
+  disorientation) angle field for misorientation dependent models.
+- `GrainTrackerData` (VectorPostprocessor) outputs the per-grain table: id,
+  parent, OP, volume, centroid, property values.
+
+The per-OP fields cover a grain's footprint dilated by `halo_width`. With
+`interval > 1` a boundary may migrate by `halo_width` minus the interface half
+width between tracking steps before the fields no longer cover the interface.
+
 ## Library layer
 
 `GrainRemap` (in `include/utils/GrainRemap.h`) provides the building blocks as
@@ -218,7 +277,11 @@ free functions operating on plain tensors plus a `Geometry` descriptor
   scenarios: close same-OP grains are separated (incl. across periodic
   boundaries and in 3D), far grains share OPs with a bit-identical field.
 - Regression tests (`test/tests/grain_tracker/`) exercise the input-file
-  interface in 2D, 3D, with periodic boundaries, and in REAL_SPACE parallel runs.
+  interface in 2D, 3D, with periodic boundaries, and in REAL_SPACE and FFT
+  parallel runs: isolated grains, a dense polycrystal (remap through a thin
+  grain, sum of OPs conserved), identity tracking with a user grain id map
+  (ids identical in serial and parallel), and per-grain properties (fields
+  following the grains through remaps, per-grain table).
 
 ## Future work
 
