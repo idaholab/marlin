@@ -106,4 +106,41 @@
     min_parallel = 2
     max_parallel = 2
   []
+
+  [dense]
+    type = CSVDiff
+    input = grain_tracker_dense.i
+    csvdiff = grain_tracker_dense_out.csv
+    rel_err = 1e-4
+    requirement = 'The system shall detect grains sharing an order parameter that are separated '
+                  'only by a thin grain of another order parameter in a dense polycrystal '
+                  'without background, and remap one of them together with its diffuse '
+                  'interface tails inside the neighboring grains, leaving the sum of all order '
+                  'parameters unchanged.'
+    max_parallel = 1
+  []
+
+  [dense_real_space]
+    type = CSVDiff
+    input = grain_tracker_dense.i
+    csvdiff = grain_tracker_dense_par_out.csv
+    rel_err = 1e-4
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=grain_tracker_dense_par_out"
+    requirement = 'The system shall remap grains in a dense polycrystal identically in '
+                  'REAL_SPACE parallel mode.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [dense_fft_slab]
+    type = CSVDiff
+    input = grain_tracker_dense.i
+    csvdiff = grain_tracker_dense_slab_out.csv
+    rel_err = 1e-4
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_tracker_dense_slab_out"
+    requirement = 'The system shall remap grains in a dense polycrystal identically in '
+                  'FFT_SLAB parallel mode.'
+    min_parallel = 2
+    max_parallel = 2
+  []
 []

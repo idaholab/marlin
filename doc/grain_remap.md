@@ -42,17 +42,20 @@ The order parameter buffers are remapped **in place**, including old states (tim
 integrator history, `remap_old_states = true`). Scalar diagnostics are available
 through `GrainTrackerPostprocessor` (`value_type = count | remapped | conflicts`).
 
-`halo_width` is the exclusion distance in cells: grains whose footprints, dilated
-by `halo_width`, touch are considered conflicting and may not share an OP. The
-remap also moves the field within this dilated footprint, so it should span a few
-diffuse interface widths.
+`halo_width` is the remap halo in cells. A remap moves the field of a grain
+within its footprint dilated by `halo_width`, so it should span the diffuse
+interface (a few interface widths). Grains whose dilated footprints touch, i.e.
+grains separated by a gap of at most `2*halo_width` cells, are considered
+conflicting and may not share an OP. The gap is measured through whatever lies
+in between (empty matrix or other grains).
 
 ### Parallelism and periodicity
 
 - **Serial (any parallel mode):** periodicity (from `Domain/periodic_directions`)
   is handled by in-tensor wrap in all stages.
 - **Distributed modes (REAL_SPACE, FFT_SLAB, FFT_PENCIL):** the tracker
-  assembles its own work tensor (the owned region plus a `halo_width`-wide ring)
+  assembles its own work tensor (the owned region plus a `2*halo_width+1` cells
+  wide ring, which must not exceed the owned extent of a rank)
   and fills the ring with a ghost exchange
   (`HaloCommunication::exchangeGhostTensor`, which derives the neighbor topology
   generically from the per-rank owned boxes and is also what
@@ -69,7 +72,7 @@ diffuse interface widths.
 ## Algorithm
 
 All stages operate on the stacked field `eta` ([*spatial*, n_op]) assembled from
-the op buffers, cropped to the owned region plus a `halo_width`-wide ghost ring.
+the op buffers, cropped to the owned region plus the ghost ring.
 
 1. **Masks (device):** per OP `c`: `argmax(eta) == c & max(eta) > threshold`.
    The ring on non-periodic physical faces is zero (below the strictly positive
@@ -91,20 +94,36 @@ the op buffers, cropped to the owned region plus a `halo_width`-wide ghost ring.
    merged with a union-find into dense grain ids (deterministic: ordered by
    smallest label).
 6. **Persistence:** see *Grain identity across steps* below.
-7. **Adjacency (device):** the grain id grid is expanded by `halo_width` using
-   breadth-first label fronts (cells belong to the nearest grain; first-arrival
-   ownership, never overwritten), ghost-exchanged, and scanned for neighboring
-   distinct ids. Pairs are allgathered into a global adjacency graph.
+7. **Proximity graph (device):** the grain id grid is distributed over one
+   channel per OP (`stackColorLabels`) and every channel is expanded by
+   `halo_width` with breadth-first label fronts (first-arrival ownership, never
+   overwritten). Channel `c` of this **per-OP id stack** holds, for each cell
+   within `halo_width` of a grain of color `c`, the id of that grain. Because
+   every color is dilated in its own channel, grains are dilated *through* the
+   grains of other colors; a single id grid cannot do this in a dense
+   polycrystal, where there is no background to expand into. Two kinds of pairs
+   form the graph (`proximityPairs`), both with the same reach of a gap of
+   `2*halo_width` cells:
+   - same color: neighboring cells of a channel hold different ids (the
+     dilated footprints touch);
+   - any color: the stack expanded further to `2*halo_width+1` reaches a cell
+     owned by another grain.
+
+   Pairs are evaluated on owned cells only (the local expansion is exact there
+   given the `2*halo_width+1` ring) and allgathered into the global graph.
 8. **Recoloring (host):** deterministic greedy coloring that keeps the current OP
    where possible and otherwise assigns the smallest OP not used by any neighbor;
    grains are visited largest-first. Unresolvable conflicts (more mutually close
    grains than OPs) are reported via `on_conflict = error | warn`.
-9. **Remap (device):** only grains whose OP changed are touched. Within each such
-   grain's expanded (nearest-grain) footprint the old channel value is zeroed and
-   max-combined into the new channel. Cells outside changed footprints —
-   including sub-threshold interface tails of all other grains — are bit-identical
-   untouched. Old states are remapped with the same mapping. When nothing changed
-   the field is not written at all.
+9. **Remap (device):** only grains whose OP changed are touched. The footprint
+   of a moved grain is where its id appears in its channel of the per-OP id
+   stack, i.e. the grain dilated by `halo_width` *including its diffuse
+   interface tail inside neighboring grains*. There the old channel value is
+   zeroed and max-combined into the new channel; all moves are simultaneous.
+   Since values only change channel, the sum over all OPs is unchanged in every
+   cell. Cells outside moved footprints are bit-identical untouched. Old states
+   are remapped with the same mapping, and the id stack itself is permuted the
+   same way. When nothing changed the field is not written at all.
 
 ## Grain identity across steps
 
@@ -163,11 +182,11 @@ free functions operating on plain tensors plus a `Geometry` descriptor
 
 - `computeColorMasks`, `labelConnectedComponents`, `buildGlobalContiguousLabels`
 - `expandLabels` (breadth-first, portable shift-max implementation — no pooling
-  ops, works for int64 on CPU/CUDA/MPS)
+  ops, works for int64 on CPU/CUDA/MPS), `stackColorLabels`, `proximityPairs`
 - `computeComponentMoments`, `detectSeamEquivalences`, `mergeLabels`,
   `finalizeGrains` (circular-mean centroids)
-- `matchPersistentGrains`, `extractAdjacencyPairs`, `buildAdjacencyLists`,
-  `greedyRecolor`, `applyLabelMap`, `remapOrderParameters`
+- `matchPersistentGrains`, `buildAdjacencyLists`,
+  `greedyRecolor`, `applyLabelMap`, `remapOrderParameterStack`, `remapIdStack`
 - `runRemapStep`: complete serial pipeline (used by unit tests and useful for
   scripting); the distributed pipeline lives in the `GrainTracker` compute.
 

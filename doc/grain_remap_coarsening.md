@@ -61,7 +61,7 @@ Mapping Back to Fine Grid
 - Construct fine grain_id_local:
   - Option A: upsample coarse grain IDs by block repeat (each coarse ID fills its r³ block).
   - Option B: regenerate fine grain_id_local only where coarse IDs change (optional optimization).
-- Apply existing remapOrderParameters kernel on fine eta using fine grain_id_local and coarse-derived color maps. No kernel changes needed.
+- Apply existing remapOrderParameterStack kernel on fine eta using fine grain_id_local and coarse-derived color maps. No kernel changes needed.
 
 Benefits
 --------

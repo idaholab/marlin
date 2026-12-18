@@ -109,22 +109,23 @@ uniqueInt64(const torch::Tensor & values)
   return std::get<0>(torch::_unique(v, /*sorted=*/true, /*return_inverse=*/false));
 }
 
+/// append the unique unordered pairs (min, max) of two equally shaped id tensors;
+/// deduplication runs on the device
 void
-collectUniquePairs(const torch::Tensor & a_in,
-                   const torch::Tensor & b_in,
+collectUniquePairs(const torch::Tensor & a,
+                   const torch::Tensor & b,
                    std::vector<std::pair<int64_t, int64_t>> & pairs)
 {
-  const auto a = a_in.to(torch::kCPU).contiguous();
-  const auto b = b_in.to(torch::kCPU).contiguous();
-  const auto * pa = a.data_ptr<int64_t>();
-  const auto * pb = b.data_ptr<int64_t>();
-  for (int64_t i = 0; i < a.numel(); ++i)
-  {
-    const auto lo = std::min(pa[i], pb[i]);
-    const auto hi = std::max(pa[i], pb[i]);
-    if (lo != hi)
-      pairs.emplace_back(lo, hi);
-  }
+  if (a.numel() == 0)
+    return;
+  const auto lo = torch::minimum(a, b);
+  const auto hi = torch::maximum(a, b);
+  const int64_t base = hi.max().item<int64_t>() + 1;
+  const auto keys = uniqueInt64(lo * base + hi).to(torch::kCPU).contiguous();
+  const auto * pk = keys.data_ptr<int64_t>();
+  for (int64_t i = 0; i < keys.numel(); ++i)
+    if (pk[i] / base != pk[i] % base)
+      pairs.emplace_back(pk[i] / base, pk[i] % base);
 }
 
 void
@@ -344,16 +345,22 @@ buildGlobalContiguousLabels(const std::vector<torch::Tensor> & per_color_labels,
 }
 
 torch::Tensor
-expandLabels(const torch::Tensor & labels, int steps, const std::array<bool, 3> & wrap)
+expandLabels(const torch::Tensor & labels,
+             int steps,
+             const std::array<bool, 3> & wrap,
+             int spatial_dim)
 {
   if (!labels.defined())
     mooseError("Labels tensor is undefined.");
   if (steps <= 0)
     return labels;
 
-  const int spatial_dim = static_cast<int>(labels.dim());
+  if (spatial_dim < 0)
+    spatial_dim = static_cast<int>(labels.dim());
   if (spatial_dim != 2 && spatial_dim != 3)
-    mooseError("Labels tensor must be 2D or 3D.");
+    mooseError("Labels tensor must have 2 or 3 spatial dimensions.");
+  if (labels.dim() < spatial_dim)
+    mooseError("Labels tensor has fewer dimensions than the spatial dimension.");
 
   // breadth-first expansion: cells are claimed by the first label front that
   // reaches them (ties resolved towards the larger id) and never overwritten,
@@ -372,6 +379,67 @@ expandLabels(const torch::Tensor & labels, int steps, const std::array<bool, 3> 
     current = torch::where(current >= 0, current, front);
   }
   return current;
+}
+
+torch::Tensor
+stackColorLabels(const torch::Tensor & grain_ids,
+                 const std::vector<int> & grain_colors,
+                 int n_colors)
+{
+  if (!grain_ids.defined())
+    mooseError("Grain id tensor is undefined.");
+
+  std::vector<int64_t> colors(grain_colors.begin(), grain_colors.end());
+  const auto cell_color = applyLabelMap(grain_ids, colors);
+
+  std::vector<torch::Tensor> channels;
+  channels.reserve(n_colors);
+  const auto background = torch::full_like(grain_ids, -1);
+  for (int c = 0; c < n_colors; ++c)
+    channels.push_back(torch::where(cell_color == c, grain_ids, background));
+  return torch::stack(channels, -1);
+}
+
+std::vector<std::pair<int64_t, int64_t>>
+extractStackAdjacencyPairs(const torch::Tensor & id_stack,
+                           int spatial_dim,
+                           const std::array<bool, 3> & wrap)
+{
+  std::vector<std::pair<int64_t, int64_t>> pairs;
+  if (!id_stack.defined())
+    mooseError("Id stack tensor is undefined.");
+  if (id_stack.dim() != spatial_dim + 1)
+    mooseError("Id stack must have one channel dimension after the spatial dimensions.");
+
+  // half of the full neighborhood suffices (pairs are unordered)
+  const auto offsets = neighborOffsets(spatial_dim, spatial_dim == 2 ? 8 : 26);
+  std::vector<torch::Tensor> a, b;
+  for (std::size_t i = 0; i < offsets.size() / 2; ++i)
+  {
+    const auto neighbor = shiftTensorOffset(id_stack, offsets[i], spatial_dim, wrap, /*fill=*/-1);
+    const auto m = (id_stack >= 0) & (neighbor >= 0) & (id_stack != neighbor);
+    a.push_back(id_stack.masked_select(m));
+    b.push_back(neighbor.masked_select(m));
+  }
+  collectUniquePairs(torch::cat(a), torch::cat(b), pairs);
+  sortUniquePairs(pairs);
+  return pairs;
+}
+
+std::vector<std::pair<int64_t, int64_t>>
+extractProximityPairs(const torch::Tensor & grain_ids, const torch::Tensor & far_stack)
+{
+  std::vector<std::pair<int64_t, int64_t>> pairs;
+  if (!grain_ids.defined() || !far_stack.defined())
+    mooseError("Grain id or id stack tensor is undefined.");
+  if (far_stack.dim() != grain_ids.dim() + 1)
+    mooseError("Id stack must have one channel dimension after the spatial dimensions.");
+
+  const auto owner = grain_ids.unsqueeze(-1).expand_as(far_stack);
+  const auto m = (owner >= 0) & (far_stack >= 0) & (owner != far_stack);
+  collectUniquePairs(owner.masked_select(m), far_stack.masked_select(m), pairs);
+  sortUniquePairs(pairs);
+  return pairs;
 }
 
 std::vector<ComponentMoments>
@@ -652,32 +720,6 @@ matchPersistentGrains(const std::vector<GrainMeta> & previous,
   return persistent;
 }
 
-std::vector<std::pair<int64_t, int64_t>>
-extractAdjacencyPairs(const torch::Tensor & grain_ids,
-                      int connectivity,
-                      const std::array<bool, 3> & wrap)
-{
-  std::vector<std::pair<int64_t, int64_t>> pairs;
-  if (!grain_ids.defined())
-    mooseError("Grain id tensor is undefined.");
-
-  const int spatial_dim = static_cast<int>(grain_ids.dim());
-  const auto offsets = neighborOffsets(spatial_dim, connectivity);
-  auto ids = grain_ids.to(torch::kInt64);
-
-  for (const auto & off : offsets)
-  {
-    const auto neighbor = shiftTensorOffset(ids, off, spatial_dim, wrap, /*fill=*/-1);
-    const auto m = (ids >= 0) & (neighbor >= 0) & (ids != neighbor);
-    if (!m.any().item<bool>())
-      continue;
-    collectUniquePairs(ids.masked_select(m), neighbor.masked_select(m), pairs);
-  }
-
-  sortUniquePairs(pairs);
-  return pairs;
-}
-
 std::vector<std::vector<int64_t>>
 buildAdjacencyLists(int64_t n_grains, const std::vector<std::pair<int64_t, int64_t>> & pairs)
 {
@@ -744,52 +786,133 @@ greedyRecolor(const std::vector<std::vector<int64_t>> & adjacency,
   return colors;
 }
 
-void
-remapOrderParameters(torch::Tensor & eta,
-                     const torch::Tensor & changed_grain_ids,
-                     const std::vector<int> & old_colors,
-                     const std::vector<int> & new_colors)
+std::vector<std::pair<int64_t, int64_t>>
+proximityPairs(const torch::Tensor & grain_ids,
+               const torch::Tensor & id_stack,
+               int halo_width,
+               int spatial_dim,
+               const std::array<bool, 3> & wrap,
+               int64_t pad)
 {
-  if (old_colors.size() != new_colors.size())
-    mooseError("Old and new color vectors must have the same length.");
-  if (old_colors.empty())
-    return;
+  if (pad > 0 && pad < 2 * halo_width + 1)
+    mooseError("The ghost ring must be at least 2*halo_width+1 cells wide.");
+
+  // view of the owned region plus `keep` ring layers
+  const auto crop = [&](const torch::Tensor & t, int64_t keep)
+  {
+    auto view = t;
+    if (pad > 0)
+      for (int d = 0; d < spatial_dim; ++d)
+        view = view.narrow(d, pad - keep, t.size(d) - 2 * (pad - keep));
+    return view;
+  };
+
+  // same color: footprints expanded by halo_width touch (gap <= 2*halo_width).
+  // The first ring layer is exact after the local expansion and covers the
+  // pairs straddling the owned region boundary.
+  auto pairs = extractStackAdjacencyPairs(crop(id_stack, pad > 0 ? 1 : 0), spatial_dim, wrap);
+
+  // any color: a footprint expanded by 2*halo_width+1 reaches the other grain's
+  // own cells (gap <= 2*halo_width); exact in the owned region
+  const auto far_stack = expandLabels(id_stack, halo_width + 1, wrap, spatial_dim);
+  const auto cross = extractProximityPairs(crop(grain_ids, 0), crop(far_stack, 0));
+
+  pairs.insert(pairs.end(), cross.begin(), cross.end());
+  sortUniquePairs(pairs);
+  return pairs;
+}
+
+namespace
+{
+
+/// cells of one id stack channel whose grain moves to another channel
+struct ChannelMove
+{
+  int64_t channel;
+  torch::Tensor rows; ///< flat cell indices
+  torch::Tensor dest; ///< destination channel per row
+};
+
+std::vector<ChannelMove>
+findChannelMoves(const torch::Tensor & flat_ids, const std::vector<int> & new_colors)
+{
+  std::vector<ChannelMove> moves;
+  const auto n_colors = flat_ids.size(-1);
+  if (new_colors.empty())
+    return moves;
+
+  std::vector<int64_t> cn_vec(new_colors.begin(), new_colors.end());
+  const auto cn_map = torch::from_blob(cn_vec.data(),
+                                       {static_cast<int64_t>(cn_vec.size())},
+                                       torch::TensorOptions().dtype(torch::kInt64))
+                          .clone()
+                          .to(flat_ids.device());
+
+  for (int64_t c = 0; c < n_colors; ++c)
+  {
+    const auto ids = flat_ids.select(1, c);
+    const auto cn = cn_map.index({ids.clamp_min(0)});
+    const auto rows = torch::nonzero((ids >= 0) & (cn != c) & (cn >= 0) & (cn < n_colors)).view(-1);
+    if (rows.numel() == 0)
+      continue;
+    moves.push_back({c, rows, cn.index({rows})});
+  }
+  return moves;
+}
+
+} // namespace
+
+void
+remapOrderParameterStack(torch::Tensor & eta,
+                         const torch::Tensor & id_stack,
+                         const std::vector<int> & new_colors)
+{
+  if (!eta.sizes().equals(id_stack.sizes()))
+    mooseError("The order parameter field and the id stack must have identical shapes.");
 
   const auto n_colors = eta.size(-1);
+  const auto moves = findChannelMoves(id_stack.reshape({-1, n_colors}), new_colors);
+  if (moves.empty())
+    return;
+
   auto work = eta.contiguous();
   auto view = work.view({-1, n_colors});
 
-  auto gid = changed_grain_ids.reshape({-1}).to(torch::kInt64);
-  auto rows = torch::nonzero(gid >= 0).view(-1);
-  if (rows.numel() == 0)
-    return;
-
-  std::vector<int64_t> co_vec(old_colors.begin(), old_colors.end());
-  std::vector<int64_t> cn_vec(new_colors.begin(), new_colors.end());
-  const auto cpu_i64 = torch::TensorOptions().dtype(torch::kInt64);
-  auto co_map =
-      torch::from_blob(co_vec.data(), {(int64_t)co_vec.size()}, cpu_i64).clone().to(eta.device());
-  auto cn_map =
-      torch::from_blob(cn_vec.data(), {(int64_t)cn_vec.size()}, cpu_i64).clone().to(eta.device());
-
-  auto g = gid.index({rows});
-  auto co = co_map.index({g});
-  auto cn = cn_map.index({g});
-  auto valid = (co >= 0) & (cn >= 0) & (co < n_colors) & (cn < n_colors) & (co != cn);
-  rows = rows.index({valid});
-  if (rows.numel() == 0)
-    return;
-  co = co.index({valid});
-  cn = cn.index({valid});
-
-  // move the grain's value: zero the old channel, max-combine into the new channel
-  auto values = view.index({rows, co});
-  view.index_put_({rows, co}, torch::zeros_like(values));
-  auto dest = view.index({rows, cn});
-  view.index_put_({rows, cn}, torch::maximum(dest, values));
+  // all moves are simultaneous: read every source, clear every source, then
+  // max-combine into the destinations
+  std::vector<torch::Tensor> values;
+  values.reserve(moves.size());
+  for (const auto & mv : moves)
+    values.push_back(view.select(1, mv.channel).index({mv.rows}));
+  for (std::size_t i = 0; i < moves.size(); ++i)
+    view.select(1, moves[i].channel).index_put_({moves[i].rows}, torch::zeros_like(values[i]));
+  for (std::size_t i = 0; i < moves.size(); ++i)
+  {
+    const auto dest = view.index({moves[i].rows, moves[i].dest});
+    view.index_put_({moves[i].rows, moves[i].dest}, torch::maximum(dest, values[i]));
+  }
 
   if (!work.is_same(eta))
     eta.copy_(work);
+}
+
+torch::Tensor
+remapIdStack(const torch::Tensor & id_stack, const std::vector<int> & new_colors)
+{
+  const auto n_colors = id_stack.size(-1);
+  auto result = id_stack.reshape({-1, n_colors}).clone();
+  const auto moves = findChannelMoves(result, new_colors);
+
+  std::vector<torch::Tensor> values;
+  values.reserve(moves.size());
+  for (const auto & mv : moves)
+    values.push_back(result.select(1, mv.channel).index({mv.rows}));
+  for (std::size_t i = 0; i < moves.size(); ++i)
+    result.select(1, moves[i].channel).index_put_({moves[i].rows}, torch::full_like(values[i], -1));
+  for (std::size_t i = 0; i < moves.size(); ++i)
+    result.index_put_({moves[i].rows, moves[i].dest}, values[i]);
+
+  return result.view(id_stack.sizes());
 }
 
 RemapResult
@@ -855,9 +978,16 @@ runRemapStep(torch::Tensor & eta,
   auto grain_ids = applyLabelMap(combined, label_to_grain);
   result.grain_ids = grain_ids;
 
-  // adjacency on the halo-expanded grain id grid
-  const auto expanded = expandLabels(grain_ids, options.halo_width, options.wrap);
-  const auto pairs = extractAdjacencyPairs(expanded, options.connectivity, options.wrap);
+  // proximity graph on the per-color id stack
+  std::vector<int> grain_colors(grains.size());
+  for (std::size_t i = 0; i < grains.size(); ++i)
+    grain_colors[i] = grains[i].color;
+  auto id_stack = expandLabels(stackColorLabels(grain_ids, grain_colors, n_colors),
+                               options.halo_width,
+                               options.wrap,
+                               spatial_dim);
+  const auto pairs =
+      proximityPairs(grain_ids, id_stack, options.halo_width, spatial_dim, options.wrap);
   const auto adjacency = buildAdjacencyLists(n_grains, pairs);
 
   // recolor, processing large grains first
@@ -877,13 +1007,9 @@ runRemapStep(torch::Tensor & eta,
   const auto new_colors =
       greedyRecolor(adjacency, initial_colors, n_colors, order, result.conflicts);
 
-  std::vector<int> old_color_vec(grains.size());
-  std::vector<int> new_color_vec(grains.size());
   for (std::size_t i = 0; i < grains.size(); ++i)
   {
     grains[i].new_color = new_colors[i];
-    old_color_vec[i] = grains[i].color;
-    new_color_vec[i] = new_colors[i];
     if (new_colors[i] != grains[i].color)
       result.remapped_grains.push_back(static_cast<int64_t>(i));
   }
@@ -891,12 +1017,10 @@ runRemapStep(torch::Tensor & eta,
   // move recolored grains (only their dilated footprint is touched)
   if (!result.remapped_grains.empty())
   {
-    std::vector<int64_t> changed_map(static_cast<std::size_t>(n_grains), -1);
-    for (const auto gid : result.remapped_grains)
-      changed_map[gid] = gid;
-    const auto changed_expanded = applyLabelMap(expanded, changed_map);
-    remapOrderParameters(eta, changed_expanded, old_color_vec, new_color_vec);
+    remapOrderParameterStack(eta, id_stack, new_colors);
+    id_stack = remapIdStack(id_stack, new_colors);
   }
+  result.id_stack = id_stack;
 
   result.grains = std::move(grains);
   return result;

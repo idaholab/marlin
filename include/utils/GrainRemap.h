@@ -52,9 +52,10 @@ struct GrainRemapOptions
   double threshold = 0.1;
   /// neighbor connectivity: 4/8 in 2D, 6/26 in 3D (0 = automatic face connectivity)
   int connectivity = 0;
-  /// exclusion / remap halo distance in cells: grains closer than this (after
-  /// dilation by halo_width) are considered neighbors and must not share an
-  /// order parameter; remap moves values within the grain dilated by halo_width
+  /// remap halo distance in cells: a remap moves the values within the grain
+  /// dilated by halo_width, and grains separated by a gap of at most
+  /// 2*halo_width cells (their dilated footprints touch) are considered
+  /// neighbors that must not share an order parameter
   int halo_width = 2;
   /// max centroid distance (cells) for matching grains between remap steps
   double tracking_tolerance = 3.0;
@@ -141,11 +142,42 @@ torch::Tensor buildGlobalContiguousLabels(const std::vector<torch::Tensor> & per
  * reaches them (ties towards the larger id) and are never overwritten, so the
  * expanded regions form a nearest-grain partition. Background must be -1.
  * Portable to CPU/CUDA/MPS (no pooling ops). Dimensions flagged in `wrap` expand
- * periodically.
+ * periodically. Only the leading `spatial_dim` dimensions are expanded (default:
+ * all); trailing dimensions are independent channels (see stackColorLabels).
  */
 torch::Tensor expandLabels(const torch::Tensor & labels,
                            int steps,
+                           const std::array<bool, 3> & wrap = {{false, false, false}},
+                           int spatial_dim = -1);
+
+/**
+ * Distribute a grain id grid (background -1) over one channel per order
+ * parameter: channel c of the result ([*spatial, n_colors]) holds the grain id
+ * where the cell's grain has color c and -1 elsewhere. Expanding this stack
+ * dilates every grain through the grains of all other colors, which a single
+ * id grid cannot represent in a dense polycrystal (no background to expand into).
+ */
+torch::Tensor stackColorLabels(const torch::Tensor & grain_ids,
+                               const std::vector<int> & grain_colors,
+                               int n_colors);
+
+/**
+ * Unique pairs (a < b) of grains of the same color whose expanded footprints
+ * touch: neighboring cells (full connectivity) holding different ids in the
+ * same channel of the per-color id stack ([*spatial, n_colors]).
+ */
+std::vector<std::pair<int64_t, int64_t>>
+extractStackAdjacencyPairs(const torch::Tensor & id_stack,
+                           int spatial_dim,
                            const std::array<bool, 3> & wrap = {{false, false, false}});
+
+/**
+ * Unique pairs (a < b) of grains closer than the expansion distance of
+ * `far_stack`: grain a owns a cell (grain_ids) that the expanded footprint of
+ * grain b reaches in the per-color id stack ([*spatial, n_colors]).
+ */
+std::vector<std::pair<int64_t, int64_t>> extractProximityPairs(const torch::Tensor & grain_ids,
+                                                               const torch::Tensor & far_stack);
 
 /**
  * Compute additive moments for each label id in [0, n_labels). Only cells inside
@@ -204,13 +236,22 @@ std::vector<int64_t> matchPersistentGrains(const std::vector<GrainMeta> & previo
                                            int64_t first_new_id = 0);
 
 /**
- * Extract unique adjacency pairs (grain_a, grain_b), a < b, from a grid of
- * (typically halo-expanded) grain ids with background -1.
+ * Proximity graph of the grains: unique pairs (a < b) of grains separated by a
+ * gap of at most 2*halo_width cells, regardless of the grains in between.
+ * `id_stack` is the per-color id stack expanded by halo_width. With pad > 0 the
+ * tensors carry a ghost ring of `pad` >= 2*halo_width+1 cells filled with the
+ * neighbors' grain ids; only pairs seen from the owned region are returned, so
+ * the union over all ranks is the global graph. Same-color pairs are detected
+ * through touching expanded footprints, pairs of different colors through the
+ * footprint (expanded by 2*halo_width+1) of one reaching the cells of the other.
  */
-std::vector<std::pair<int64_t, int64_t>> extractAdjacencyPairs(const torch::Tensor & grain_ids,
-                                                               int connectivity,
-                                                               const std::array<bool, 3> & wrap = {
-                                                                   {false, false, false}});
+std::vector<std::pair<int64_t, int64_t>>
+proximityPairs(const torch::Tensor & grain_ids,
+               const torch::Tensor & id_stack,
+               int halo_width,
+               int spatial_dim,
+               const std::array<bool, 3> & wrap = {{false, false, false}},
+               int64_t pad = 0);
 
 /// Build adjacency lists from unique pairs.
 std::vector<std::vector<int64_t>>
@@ -239,23 +280,29 @@ std::vector<int> greedyRecolor(const std::vector<std::vector<int64_t>> & adjacen
                                unsigned int max_passes = 8);
 
 /**
- * Move grains to their new order parameters. Only cells covered by
- * `changed_grain_ids` (grain ids of recolored grains, typically the grain id grid
- * masked to changed grains and dilated by halo_width; background -1) are touched:
- * the value of the grain's old channel is zeroed and combined into the new channel
- * via max. Cells outside changed regions, including diffuse interface tails of
- * unchanged grains, are left untouched.
+ * Move grains to their new order parameters. `id_stack` ([*spatial, n_colors],
+ * background -1) is the per-color id stack expanded by halo_width: channel c
+ * holds, for every cell within halo_width of a grain of color c, the id of
+ * that grain. For every grain g with new_colors[g] != c found in channel c the
+ * value of channel c is zeroed and combined into channel new_colors[g] via max
+ * over the grain's expanded footprint, which includes its diffuse interface
+ * tail inside neighboring grains. All moves are simultaneous. Cells outside
+ * the footprints of moved grains are left untouched.
  */
-void remapOrderParameters(torch::Tensor & eta,
-                          const torch::Tensor & changed_grain_ids,
-                          const std::vector<int> & old_colors,
-                          const std::vector<int> & new_colors);
+void remapOrderParameterStack(torch::Tensor & eta,
+                              const torch::Tensor & id_stack,
+                              const std::vector<int> & new_colors);
+
+/// Apply the same channel moves to the id stack itself (returns the updated stack).
+torch::Tensor remapIdStack(const torch::Tensor & id_stack, const std::vector<int> & new_colors);
 
 /// Result of a complete remap step.
 struct RemapResult
 {
   /// device tensor with the spatial shape of eta, int64, -1 background
   torch::Tensor grain_ids;
+  /// per-color grain ids expanded by halo_width ([*spatial, n_colors], after the remap)
+  torch::Tensor id_stack;
   /// aggregated grain metadata (with final colors)
   std::vector<GrainMeta> grains;
   /// grains whose order parameter changed in this step

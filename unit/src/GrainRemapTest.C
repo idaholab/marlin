@@ -12,6 +12,8 @@
 
 #include <torch/torch.h>
 
+#include <algorithm>
+
 namespace
 {
 
@@ -260,7 +262,7 @@ TEST(GrainRemap, greedyRecolor)
   EXPECT_NE(tri3[0], tri3[2]);
 }
 
-TEST(GrainRemap, remapOrderParametersPreservesUntouchedCells)
+TEST(GrainRemap, remapOrderParameterStackPreservesUntouchedCells)
 {
   const int64_t n = 16;
   auto eta = torch::zeros({n, n, 3}, floatOpts());
@@ -268,23 +270,155 @@ TEST(GrainRemap, remapOrderParametersPreservesUntouchedCells)
   addDisk(eta, 11, 11, 1.5, 2);
   auto eta_before = eta.clone();
 
-  // move only the grain at (5,5): its dilated footprint is rows/cols 0..8
-  auto changed = torch::full({n, n}, -1, floatOpts().dtype(torch::kInt64));
-  changed.index_put_({torch::indexing::Slice(0, 9), torch::indexing::Slice(0, 9)}, 0);
+  // grain 0 (channel 0) has the expanded footprint rows/cols 0..8, grain 1
+  // (channel 2) covers the rest; only grain 0 moves (to channel 1)
+  auto stack = torch::full({n, n, 3}, -1, floatOpts().dtype(torch::kInt64));
+  stack.index_put_({torch::indexing::Slice(0, 9), torch::indexing::Slice(0, 9), 0}, 0);
+  stack.index_put_({torch::indexing::Slice(9, n), torch::indexing::Slice(9, n), 2}, 1);
 
-  GrainRemap::remapOrderParameters(eta, changed, {0}, {1});
+  GrainRemap::remapOrderParameterStack(eta, stack, {1, 2});
 
   // total mass conserved
   EXPECT_NEAR(eta.sum().item<float>(), eta_before.sum().item<float>(), 1e-4);
   // the other grain is untouched, including its sub-threshold tails
   auto far_region = [&](const torch::Tensor & t)
   { return t.index({torch::indexing::Slice(9, n), torch::indexing::Slice(9, n)}); };
-  EXPECT_TRUE(torch::allclose(far_region(eta), far_region(eta_before)));
+  EXPECT_TRUE(torch::equal(far_region(eta), far_region(eta_before)));
   // within the footprint the value moved from channel 0 to channel 1
   auto foot = [&](const torch::Tensor & t, int c)
   { return t.index({torch::indexing::Slice(0, 9), torch::indexing::Slice(0, 9), c}); };
   EXPECT_LT(foot(eta, 0).abs().max().item<float>(), 1e-6);
   EXPECT_TRUE(torch::allclose(foot(eta, 1), foot(eta_before, 0)));
+
+  // the id stack follows the move
+  auto moved = GrainRemap::remapIdStack(stack, {1, 2});
+  EXPECT_EQ(moved.index({4, 4, 0}).item<int64_t>(), -1);
+  EXPECT_EQ(moved.index({4, 4, 1}).item<int64_t>(), 0);
+  EXPECT_EQ(moved.index({12, 12, 2}).item<int64_t>(), 1);
+}
+
+TEST(GrainRemap, remapOrderParameterStackSimultaneousMoves)
+{
+  // grain 0 moves 0 -> 1 while grain 1 moves 1 -> 2 with overlapping footprints:
+  // the moves must not chain (grain 0 must not end up in channel 2)
+  auto eta = torch::zeros({1, 4, 3}, floatOpts());
+  eta.index_put_({0, torch::indexing::Slice(), 0}, 0.75);
+  eta.index_put_({0, torch::indexing::Slice(), 1}, 0.25);
+  auto stack = torch::full({1, 4, 3}, -1, floatOpts().dtype(torch::kInt64));
+  stack.index_put_({0, torch::indexing::Slice(), 0}, 0);
+  stack.index_put_({0, torch::indexing::Slice(), 1}, 1);
+
+  GrainRemap::remapOrderParameterStack(eta, stack, {1, 2});
+  EXPECT_NEAR(eta.select(-1, 0).abs().max().item<float>(), 0.0, 1e-7);
+  EXPECT_NEAR(eta.select(-1, 1).min().item<float>(), 0.75, 1e-7);
+  EXPECT_NEAR(eta.select(-1, 2).min().item<float>(), 0.25, 1e-7);
+}
+
+TEST(GrainRemap, stackExpansionPassesThroughOtherColors)
+{
+  // dense row: grain 0 (color 0) | grain 1 (color 1) | grain 2 (color 0)
+  auto ids = torch::full({1, 12}, -1, floatOpts().dtype(torch::kInt64));
+  ids.index_put_({0, torch::indexing::Slice(0, 5)}, 0);
+  ids.index_put_({0, torch::indexing::Slice(5, 8)}, 1);
+  ids.index_put_({0, torch::indexing::Slice(8, 12)}, 2);
+
+  // a single grid has no background to expand into
+  EXPECT_TRUE(torch::equal(GrainRemap::expandLabels(ids, 2, no_wrap), ids));
+
+  auto stack = GrainRemap::stackColorLabels(ids, {0, 1, 0}, 2);
+  ASSERT_EQ(stack.dim(), 3);
+  auto expanded = GrainRemap::expandLabels(stack, 2, no_wrap, 2);
+  // grains 0 and 2 expand into grain 1 from both sides (the equidistant
+  // middle cell goes to the larger id)
+  EXPECT_EQ(expanded.index({0, 5, 0}).item<int64_t>(), 0);
+  EXPECT_EQ(expanded.index({0, 6, 0}).item<int64_t>(), 2);
+  EXPECT_EQ(expanded.index({0, 7, 0}).item<int64_t>(), 2);
+  // grain 1 reaches two cells into both neighbors
+  EXPECT_EQ(expanded.index({0, 3, 1}).item<int64_t>(), 1);
+  EXPECT_EQ(expanded.index({0, 2, 1}).item<int64_t>(), -1);
+  EXPECT_EQ(expanded.index({0, 9, 1}).item<int64_t>(), 1);
+
+  // gap between grains 0 and 2 is 3 cells: neighbors for halo_width 2 (3 <= 4)
+  // but not for halo_width 1 (3 > 2)
+  const std::pair<int64_t, int64_t> same_color{0, 2};
+  auto hasPair = [&](int hw)
+  {
+    auto e = GrainRemap::expandLabels(stack, hw, no_wrap, 2);
+    auto pairs = GrainRemap::proximityPairs(ids, e, hw, 2, no_wrap);
+    return std::find(pairs.begin(), pairs.end(), same_color) != pairs.end();
+  };
+  EXPECT_TRUE(hasPair(2));
+  EXPECT_FALSE(hasPair(1));
+}
+
+TEST(GrainRemap, proximityPairsConsistentAcrossColors)
+{
+  // two single-cell grains with a gap of g cells are neighbors iff g <= 2*hw,
+  // whether or not they share a color
+  const int hw = 2;
+  for (const bool same_color : {true, false})
+    for (int gap = 3; gap <= 6; ++gap)
+    {
+      auto ids = torch::full({5, 16}, -1, floatOpts().dtype(torch::kInt64));
+      ids.index_put_({2, 2}, 0);
+      ids.index_put_({2, 3 + gap}, 1);
+      auto stack = GrainRemap::stackColorLabels(ids, {0, same_color ? 0 : 1}, 2);
+      auto e = GrainRemap::expandLabels(stack, hw, no_wrap, 2);
+      auto pairs = GrainRemap::proximityPairs(ids, e, hw, 2, no_wrap);
+      EXPECT_EQ(pairs.size(), gap <= 2 * hw ? 1u : 0u)
+          << "gap " << gap << (same_color ? " same color" : " different colors");
+    }
+}
+
+/// dense stripes along x: channel per stripe given by `colors`, tanh interfaces at `edges`
+torch::Tensor
+makeStripes(int64_t ny,
+            int64_t nx,
+            int n_op,
+            const std::vector<float> & edges,
+            const std::vector<int> & colors)
+{
+  auto eta = torch::zeros({ny, nx, n_op}, floatOpts());
+  auto x = torch::arange(nx, floatOpts()).unsqueeze(0).expand({ny, nx});
+  for (std::size_t i = 0; i < colors.size(); ++i)
+  {
+    auto profile = 0.5 * (torch::tanh(x - edges[i]) - torch::tanh(x - edges[i + 1]));
+    eta.select(-1, colors[i]).add_(profile);
+  }
+  return eta;
+}
+
+TEST(GrainRemap, remapStepDenseStripes)
+{
+  // A (color 0) | B (color 1, 4 cells) | C (color 0) | D (color 1). There is no
+  // background: A and C are separated only by the thin grain B.
+  auto eta = makeStripes(8, 64, 3, {-20, 22, 26, 44, 90}, {0, 1, 0, 1});
+  const auto eta_before = eta.clone();
+
+  GrainRemap::GrainRemapOptions options;
+  options.threshold = 0.1;
+  options.halo_width = 6;
+
+  auto res = GrainRemap::runRemapStep(eta, options, {});
+  ASSERT_EQ(res.grains.size(), 4u);
+  EXPECT_TRUE(res.conflicts.empty());
+  // all four grains are within 2*halo_width of each other except A-D
+  EXPECT_FALSE(res.remapped_grains.empty());
+  for (std::size_t i = 0; i < res.grains.size(); ++i)
+    for (std::size_t j = i + 1; j < res.grains.size(); ++j)
+      if (std::abs(res.grains[i].centroid[1] - res.grains[j].centroid[1]) < 30)
+        EXPECT_NE(res.grains[i].new_color, res.grains[j].new_color);
+
+  // the remap moves whole interface profiles: the sum over the order
+  // parameters is unchanged in every cell and the values are a permutation
+  EXPECT_TRUE(torch::allclose(eta.sum(-1), eta_before.sum(-1), 1e-6, 1e-6));
+  EXPECT_TRUE(torch::allclose(std::get<0>(eta.sort(-1)), std::get<0>(eta_before.sort(-1)), 0, 1e-6));
+
+  // a second step is a no-op
+  auto eta_after = eta.clone();
+  auto res2 = GrainRemap::runRemapStep(eta, options, res.grains);
+  EXPECT_TRUE(res2.remapped_grains.empty());
+  EXPECT_TRUE(torch::equal(eta, eta_after));
 }
 
 TEST(GrainRemap, matchPersistentGrains)
