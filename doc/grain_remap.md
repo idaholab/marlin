@@ -80,9 +80,13 @@ the op buffers, cropped to the owned region plus the ghost ring.
 1. **Masks (device):** per OP `c`: `argmax(eta) == c & max(eta) > threshold`.
    The ring on non-periodic physical faces is zero (below the strictly positive
    threshold), so no grain extends into it.
-2. **Connected component labeling (device):** iterative minimum-label propagation
-   (Bellman-Ford style) per OP with optional periodic wrap (`torch::roll`),
-   followed by compaction to contiguous ids.
+2. **Connected component labeling (device):** one pass for all OPs
+   (`labelColoredComponents`). Every foreground cell starts with its flat
+   index as label; each sweep pulls the smallest label from the neighbors *of
+   the same color* (optional periodic wrap via `torch::roll`) and then follows
+   the labels as pointers to the cells they name (pointer jumping), so the
+   number of sweeps grows far slower than the component diameter. The labels
+   are compacted to contiguous ids grouped by color.
 3. **Global numbering:** per-rank per-OP component counts are allgathered;
    prefix sums give globally unique label ids without communication of the grids.
 4. **Moments (device):** per-label volume and coordinate sums over *owned* cells
@@ -254,7 +258,8 @@ width between tracking steps before the fields no longer cover the interface.
 free functions operating on plain tensors plus a `Geometry` descriptor
 (owned extents, global extents, global offset, halo padding, periodicity):
 
-- `computeColorMasks`, `labelConnectedComponents`, `buildGlobalContiguousLabels`
+- `computeCellColors`, `labelColoredComponents` (`computeColorMasks`,
+  `labelConnectedComponents`, `buildGlobalContiguousLabels` for single masks)
 - `expandLabels` (breadth-first, portable shift-max implementation — no pooling
   ops, works for int64 on CPU/CUDA/MPS), `stackColorLabels`, `proximityPairs`
 - `computeComponentMoments`, `detectSeamEquivalences`, `mergeLabels`,
@@ -287,6 +292,5 @@ free functions operating on plain tensors plus a `Geometry` descriptor
 
 - Coarse-grid tracking for large domains (see `grain_remap_coarsening.md`):
   run labeling/tracking on a block-reduced grid and upsample the grain id map.
-- Faster CCL via pointer jumping if grain diameters grow large (the current
-  propagation needs O(diameter) device passes).
+- Memory: the per-OP id stacks are int64; int32 would halve them.
 - Checkpointing of the tracker state together with the tensor buffers.

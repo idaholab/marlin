@@ -1,7 +1,7 @@
 # Grain Tracker: Identity Tracking and Per-Grain Properties — Plan
 
-Status of this document: implementation plan (December 2026). `grain_remap.md`
-describes the implemented behavior and is updated as the phases land.
+Status of this document: implementation plan (December 2026), all phases
+implemented. `grain_remap.md` describes the implemented behavior.
 
 ## Starting point
 
@@ -120,8 +120,17 @@ so the dilation passes *through* grains of other colors.
 
 - Single-pass labeling over all colors: one label grid, propagation only
   between cells of equal argmax color (cuts the labeling cost by `n_op`).
-- Convergence check every k iterations (fewer device syncs).
-- Pointer jumping for large grains (optional, if time permits).
+- Pointer jumping: after each sweep every label is replaced by the label of
+  the cell it names.
+- Measured (Apple silicon, MPS, 60 periodic Voronoi grains on 8 OPs): 1024^2
+  6.9 s -> 1.0 s, 128^3 8.7 s -> 0.8 s, with bit-identical labels.
+- Not done: int32 id stacks (memory), less frequent convergence checks (no
+  clear gain once pointer jumping bounds the sweep count).
+
+## Status
+
+All phases are implemented and tested; see `grain_remap.md` for the resulting
+design.
 
 ## Testing strategy
 

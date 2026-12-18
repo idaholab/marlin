@@ -147,14 +147,34 @@ private:
 /// Per-color mask: true where eta[..., c] is maximal and above the threshold.
 std::vector<torch::Tensor> computeColorMasks(const torch::Tensor & eta, double threshold);
 
+/// Order parameter index that is maximal and above the threshold in each cell (-1: none).
+torch::Tensor computeCellColors(const torch::Tensor & eta, double threshold);
+
 /**
- * Label connected components of a boolean mask with iterative minimum-label
- * propagation. Dimensions flagged in `wrap` are treated as periodic (the first
- * and last layer are neighbors). Returns compact labels 0..N-1 with background -1.
+ * Label connected components of a boolean mask with minimum-label propagation
+ * and pointer jumping. Dimensions flagged in `wrap` are treated as periodic
+ * (the first and last layer are neighbors). Returns compact labels 0..N-1 with
+ * background -1, numbered in ascending order of each component's first cell.
  */
 torch::Tensor labelConnectedComponents(const torch::Tensor & mask,
                                        int connectivity,
                                        const std::array<bool, 3> & wrap = {{false, false, false}});
+
+/**
+ * Label the connected components of equal cell color (computeCellColors) for
+ * all colors in a single pass. Returns labels with background -1 that are
+ * contiguous across colors: offsets[c] is the id base of color c, counts[c]
+ * the number of components of color c; within a color the components are
+ * numbered in ascending order of their first cell. The result is identical to
+ * labeling the mask of each color separately and combining the labels with
+ * buildGlobalContiguousLabels, at the cost of one labeling instead of n_colors.
+ */
+torch::Tensor labelColoredComponents(const torch::Tensor & cell_color,
+                                     int n_colors,
+                                     int connectivity,
+                                     const std::array<bool, 3> & wrap,
+                                     std::vector<int64_t> & offsets,
+                                     std::vector<int64_t> & counts);
 
 /**
  * Combine per-color compact labels (background -1, ids 0..Nc-1) into a single grid

@@ -376,17 +376,15 @@ GrainTracker::trackAndRemap()
   else
     eta = torch::stack(crops, -1);
 
-  // detection masks (the ring on non-periodic faces is zero, below any threshold > 0)
-  auto masks = computeColorMasks(eta, _threshold);
-
-  // per-color connected component labeling and rank-local numbering
-  std::vector<torch::Tensor> per_color_labels;
-  per_color_labels.reserve(masks.size());
-  for (const auto & mask : masks)
-    per_color_labels.push_back(labelConnectedComponents(mask, options.connectivity, wrap));
-
+  // detection (the ring on non-periodic faces is zero, below any threshold > 0)
+  // and connected component labeling of all colors in one pass, rank-local numbering
   std::vector<int64_t> color_offsets, color_counts;
-  auto labels = buildGlobalContiguousLabels(per_color_labels, color_offsets, color_counts);
+  auto labels = labelColoredComponents(computeCellColors(eta, _threshold),
+                                       n_colors,
+                                       options.connectivity,
+                                       wrap,
+                                       color_offsets,
+                                       color_counts);
 
   // globally unique label numbering across ranks
   std::vector<int64_t> all_counts(static_cast<std::size_t>(n_colors) * comm_ranks);
