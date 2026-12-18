@@ -48,6 +48,7 @@ lambda = '${fparse dim * if(stencil = 3, lambda3, lambda5)}'
   [Initialize]
     [u_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = u
       expression = 'sin(2*pi*x)*sin(2*pi*y)*sin(2*pi*z)'
       extra_symbols = true
@@ -70,6 +71,7 @@ lambda = '${fparse dim * if(stencil = 3, lambda3, lambda5)}'
   [Postprocess]
     [gold_compute]
       type = ParsedCompute
+      expand = REAL
       buffer = gold
       # g(dt)^(t/dt) up to t1 = 5 dt, then g(dt)^5 g(dt2)^((t - t1)/dt2)
       expression = 'sin(2*pi*x)*sin(2*pi*y)*sin(2*pi*z) * if(t < t1 + dt / 2, g1^(t / dt), g1^5 * g2^((t - t1) / dt2))'

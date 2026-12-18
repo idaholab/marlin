@@ -11,6 +11,8 @@
 #include "MarlinUtils.h"
 #include "wasplsp/LSP.h"
 
+#include <mpi.h>
+
 registerMooseObject("MarlinApp", DeAliasingTensor);
 
 InputParameters
@@ -37,10 +39,15 @@ DeAliasingTensor::DeAliasingTensor(const InputParameters & parameters)
 void
 DeAliasingTensor::computeBuffer()
 {
-  // maximum frequency in each direction
-  auto imax = torch::max(torch::abs(_i)).item<double>();
-  auto jmax = torch::max(torch::abs(_j)).item<double>();
-  auto kmax = torch::max(torch::abs(_k)).item<double>();
+  // maximum frequency in each direction, over the whole grid: in parallel a
+  // rank only holds a section of some reciprocal axes
+  double kmax_all[3] = {torch::max(torch::abs(_i)).item<double>(),
+                        torch::max(torch::abs(_j)).item<double>(),
+                        torch::max(torch::abs(_k)).item<double>()};
+  MPI_Allreduce(MPI_IN_PLACE, kmax_all, 3, MPI_DOUBLE, MPI_MAX, _domain.getMPIComm());
+  const auto imax = kmax_all[0];
+  const auto jmax = kmax_all[1];
+  const auto kmax = kmax_all[2];
 
   switch (_method)
   {

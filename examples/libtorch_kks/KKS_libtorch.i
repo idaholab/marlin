@@ -38,12 +38,14 @@ h_eta = 'eta^3*(6*eta^2-15*eta+10)'
     [Initialize]
         [c_IC]
             type = ParsedCompute
+            expand = REAL
             buffer = c
             expression = '0.6 + (0.3-0.6)*${eta_IC}'
             extra_symbols = 'true'
         []
         [eta_IC]
             type = ParsedCompute
+            expand = REAL
             buffer = eta
             expression = '${eta_IC}'
             extra_symbols = 'true'

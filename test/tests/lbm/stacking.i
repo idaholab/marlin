@@ -31,12 +31,14 @@
 [TensorComputes/Initialize]
   [velocity_x]
     type = ParsedCompute
+    expand = REAL
     buffer = ux
     expression = '0.1*sin(x/(2*pi*4))*cos(y/(2*pi*4))'
     extra_symbols=true
   []
   [velocity_y]
     type = ParsedCompute
+    expand = REAL
     buffer = uy
     expression = '-0.1*cos(x/(2*pi*4))*sin(y/(2*pi*4))'
     extra_symbols=true
