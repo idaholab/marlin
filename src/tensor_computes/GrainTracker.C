@@ -305,6 +305,20 @@ GrainTracker::trackAndRemap()
   _domain.getLocalBounds(rank, begin, end);
   const auto periodic = _domain.getPeriodicDirections();
 
+  // spectral solves are periodic, but the tracker only wraps the declared directions
+  if (_tracking_step == 0 && !realspace)
+    for (int d = 0; d < spatial_dim; ++d)
+      if (!periodic[d])
+      {
+        _console << COLOR_YELLOW << "GrainTracker '" << name()
+                 << "': not all directions are listed in Domain/periodic_directions. Grains "
+                    "crossing a boundary that is not listed are tracked as separate grains and "
+                    "are not kept apart across it. List the periodic directions if the fields "
+                    "wrap around.\n"
+                 << COLOR_DEFAULT << std::flush;
+        break;
+      }
+
   // Layouts:
   // - distributed (REAL_SPACE, FFT_SLAB, FFT_PENCIL): the tracker assembles a
   //   work tensor of the owned region plus a 2*halo_width+1 ring and fills the ring

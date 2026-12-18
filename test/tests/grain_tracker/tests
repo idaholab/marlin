@@ -208,4 +208,28 @@
     requirement = 'The system shall produce the same per-grain properties, property fields, and grain '
                   'table in FFT_SLAB parallel mode as in serial.'
   []
+
+  [growth]
+    type = CSVDiff
+    input = grain_tracker_growth.i
+    csvdiff = 'grain_tracker_growth_out.csv grain_tracker_growth_out_grain_data_0012.csv'
+    rel_err = 2e-2
+    requirement = 'The system shall run a grain growth simulation with fewer order parameters '
+                  'than grains, remapping grains between solver steps without conflicts, '
+                  'spurious splits or nucleations, while tracking the identity, volume and '
+                  'orientation of every grain.'
+    max_parallel = 1
+  []
+
+  [growth_fft_slab]
+    type = CSVDiff
+    input = grain_tracker_growth.i
+    csvdiff = 'grain_tracker_growth_slab_out.csv grain_tracker_growth_slab_out_grain_data_0012.csv'
+    rel_err = 2e-2
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_tracker_growth_slab_out"
+    requirement = 'The system shall reproduce the tracked grain growth simulation in FFT_SLAB '
+                  'parallel mode.'
+    min_parallel = 2
+    max_parallel = 2
+  []
 []

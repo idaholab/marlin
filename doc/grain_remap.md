@@ -54,6 +54,11 @@ in between (empty matrix or other grains).
 
 ### Parallelism and periodicity
 
+The tracker treats exactly the directions listed in `Domain/periodic_directions`
+as periodic. Spectral (FFT) solves are periodic by construction, so list the
+directions there; otherwise grains crossing the boundary are tracked as
+separate grains and are not kept apart across it (the tracker prints a notice).
+
 - **Serial (any parallel mode):** periodicity (from `Domain/periodic_directions`)
   is handled by in-tensor wrap in all stages.
 - **Distributed modes (REAL_SPACE, FFT_SLAB, FFT_PENCIL):** the tracker
@@ -272,6 +277,20 @@ free functions operating on plain tensors plus a `Geometry` descriptor
 
 `ComponentMoments` is `pack()`/`unpack()`-able for MPI reductions.
 
+## Example
+
+`examples/grain_tracker/polycrystal.py` generates an isotropic grain growth
+input with fewer order parameters than grains (`polycrystal.i`: 24 grains on 8
+OPs, 128^2 cells), with tracker, a random orientation per grain, and the
+per-grain table. Against a reference run with one OP per grain the tracked run
+gives the same grain count at every step, per-grain volumes within one cell
+and centroids within 0.07 cells after 16000 solver substeps (24 -> 16 grains).
+
+The remap moves the order parameter buffers and their old states. History that
+a time integrator keeps of *derived* buffers (e.g. nonlinear terms in
+reciprocal space for multi-step predictors of order > 1) is not remapped; it
+is inconsistent for the first substep after a remap.
+
 ## Testing
 
 - Unit tests (`unit/src/GrainRemapTest.C`) cover each building block: wrap-aware
@@ -286,7 +305,8 @@ free functions operating on plain tensors plus a `Geometry` descriptor
   parallel runs: isolated grains, a dense polycrystal (remap through a thin
   grain, sum of OPs conserved), identity tracking with a user grain id map
   (ids identical in serial and parallel), and per-grain properties (fields
-  following the grains through remaps, per-grain table).
+  following the grains through remaps, per-grain table), and a solver coupled
+  grain growth run with fewer OPs than grains.
 
 ## Future work
 
