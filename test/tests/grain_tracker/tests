@@ -175,4 +175,37 @@
     min_parallel = 2
     max_parallel = 2
   []
+
+  [properties]
+    type = CSVDiff
+    input = grain_tracker_properties.i
+    csvdiff = 'grain_tracker_properties_out.csv grain_tracker_properties_out_grain_data_0006.csv grain_tracker_properties_out_grain_data_0010.csv'
+    max_parallel = 1
+    requirement = 'The system shall attach properties read from a file or generated from the grain id '
+                  'to persistent grain ids, provide them as per-order-parameter and dominant '
+                  'grain fields that follow the grains through remaps, compute misorientation '
+                  'angles between per-order-parameter orientations, and output a per-grain table.'
+  []
+
+  [properties_real_space]
+    type = CSVDiff
+    input = grain_tracker_properties.i
+    csvdiff = 'grain_tracker_properties_par_out.csv grain_tracker_properties_par_out_grain_data_0006.csv grain_tracker_properties_par_out_grain_data_0010.csv'
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=grain_tracker_properties_par_out"
+    min_parallel = 2
+    max_parallel = 2
+    requirement = 'The system shall produce the same per-grain properties, property fields, and grain '
+                  'table in REAL_SPACE parallel mode as in serial.'
+  []
+
+  [properties_fft_slab]
+    type = CSVDiff
+    input = grain_tracker_properties.i
+    csvdiff = 'grain_tracker_properties_slab_out.csv grain_tracker_properties_slab_out_grain_data_0006.csv grain_tracker_properties_slab_out_grain_data_0010.csv'
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_tracker_properties_slab_out"
+    min_parallel = 2
+    max_parallel = 2
+    requirement = 'The system shall produce the same per-grain properties, property fields, and grain '
+                  'table in FFT_SLAB parallel mode as in serial.'
+  []
 []

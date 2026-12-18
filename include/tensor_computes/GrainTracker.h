@@ -68,6 +68,20 @@ public:
   /// number of order parameters
   std::size_t getNumOps() const { return _op_names.size(); }
 
+  /**
+   * Convert a field on the owned region ([*owned, ...]) to the layout of the
+   * problem's buffers (padded by the ghost layers in REAL_SPACE mode). Ghost
+   * cells are set to `fill` (one value per trailing component).
+   */
+  torch::Tensor toBufferLayout(const torch::Tensor & owned_values,
+                               const std::vector<Real> & fill) const;
+
+  /// pseudo dependency item supplied by a tracker; request it to run after the tracker
+  static std::string dependencyItem(const std::string & tracker_name)
+  {
+    return "GrainTracker:" + tracker_name;
+  }
+
 protected:
   void trackAndRemap();
 
