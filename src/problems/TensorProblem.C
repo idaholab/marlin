@@ -939,6 +939,9 @@ TensorProblem::exchangeGhostLayers(const std::string & buffer_name,
     {
       std::vector<MPI_Request> reqs(2 * exchanges.size(), MPI_REQUEST_NULL);
       std::size_t idx = 0;
+      // the send buffers must be complete before a GPU-aware MPI reads them
+      if (use_device_ptrs)
+        MooseTensor::synchronizeDevice();
       // post all receives
       for (const auto & ex : exchanges)
         MPI_Irecv(ex.recv_buf.data_ptr(),

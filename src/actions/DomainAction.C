@@ -929,7 +929,6 @@ DomainAction::fftSlab(const torch::Tensor & t) const
 
   auto slab =
       _dim == 3 ? torch::fft::fft2(t, c10::nullopt, {0, 2}) : torch::fft::fft(t, c10::nullopt, 0);
-  MooseTensor::printTensorInfo(slab);
 
   const auto mpi_type = mpiTypeFromScalar(slab.scalar_type());
   const auto cpu_options = slab.options().device(torch::kCPU);
@@ -954,6 +953,8 @@ DomainAction::fftSlab(const torch::Tensor & t) const
       else
         _send_tensor[i] = slice.to(cpu_options);
 
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(_send_tensor[i].data_ptr(),
                 _send_tensor[i].numel(),
                 mpi_type,
@@ -1005,7 +1006,6 @@ DomainAction::ifftSlab(const torch::Tensor & t) const
   // Step 1: Inverse FFT along Y direction (reciprocal space)
   // Input is in reciprocal space layout: Y-Z slabs stacked in X direction
   auto t_ifft_y = torch::fft::ifft(t, c10::nullopt, 1);
-  MooseTensor::printTensorInfo(t_ifft_y);
 
   // Step 2: All-to-all transpose from reciprocal to real space layout
   // Need to redistribute from Y-Z slabs stacked in X to X-Z slabs stacked in Y
@@ -1032,6 +1032,8 @@ DomainAction::ifftSlab(const torch::Tensor & t) const
       else
         _send_tensor[i] = slice.to(cpu_options);
 
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(_send_tensor[i].data_ptr(),
                 _send_tensor[i].numel(),
                 mpi_type,
@@ -1070,13 +1072,11 @@ DomainAction::ifftSlab(const torch::Tensor & t) const
     if (tensor.defined())
       gathered.push_back(tensor);
   auto t2 = torch::cat(gathered, 0);
-  MooseTensor::printTensorInfo(t2);
 
   auto result = _dim == 3 ? torch::fft::ifft2(t2, c10::nullopt, {0, 2})
                           : torch::fft::ifft(t2, c10::nullopt, 0);
 
   auto real_result = torch::real(result);
-  MooseTensor::printTensorInfo(real_result);
   return real_result;
 }
 
@@ -1207,6 +1207,8 @@ DomainAction::pencilStage1Forward(const torch::Tensor & input) const
         send_buffers[px_dest] = chunk.to(cpu_options);
 
       const auto dest_rank = group_base + px_dest;
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(send_buffers[px_dest].data_ptr(),
                 send_buffers[px_dest].numel(),
                 mpi_type,
@@ -1293,6 +1295,8 @@ DomainAction::pencilStage2Forward(const torch::Tensor & input) const
         send_buffers[py_dest] = chunk.to(cpu_options);
 
       const auto dest_rank = py_dest * _pencil_y_partitions + px;
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(send_buffers[py_dest].data_ptr(),
                 send_buffers[py_dest].numel(),
                 mpi_type,
@@ -1375,6 +1379,8 @@ DomainAction::pencilStage2Inverse(const torch::Tensor & input) const
       else
         send_buffers[z_dest] = chunk.to(cpu_options);
 
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(send_buffers[z_dest].data_ptr(),
                 send_buffers[z_dest].numel(),
                 mpi_type,
@@ -1458,6 +1464,8 @@ DomainAction::pencilStage1Inverse(const torch::Tensor & input) const
       else
         send_buffers[py_dest] = chunk.to(cpu_options);
 
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(send_buffers[py_dest].data_ptr(),
                 send_buffers[py_dest].numel(),
                 mpi_type,
@@ -1695,6 +1703,7 @@ DomainAction::allreduceSum(const torch::Tensor & t) const
   if (_gpu_aware_mpi)
   {
     auto out = torch::zeros_like(in);
+    MooseTensor::synchronizeDevice();
     MPI_Allreduce(in.data_ptr(), out.data_ptr(), in.numel(), mpi_type, MPI_SUM, mpiComm());
     return out;
   }

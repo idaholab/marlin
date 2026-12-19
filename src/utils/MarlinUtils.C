@@ -59,6 +59,13 @@ struct TorchDeviceSingleton
 };
 
 void
+synchronizeDevice()
+{
+  if (floatTensorOptions().device().is_cuda())
+    torch::cuda::synchronize();
+}
+
+void
 printTensorInfo(const torch::Tensor & x)
 {
   Moose::out << "      dimension: " << x.dim() << std::endl;

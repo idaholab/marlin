@@ -27,6 +27,13 @@ class Key
   Key(Key const &) {}
 };
 
+/**
+ * Wait for all pending operations on the compute device (CUDA only, a no-op
+ * elsewhere). Device memory handed to a GPU-aware MPI must be complete: MPI
+ * reads it outside of the queue of device operations.
+ */
+void synchronizeDevice();
+
 void printTensorInfo(const torch::Tensor & x);
 void printTensorInfo(const std::string & name, const torch::Tensor & x);
 
