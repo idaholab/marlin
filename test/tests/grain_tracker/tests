@@ -325,4 +325,37 @@
                   'polycrystal needs if too few are supplied.'
     max_parallel = 1
   []
+
+  [output_fields]
+    type = CSVDiff
+    input = grain_output_fields.i
+    csvdiff = 'grain_output_fields_out.csv'
+    requirement = 'The system shall compute the persistent id of the dominant grain and the '
+                  'index of the dominant order parameter as integer fields and the order '
+                  'parameter overlap that marks the grain boundaries, and write them to an XDMF '
+                  'file.'
+    max_parallel = 1
+  []
+
+  [output_fields_real_space]
+    type = CSVDiff
+    input = grain_output_fields.i
+    csvdiff = 'grain_output_fields_par_out.csv'
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=grain_output_fields_par_out"
+    requirement = 'The system shall compute the same grain output fields in REAL_SPACE parallel '
+                  'mode as in serial.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [output_fields_fft_slab]
+    type = CSVDiff
+    input = grain_output_fields.i
+    csvdiff = 'grain_output_fields_slab_out.csv'
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_output_fields_slab_out"
+    requirement = 'The system shall compute the same grain output fields in FFT_SLAB parallel '
+                  'mode as in serial.'
+    min_parallel = 2
+    max_parallel = 2
+  []
 []

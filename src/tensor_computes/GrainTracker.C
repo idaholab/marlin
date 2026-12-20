@@ -65,6 +65,12 @@ GrainTracker::validParams()
       "interval", 1, "interval > 0", "Run the tracker every `interval` executions.");
   params.addParam<TensorOutputBufferName>(
       "grain_id_buffer", "Optional output buffer holding the persistent grain id per cell.");
+  MooseEnum grain_id_buffer_type("float int32 int64", "float");
+  params.addParam<MooseEnum>(
+      "grain_id_buffer_type",
+      grain_id_buffer_type,
+      "Data type of the grain id buffer: floating point (usable in parsed expressions) or an "
+      "integer type (e.g. for output).");
   params.addParam<bool>(
       "remap_old_states", true, "Also remap old states (time integrator history).");
   MooseEnum id_stack_type("int32 int64", "int32");
@@ -95,6 +101,7 @@ GrainTracker::GrainTracker(const InputParameters & parameters)
     _on_conflict(getParam<MooseEnum>("on_conflict")),
     _stack_dtype(getParam<MooseEnum>("id_stack_type") == "int32" ? torch::kInt32 : torch::kInt64),
     _grain_id_buffer(nullptr),
+    _grain_id_buffer_type(getParam<MooseEnum>("grain_id_buffer_type")),
     _initial_grain_ids(isParamValid("initial_grain_id_buffer")
                            ? &getInputBufferByName(
                                  getParam<TensorInputBufferName>("initial_grain_id_buffer"))
@@ -179,8 +186,26 @@ torch::Tensor
 GrainTracker::toBufferLayout(const torch::Tensor & owned_values,
                              const std::vector<Real> & fill) const
 {
+  return toBufferLayout(owned_values, fill, MooseTensor::floatTensorOptions());
+}
+
+torch::TensorOptions
+GrainTracker::grainIdBufferOptions() const
+{
+  if (_grain_id_buffer_type == "int32")
+    return MooseTensor::floatTensorOptions().dtype(torch::kInt32);
+  if (_grain_id_buffer_type == "int64")
+    return MooseTensor::floatTensorOptions().dtype(torch::kInt64);
+  return MooseTensor::floatTensorOptions();
+}
+
+torch::Tensor
+GrainTracker::toBufferLayout(const torch::Tensor & owned_values,
+                             const std::vector<Real> & fill,
+                             const torch::TensorOptions & options) const
+{
   const int64_t buffer_pad = _domain.isRealSpaceMode() ? _tensor_problem.getMaxGhostLayer() : 0;
-  const auto values = owned_values.to(MooseTensor::floatTensorOptions());
+  const auto values = owned_values.to(options);
   if (buffer_pad == 0)
     return values;
 
@@ -396,8 +421,7 @@ GrainTracker::trackAndRemap()
     stack_shape.push_back(n_colors);
     _op_persistent_ids = torch::full(stack_shape, -1, _persistent_ids.options().dtype(_stack_dtype));
     if (_grain_id_buffer)
-      *_grain_id_buffer =
-          torch::full(_op_tensors[0]->sizes(), -1.0, MooseTensor::floatTensorOptions());
+      *_grain_id_buffer = torch::full(_op_tensors[0]->sizes(), -1, grainIdBufferOptions());
     return;
   }
 
@@ -604,7 +628,7 @@ GrainTracker::trackAndRemap()
 
   // optional persistent grain id output for visualization/postprocessing
   if (_grain_id_buffer)
-    *_grain_id_buffer = toBufferLayout(_persistent_ids, {-1.0});
+    *_grain_id_buffer = toBufferLayout(_persistent_ids, {-1.0}, grainIdBufferOptions());
 
   _console << "GrainTracker '" << name() << "': " << grains.size() << " grain(s)";
   if (!remapped.empty())

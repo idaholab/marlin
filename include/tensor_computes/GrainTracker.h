@@ -76,6 +76,10 @@ public:
    */
   torch::Tensor toBufferLayout(const torch::Tensor & owned_values,
                                const std::vector<Real> & fill) const;
+  /// as above, with the tensor options (data type) of the result
+  torch::Tensor toBufferLayout(const torch::Tensor & owned_values,
+                               const std::vector<Real> & fill,
+                               const torch::TensorOptions & options) const;
 
   /// pseudo dependency item supplied by a tracker; request it to run after the tracker
   static std::string dependencyItem(const std::string & tracker_name)
@@ -117,6 +121,10 @@ protected:
   const torch::Dtype _stack_dtype;
   /// optional output buffer holding the persistent grain id per cell
   torch::Tensor * _grain_id_buffer;
+  /// data type of the grain id buffer (float, int32 or int64)
+  const MooseEnum _grain_id_buffer_type;
+  /// tensor options of the grain id buffer
+  torch::TensorOptions grainIdBufferOptions() const;
   /// optional user supplied grain id map seeding the persistent ids at the first tracking step
   const torch::Tensor * _initial_grain_ids;
 

@@ -59,7 +59,9 @@ parser.add_argument("--seed", type=int, default=1, help="random seed of the grai
 parser.add_argument("--gpus", type=int, default=0,
                     help="number of CUDA devices per node; MPI ranks on a node are assigned to them in turn")
 parser.add_argument("--precision", choices=["SINGLE", "DOUBLE"], default="SINGLE", help="floating point precision")
-parser.add_argument("--xdmf", action="store_true", help="write grain ids, boundaries and orientations (XDMF/HDF5)")
+parser.add_argument("--xdmf", action="store_true", help="write the dominant grain id, the dominant order parameter index and the\n"
+                    "order parameter overlap (grain boundaries) as XDMF/HDF5")
+parser.add_argument("--xdmf-interval", type=int, default=1, help="write XDMF output every N time steps")
 parser.add_argument("--no-table", action="store_true", help="omit the per-grain table (GrainTrackerData)")
 args = parser.parse_args()
 
@@ -79,7 +81,8 @@ mu = gb_energy / (g0 * interface_width * math.sqrt(f0))
 ops = [f"gr{i}" for i in range(n_op)]
 op_list = " ".join(ops)
 command = " ".join(
-    f"--{k.replace('_', '-')}" + ("" if v is True else f" {v}") for k, v in vars(args).items() if v is not False
+    f"--{k.replace('_', '-')}" + ("" if v is True else f" {v}") for k, v in vars(args).items()
+    if v is not False and not (k == "xdmf_interval" and not args.xdmf)
 )
 devices = ""
 if args.gpus > 0:
@@ -116,12 +119,20 @@ emit("  []\n")
 emit("  [Postprocess]")
 emit(f"    [tracker]\n      type = GrainTracker\n      op_buffers = '{op_list}'\n      threshold = 0.1\n"
      f"      halo_width = {hw}\n      grain_id_buffer = grain_id\n"
+     + ("      grain_id_buffer_type = int32\n" if args.xdmf else "") +
      "      initial_grain_id_buffer = initial_grain_id\n      on_conflict = warn\n    []")
 emit("    # a random orientation per grain as a quaternion field of the dominant grain\n"
      "    [orientation]\n      type = GrainProperty\n      grain_tracker = tracker\n"
      "      source = random_quaternion\n      seed = 1\n      grain_buffer = orientation\n    []")
 emit(f"    [bnds]\n      type = ParsedCompute\n      buffer = bnds\n      inputs = '{op_list}'\n"
      f"      expression = '{'+'.join(g + '^2' for g in ops)}'\n    []")
+if args.xdmf:
+    emit("    # fields for visualization only: with the integer grain id of the tracker these replace\n"
+         "    # the output of one field per order parameter\n"
+         f"    [dominant_op]\n      type = DominantOrderParameter\n      buffer = dominant_op\n"
+         f"      op_buffers = '{op_list}'\n      grain_tracker = tracker\n    []\n"
+         f"    [gb_overlap]\n      type = GrainBoundaryOverlap\n      buffer = gb_overlap\n"
+         f"      op_buffers = '{op_list}'\n      grain_tracker = tracker\n    []")
 emit("  []\n[]\n")
 
 emit("[Postprocessors]")
@@ -143,8 +154,9 @@ emit(f"[TensorSolver]\n  type = AdamsBashforthMoulton\n  buffer = '{op_list}'\n"
      f"  substeps = {args.substeps}\n  predictor_order = 1\n  corrector_order = 1\n  corrector_steps = 1\n[]\n")
 
 if args.xdmf:
-    emit("[TensorOutputs]\n  [xdmf]\n    type = XDMFTensorOutput\n    buffer = 'grain_id bnds orientation'\n"
-         "    output_mode = 'CELL CELL CELL'\n    enable_hdf5 = true\n  []\n[]\n")
+    emit("[TensorOutputs]\n  [xdmf]\n    type = XDMFTensorOutput\n    buffer = 'grain_id dominant_op gb_overlap'\n"
+         "    output_mode = 'CELL CELL CELL'\n    enable_hdf5 = true\n"
+         f"    execute_on = 'INITIAL TIMESTEP_END FINAL'\n    time_step_interval = {args.xdmf_interval}\n  []\n[]\n")
 
 emit(f"[Executioner]\n  type = Transient\n  dt = {args.dt}\n  num_steps = {args.steps}\n[]\n\n"
      "[Outputs]\n  csv = true\n  perf_graph = true\n[]")

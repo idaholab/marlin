@@ -288,6 +288,25 @@ The per-OP fields cover a grain's footprint dilated by `halo_width`. With
 `interval > 1` a boundary may migrate by `halo_width` minus the interface half
 width between tracking steps before the fields no longer cover the interface.
 
+## Output fields
+
+Writing one field per order parameter is rarely affordable in large runs.
+Three scalar fields describe the polycrystal instead:
+
+- the persistent id of the dominant grain: the tracker's `grain_id_buffer`
+  with `grain_id_buffer_type = int32` (or `int64`; the default `float` is
+  usable in parsed expressions),
+- the index of the dominant order parameter (`DominantOrderParameter`,
+  integer),
+- the order parameter overlap `sum_{i != j} eta_i eta_j`
+  (`GrainBoundaryOverlap`), which is zero inside the grains and positive in
+  the grain boundaries.
+
+Both computes take the order parameter buffers and an optional
+`grain_tracker`, which makes them run after the tracker has remapped grains.
+Put them in `TensorComputes/Postprocess` and list the three buffers in an
+`XDMFTensorOutput`; `polycrystal_3d.py --xdmf` generates such an input.
+
 ## Library layer
 
 `GrainRemap` (in `include/utils/GrainRemap.h`) provides the building blocks as
