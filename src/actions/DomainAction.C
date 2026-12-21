@@ -939,6 +939,30 @@ DomainAction::fftSlab(const torch::Tensor & t) const
       shape.push_back(slab.sizes()[d]);
   };
 
+  // Post all receives before sending, so that every pair of ranks exchanges its data
+  // concurrently. Blocking receives in rank order would let only one rank send at a time.
+  std::vector<MPI_Request> recv_requests(_n_rank, MPI_REQUEST_NULL);
+  std::vector<torch::Tensor> recv_buffers(_n_rank);
+  for (const auto i : make_range(_n_rank))
+    if (i != _rank)
+    {
+      std::vector<int64_t> recv_shape;
+      if (_dim == 2)
+        recv_shape = {_n_reciprocal_all[0][_rank], _n_local_all[1][i]};
+      else
+        recv_shape = {_n_reciprocal_all[0][_rank], _n_local_all[1][i], _n_local_all[2][i]};
+
+      append_components(recv_shape);
+      recv_buffers[i] = torch::empty(recv_shape, _gpu_aware_mpi ? device_options : cpu_options);
+      MPI_Irecv(recv_buffers[i].data_ptr(),
+                recv_buffers[i].numel(),
+                mpi_type,
+                i,
+                0,
+                mpiComm(),
+                &recv_requests[i]);
+    }
+
   std::vector<MPI_Request> send_requests(_n_rank, MPI_REQUEST_NULL);
   for (const auto i : make_range(_n_rank))
   {
@@ -965,26 +989,12 @@ DomainAction::fftSlab(const torch::Tensor & t) const
     }
   }
 
+  MPI_Waitall(_n_rank, recv_requests.data(), MPI_STATUSES_IGNORE);
+  MPI_Waitall(_n_rank, send_requests.data(), MPI_STATUSES_IGNORE);
+
   for (const auto i : make_range(_n_rank))
     if (i != _rank)
-    {
-      std::vector<int64_t> recv_shape;
-      if (_dim == 2)
-        recv_shape = {_n_reciprocal_all[0][_rank], _n_local_all[1][i]};
-      else
-        recv_shape = {_n_reciprocal_all[0][_rank], _n_local_all[1][i], _n_local_all[2][i]};
-
-      append_components(recv_shape);
-      auto recv_tensor = torch::empty(recv_shape, _gpu_aware_mpi ? device_options : cpu_options);
-      MPI_Status status;
-      MPI_Recv(recv_tensor.data_ptr(), recv_tensor.numel(), mpi_type, i, 0, mpiComm(), &status);
-      if (_gpu_aware_mpi)
-        _recv_tensor[i] = recv_tensor;
-      else
-        _recv_tensor[i] = recv_tensor.to(device_options);
-    }
-
-  MPI_Waitall(_n_rank, send_requests.data(), MPI_STATUSES_IGNORE);
+      _recv_tensor[i] = _gpu_aware_mpi ? recv_buffers[i] : recv_buffers[i].to(device_options);
 
   std::vector<torch::Tensor> cat_inputs;
   cat_inputs.reserve(_n_rank);
@@ -1019,6 +1029,30 @@ DomainAction::ifftSlab(const torch::Tensor & t) const
       shape.push_back(t_ifft_y.sizes()[d]);
   };
 
+  // Post all receives before sending, so that every pair of ranks exchanges its data
+  // concurrently. Blocking receives in rank order would let only one rank send at a time.
+  std::vector<MPI_Request> recv_requests(_n_rank, MPI_REQUEST_NULL);
+  std::vector<torch::Tensor> recv_buffers(_n_rank);
+  for (const auto i : make_range(_n_rank))
+    if (i != _rank)
+    {
+      std::vector<int64_t> recv_shape;
+      if (_dim == 2)
+        recv_shape = {_n_reciprocal_all[0][i], _n_local_all[1][_rank]};
+      else
+        recv_shape = {_n_reciprocal_all[0][i], _n_local_all[1][_rank], _n_local_all[2][i]};
+
+      append_components(recv_shape);
+      recv_buffers[i] = torch::empty(recv_shape, _gpu_aware_mpi ? device_options : cpu_options);
+      MPI_Irecv(recv_buffers[i].data_ptr(),
+                recv_buffers[i].numel(),
+                mpi_type,
+                i,
+                0,
+                mpiComm(),
+                &recv_requests[i]);
+    }
+
   std::vector<MPI_Request> send_requests(_n_rank, MPI_REQUEST_NULL);
   for (const auto i : make_range(_n_rank))
   {
@@ -1044,26 +1078,12 @@ DomainAction::ifftSlab(const torch::Tensor & t) const
     }
   }
 
+  MPI_Waitall(_n_rank, recv_requests.data(), MPI_STATUSES_IGNORE);
+  MPI_Waitall(_n_rank, send_requests.data(), MPI_STATUSES_IGNORE);
+
   for (const auto i : make_range(_n_rank))
     if (i != _rank)
-    {
-      std::vector<int64_t> recv_shape;
-      if (_dim == 2)
-        recv_shape = {_n_reciprocal_all[0][i], _n_local_all[1][_rank]};
-      else
-        recv_shape = {_n_reciprocal_all[0][i], _n_local_all[1][_rank], _n_local_all[2][i]};
-
-      append_components(recv_shape);
-      auto recv_tensor = torch::empty(recv_shape, _gpu_aware_mpi ? device_options : cpu_options);
-      MPI_Status status;
-      MPI_Recv(recv_tensor.data_ptr(), recv_tensor.numel(), mpi_type, i, 0, mpiComm(), &status);
-      if (_gpu_aware_mpi)
-        _recv_tensor[i] = recv_tensor;
-      else
-        _recv_tensor[i] = recv_tensor.to(device_options);
-    }
-
-  MPI_Waitall(_n_rank, send_requests.data(), MPI_STATUSES_IGNORE);
+      _recv_tensor[i] = _gpu_aware_mpi ? recv_buffers[i] : recv_buffers[i].to(device_options);
 
   // Stack along X direction (axis 0) to get full X dimension
   std::vector<torch::Tensor> gathered;
