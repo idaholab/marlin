@@ -32,7 +32,7 @@ PlainTensorBuffer::validParams()
       "value_dimensions",
       {},
       "Trailing value dimensions after the spatial ones. Each entry is a size, 'Q' (the number "
-      "of velocities of the [Lattice]) or 'dim' (the domain dimension).");
+      "of velocities of the `[Lattice]`) or 'dim' (the domain dimension).");
   params.addParam<MooseEnum>("dtype", MooseEnum("float int", "float"), "Data type of the entries.");
   params.addParam<FileName>(
       "file",

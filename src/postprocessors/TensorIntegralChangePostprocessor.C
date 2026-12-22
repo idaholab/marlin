@@ -19,7 +19,8 @@ InputParameters
 TensorIntegralChangePostprocessor::validParams()
 {
   InputParameters params = TensorPostprocessor::validParams();
-  params.addClassDescription("Compute the integral over a buffer");
+  params.addClassDescription(
+      "Integral of the absolute change of a buffer since its previous state");
   return params;
 }
 

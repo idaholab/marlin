@@ -16,7 +16,8 @@ InputParameters
 BroydenSolver::validParams()
 {
   InputParameters params = SplitOperatorBase::validParams();
-  params.addClassDescription("Implicit secant solver time integration.");
+  params.addClassDescription("Backward Euler time integration in reciprocal space, solved with "
+                             "Broyden's quasi-Newton method.");
   params.addParam<unsigned int>("max_iterations", 5, "Maximum number of secant solver iteration.");
   params.addParam<Real>("relative_tolerance", 1e-9, "Convergence tolerance.");
   params.addParam<Real>("absolute_tolerance", 1e-9, "Convergence tolerance.");

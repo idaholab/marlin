@@ -23,7 +23,7 @@ AddTensorComputeAction::validParams()
   params.addParam<bool>("skip_param_construction", true, "Allow for empty type default.");
   params.suppressParameter<bool>("skip_param_construction");
 
-  params.addClassDescription("Add an TensorOperator object to the simulation.");
+  params.addClassDescription("Add a TensorOperator (compute) object to the simulation.");
   return params;
 }
 

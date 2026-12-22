@@ -20,7 +20,7 @@ CreateTensorSolverAction::validParams()
 {
   InputParameters params = MooseObjectAction::validParams();
   params.addClassDescription("Create the TensorSolver, or a child solver of a SolverSequence "
-                             "(under [TensorSolver/Solvers]).");
+                             "(under `[TensorSolver/Solvers]`).");
   return params;
 }
 

@@ -35,7 +35,7 @@ BiharmonicOperatorTempl<discretization>::validParams()
       break;
     case Discretization::ISOTROPIC:
       params.addClassDescription("Computes factor * Laplacian(Laplacian(input)) with the "
-                                 "isotropic Laplacian of the [Lattice] applied twice.");
+                                 "isotropic Laplacian of the `[Lattice]` applied twice.");
       break;
     case Discretization::SPECTRAL:
       params.addClassDescription(

@@ -15,7 +15,7 @@ InputParameters
 AddTensorOutputAction::validParams()
 {
   InputParameters params = MooseObjectAction::validParams();
-  params.addClassDescription("Add an TensorOutput object to the simulation.");
+  params.addClassDescription("Add a TensorOutput object to the simulation.");
   return params;
 }
 

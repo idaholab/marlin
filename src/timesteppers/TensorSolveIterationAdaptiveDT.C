@@ -36,8 +36,8 @@ TensorSolveIterationAdaptiveDT::validParams()
   params.addRequiredParam<Real>("dt", "The default timestep size between solves");
   params.addParam<Real>("growth_factor",
                         2.0,
-                        "Factor to apply to timestep if easy convergence or if recovering "
-                        "from failed solve");
+                        "Factor to apply to timestep if easy convergence (the time step "
+                        "after a failed solve does not grow)");
   params.addParam<Real>("cutback_factor",
                         0.5,
                         "Factor to apply to timestep if difficult convergence "

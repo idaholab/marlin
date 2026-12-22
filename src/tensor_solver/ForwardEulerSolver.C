@@ -16,7 +16,7 @@ InputParameters
 ForwardEulerSolver::validParams()
 {
   InputParameters params = ExplicitSolverBase::validParams();
-  params.addClassDescription("Semi-implicit time integration solver.");
+  params.addClassDescription("Explicit forward Euler time integration in reciprocal space.");
   return params;
 }
 

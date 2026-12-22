@@ -1,17 +1,20 @@
 # AddLatticeAction
-!syntax description /Lattice/AddLatticeAction
 
-The AddLatticeAction adds the lattice (velocity set, also known as a descriptor) for lattice Boltzmann simulations.
-For 2D simulations, D2Q9 lattice is available (/LBMD2Q9.md). For 3D simulations the available lattices are D3Q19 (/LBMD3Q19.md) and D3Q27 (/LBMD3Q27.md)
+!syntax description /Lattice/AddLatticeAction
 
 ## Overview
 
-!! Replace these lines with information regarding the AddLatticeAction action.
+The `AddLatticeAction` builds the lattice declared under `[Lattice]`, the velocity set (also
+called a descriptor) of the lattice Boltzmann method, and adds it to the [TensorProblem.md]:
+[LBMD2Q9.md] in 2D, [LBMD3Q19.md] or [LBMD3Q27.md] in 3D. A problem has at most one lattice.
+
+A lattice needs `parallel_mode = REAL_SPACE` in the [Domain](syntax/Domain/index.md). It gives every
+buffer a halo of one ghost layer, in serial runs too. The lattice is added before the buffers, so
+their [!param](/TensorBuffers/PlainTensorBuffer/value_dimensions) can use its number of velocities,
+`Q`. See [Lattice](syntax/Lattice/index.md).
 
 ## Example Input File Syntax
 
-!! Describe and include an example of how to use the AddLatticeAction action.
-
-!syntax description /Lattice/AddLatticeAction
+!listing test/tests/lbm/channel2D.i block=Lattice
 
 !syntax parameters /Lattice/AddLatticeAction

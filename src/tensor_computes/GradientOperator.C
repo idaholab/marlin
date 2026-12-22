@@ -45,7 +45,7 @@ GradientOperatorTempl<discretization>::validParams()
           {0},
           "Lattice Boltzmann grid: binary media values where the output is reset to zero.");
       params.addClassDescription(
-          "Computes the gradient of the input with the isotropic stencil of the [Lattice].");
+          "Computes the gradient of the input with the isotropic stencil of the `[Lattice]`.");
       break;
     case Discretization::SPECTRAL:
       params.addParam<bool>(

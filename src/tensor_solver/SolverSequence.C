@@ -22,7 +22,7 @@ SolverSequence::validParams()
   params.registerBase("TensorSolver");
   params.addRequiredParam<std::vector<std::string>>(
       "solvers",
-      "The child solvers, declared under [TensorSolver/Solvers], in the order they run in every "
+      "The child solvers, declared under `[TensorSolver/Solvers]`, in the order they run in every "
       "time step.");
   params.addClassDescription(
       "Runs several solvers in sequence on one grid in every time step (Lie operator splitting), "

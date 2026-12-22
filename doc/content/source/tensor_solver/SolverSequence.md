@@ -83,11 +83,11 @@ Conjugate heat transfer between two counter-flowing streams split by a conductin
 through its own cells of the domain faces, and the temperature conducts through the wall and is
 advected in the fluid.
 
-Turbulent Rayleigh-Benard convection at $Ra = 10^8$ on a $2048 \times 512$ grid, in
-`examples/coupled_fd_lbm/rayleigh_benard/rayleigh_benard.i`: a Smagorinsky-MRT lattice Boltzmann
-flow at a relaxation time of 0.513, and the temperature advected with second-order limited face
-values ([!param](/TensorComputes/Solve/UpwindAdvection/limiter)), starting from thin thermal
-boundary layers on a well-mixed bulk.
+Turbulent Rayleigh-Benard convection at $Ra = 10^{14}$ and $Pr = 1$ on an $11520 \times 6480$ grid,
+in `examples/coupled_fd_lbm/rayleigh_benard/rayleigh_benard_1e14.i`: a Smagorinsky-MRT lattice
+Boltzmann flow at a relaxation time of 0.50019, and the temperature advected with second-order
+van Leer limited face values ([!param](/TensorComputes/Solve/UpwindAdvection/limiter)), starting
+from thin thermal boundary layers on a well-mixed bulk.
 
 !syntax parameters /TensorSolver/SolverSequence
 

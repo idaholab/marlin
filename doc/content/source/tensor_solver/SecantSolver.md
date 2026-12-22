@@ -1,21 +1,45 @@
 # SecantSolver
 
-!alert construction title=Undocumented Class
-The SecantSolver has not been documented. The content listed below should be used as a starting point for
-documenting the class, which includes the typical automatic documentation associated with a
-MooseObject; however, what is contained is ultimately determined by what is necessary to make the
-documentation clear for users.
-
 !syntax description /TensorSolver/SecantSolver
 
 ## Overview
 
-Nonlinear solver using a secant update of the reciprocal nonlinear operator to accelerate fixed\-point
-iterations. Useful when a Jacobian is expensive or unavailable.
+Integrates
+
+!equation
+\frac{\partial \hat u}{\partial t} = L(\mathbf{k})\, \hat u + \hat N(u)
+
+with the backward Euler method in reciprocal space, where $L$ is the
+[!param](/TensorSolver/SecantSolver/linear_reciprocal) and $\hat N$ the
+[!param](/TensorSolver/SecantSolver/nonlinear_reciprocal), which the root compute writes from the
+current state. Every substep solves the residual equation
+
+!equation
+R(\hat u) = \Delta t \left(L \hat u + \hat N\right) + \hat u^n - \hat u = 0
+
+with the secant method, independently at every wavenumber. The second point the secant method
+needs comes from a semi-implicit Euler step of length
+[!param](/TensorSolver/SecantSolver/dt_epsilon),
+$\hat u = (\hat u^n + \epsilon \hat N) / (1 - \epsilon L)$. Each iteration then runs the root
+compute and moves $\hat u$ by
+[!param](/TensorSolver/SecantSolver/damping) times the secant step
+$-R\, \Delta \hat u / \Delta R$, which is zero where $\Delta R = 0$.
+
+The iteration stops when, for every variable, $\lVert R \rVert$ is below the
+[!param](/TensorSolver/SecantSolver/absolute_tolerance) or below the
+[!param](/TensorSolver/SecantSolver/relative_tolerance) times its value at the start of the
+substep. After [!param](/TensorSolver/SecantSolver/max_iterations) without convergence, or when the
+residual becomes NaN, the solver resets the variables to their values at the start of the substep
+and reports the step as not converged. The [TensorSolveIterationAdaptiveDT.md] time stepper then
+retries it with a smaller time step (any other time stepper accepts it), and it also adapts the
+time step to the iteration count.
+
+Several variables are solved one by one, each with its own secant step, which ignores how they
+couple; the solver warns about it. [BroydenSolver.md] solves coupled variables together.
 
 ## Example Input File Syntax
 
-!listing test/tests/tensor_compute/rotating_grain_secant.i block=TensorSolver
+!listing test/tests/tensor_compute/rotating_grain_secant.i block=TensorSolver Executioner
 
 !syntax parameters /TensorSolver/SecantSolver
 

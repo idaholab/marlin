@@ -33,7 +33,7 @@ LaplacianOperatorTempl<discretization>::validParams()
     case Discretization::ISOTROPIC:
       IsotropicDiscretization::addParams(params);
       params.addClassDescription(
-          "Computes factor * Laplacian(input) with the isotropic stencil of the [Lattice].");
+          "Computes factor * Laplacian(input) with the isotropic stencil of the `[Lattice]`.");
       break;
     case Discretization::SPECTRAL:
       params.addClassDescription("Computes factor * Laplacian(input) as -k^2 in Fourier space.");
