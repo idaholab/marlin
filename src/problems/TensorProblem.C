@@ -581,6 +581,29 @@ TensorProblem::advanceBufferStates(const std::set<std::string> & buffers)
 }
 
 void
+TensorProblem::saveBufferStates(const std::set<std::string> & buffers)
+{
+  for (const auto & name : buffers)
+    getBufferBase(name).saveState();
+  _saved_t_total = _t_total;
+}
+
+void
+TensorProblem::restoreBufferStates(const std::set<std::string> & buffers)
+{
+  for (const auto & name : buffers)
+    getBufferBase(name).restoreState();
+  _t_total = _saved_t_total;
+}
+
+void
+TensorProblem::clearSavedBufferStates(const std::set<std::string> & buffers)
+{
+  for (const auto & name : buffers)
+    getBufferBase(name).clearSavedState();
+}
+
+void
 TensorProblem::updateLocalTensorShape()
 {
   const auto & owned = _domain.getLocalGridSize();

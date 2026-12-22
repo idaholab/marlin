@@ -151,7 +151,7 @@ SecantSolver::substep()
       {
         all_converged = false;
         _iterations = _max_iterations;
-        _console << "NaN detected, aborting solve.\n";
+        _console << "NaN detected, aborting solve." << std::endl;
         break;
       }
 
@@ -171,12 +171,14 @@ SecantSolver::substep()
 
   if (!all_converged)
   {
-    _console << "Solve not converged.\n";
+    _console << "Solve not converged." << std::endl;
 
-    // restore old solution (TODO: fix time, etc)
+    // restore the solution at the start of the substep, and fail the step: MOOSE retries it with
+    // a smaller dt
     for (const auto i : make_range(n))
       _variables[i]._buffer = _domain.ifft(u_old[i]);
 
     _is_converged = false;
+    failStep();
   }
 }

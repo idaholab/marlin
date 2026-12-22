@@ -83,6 +83,15 @@ public:
   /// (TensorSolver::ownedBuffers()), leaving those of the other solvers alone
   void advanceBufferStates(const std::set<std::string> & buffers);
 
+  /// keep the state and history of the given buffers, and the substep count, which
+  /// restoreBufferStates() returns to: MOOSE retries a failed time step from where it started, but
+  /// restores no buffer itself
+  void saveBufferStates(const std::set<std::string> & buffers);
+  /// return the given buffers, and the substep count, to what saveBufferStates() kept
+  void restoreBufferStates(const std::set<std::string> & buffers);
+  /// drop the copies saveBufferStates() kept
+  void clearSavedBufferStates(const std::set<std::string> & buffers);
+
   // recompute quantities on grid size change
   virtual void gridChanged();
 
@@ -399,6 +408,8 @@ protected:
 
   /// see getTotalSteps()
   int _t_total = 0;
+  /// the substep count saveBufferStates() kept
+  int _saved_t_total = 0;
 
 private:
   std::list<InputParameters> _buffer_params;

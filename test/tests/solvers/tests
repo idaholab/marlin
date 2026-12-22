@@ -304,4 +304,103 @@
       detail = 'the step h = 0.05.'
     []
   []
+  [adams_bashforth_moulton_coupled_order_5]
+    requirement = 'The coupled Adams-Bashforth-Moulton solver shall integrate with the fifth-order Adams-Bashforth predictor to fifth order in time, as the uncoupled solver does, at'
+    issues = '#200'
+    design = 'AdamsBashforthMoultonCoupled.md'
+    # ab_order.i with the coupled solver gives the uncoupled solver's results (the golds are copies
+    # of ab5_order_H*.csv); the first weight 190/720 gave error / h^5 = 1.9e5
+    [H]
+      type = CSVDiff
+      input = ab_order.i
+      csvdiff = ab5_order_H_coupled.csv
+      cli_args = 'h=0.1 steps=10 TensorSolver/type=AdamsBashforthMoultonCoupled Outputs/file_base=ab5_order_H_coupled'
+      compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
+      detail = 'the step h = 0.1,'
+    []
+    [H_half]
+      type = CSVDiff
+      input = ab_order.i
+      csvdiff = ab5_order_H_half_coupled.csv
+      cli_args = 'h=0.05 steps=20 TensorSolver/type=AdamsBashforthMoultonCoupled Outputs/file_base=ab5_order_H_half_coupled'
+      compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
+      detail = 'the step h = 0.05, and'
+    []
+    [substeps]
+      # error / h^5 is 5.3 with two substeps of h / 2 (as for the uncoupled solver); advancing the
+      # substep time twice gave 2.4e5, above the Terminator's bound of 300
+      type = RunApp
+      input = ab_order.i
+      cli_args = 'h=0.1 steps=10 TensorSolver/type=AdamsBashforthMoultonCoupled TensorSolver/substeps=2 Outputs/file_base=ab5_order_substeps_coupled'
+      compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
+      detail = 'two substeps per time step, evaluating the nonlinear terms at the substep times.'
+    []
+  []
+  [adams_bashforth_moulton_coupled_exact]
+    type = RunApp
+    input = coupled_phase.i
+    requirement = 'The coupled Adams-Bashforth-Moulton solver shall reproduce the exact discrete solution of a one-way cross-diffusion of a Fourier mode with a nonzero phase, keeping the imaginary part of the mode and the orientation of the coupling matrix.'
+    issues = '#200'
+    design = 'AdamsBashforthMoultonCoupled.md'
+    compute_devices = 'cpu'
+    max_parallel = 1 # 1D: no slab decomposition
+  []
+  [secant_retry]
+    requirement = 'The system shall retry a time step whose secant solve fails after an earlier substep of the step moved the solution, from the state the step started from, with'
+    issues = '#200'
+    design = 'SecantSolver.md'
+    # secant_retry.i: the golds are the runs on the accepted times, which the retried runs reproduce
+    # to all printed digits but the last (the dt differ in the last bit)
+    [constant_dt]
+      type = CSVDiff
+      input = secant_retry.i
+      cli_args = 'Outputs/file_base=secant_retry'
+      csvdiff = secant_retry.csv
+      expect_out = 'Solve not converged.*Time Step 2, time = 0.078'
+      compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
+      detail = 'a constant time stepper, which cuts dt on the failed step, the same as'
+    []
+    [constant_dt_reference]
+      type = CSVDiff
+      input = secant_retry.i
+      cli_args = "Executioner/TimeStepper/type=TimeSequenceStepper "
+                 "Executioner/TimeStepper/time_sequence='0.06 0.078 0.114' "
+                 "Outputs/file_base=secant_retry"
+      allow_unused = true
+      csvdiff = secant_retry.csv
+      prereq = 'secant_retry/constant_dt'
+      compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
+      detail = 'a run on its accepted times with no failed step, and with'
+    []
+    [adaptive]
+      type = CSVDiff
+      input = secant_retry.i
+      cli_args = 'Executioner/TimeStepper/type=TensorSolveIterationAdaptiveDT '
+                 'Executioner/TimeStepper/min_iterations=0 '
+                 'Executioner/TimeStepper/max_iterations=1000 Outputs/file_base=secant_retry_adaptive'
+      csvdiff = secant_retry_adaptive.csv
+      expect_out = 'Solve not converged.*Time Step 2, time = 0.078'
+      compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
+      detail = 'the iteration adaptive time stepper, the same as'
+    []
+    [adaptive_reference]
+      type = CSVDiff
+      input = secant_retry.i
+      cli_args = "Executioner/TimeStepper/type=TimeSequenceStepper "
+                 "Executioner/TimeStepper/time_sequence='0.06 0.078 0.096' "
+                 "Outputs/file_base=secant_retry_adaptive"
+      allow_unused = true
+      csvdiff = secant_retry_adaptive.csv
+      prereq = 'secant_retry/adaptive'
+      compute_devices = 'cpu'
+      max_parallel = 1 # 1D: no slab decomposition
+      detail = 'a run on its accepted times with no failed step.'
+    []
+  []
 []

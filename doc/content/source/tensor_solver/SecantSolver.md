@@ -30,9 +30,10 @@ The iteration stops when, for every variable, $\lVert R \rVert$ is below the
 [!param](/TensorSolver/SecantSolver/relative_tolerance) times its value at the start of the
 substep. After [!param](/TensorSolver/SecantSolver/max_iterations) without convergence, or when the
 residual becomes NaN, the solver resets the variables to their values at the start of the substep
-and reports the step as not converged. The [TensorSolveIterationAdaptiveDT.md] time stepper then
-retries it with a smaller time step (any other time stepper accepts it), and it also adapts the
-time step to the iteration count.
+and fails the time step, which ends its substeps. The time stepper retries the step with a smaller
+time step from the state the step started from, also after earlier substeps of the step moved the
+variables (`test/tests/solvers/secant_retry.i`). The [TensorSolveIterationAdaptiveDT.md] time
+stepper also adapts the time step to the iteration count.
 
 Several variables are solved one by one, each with its own secant step, which ignores how they
 couple; the solver warns about it. [BroydenSolver.md] solves coupled variables together.

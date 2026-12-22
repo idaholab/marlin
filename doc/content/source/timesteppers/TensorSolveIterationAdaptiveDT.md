@@ -20,7 +20,7 @@ an accepted step, the next one is the last time step
   more than [!param](/Executioner/TimeStepper/TensorSolveIterationAdaptiveDT/max_iterations),
 - unchanged otherwise.
 
-Both iteration bounds have to be set. When the solver does not converge, the step is retried with
+When the solver does not converge, the step is retried with
 the time step times `cutback_factor_at_failure`, and the step after a retry does not grow. A
 failure at `dtmin` is an error. The time step is limited by `dtmin` and `dtmax`, and, from the
 second step on, by the smallest value of the

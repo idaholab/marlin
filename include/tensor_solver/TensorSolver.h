@@ -53,6 +53,10 @@ protected:
   /// perform the actual solver substep
   virtual void substep() = 0;
 
+  /// fail the time step from substep(): ends the substep loop, and MOOSE retries the step with a
+  /// smaller dt (from the state it started from, see computeBuffer())
+  void failStep();
+
   /**
    * Whether every buffer's history moves before each substep (the first substep of a time step
    * included), so a substep reads the previous substep's state as its old state. Otherwise the

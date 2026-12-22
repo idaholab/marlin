@@ -42,6 +42,9 @@ public:
    */
   Status check(unsigned int substep);
 
+  /// whether a buffer is monitored (only then can check() report DIVERGED)
+  bool active() const { return _buffer; }
+
 private:
   /// the relative L1 change since the previous check (1 on the first check)
   void computeChange();

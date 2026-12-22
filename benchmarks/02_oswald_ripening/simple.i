@@ -56,23 +56,23 @@
     [n1]
       type = ConstantTensor
       buffer = n1
-      real = 1
+      values = 1
     []
     [n2]
       type = ConstantTensor
       buffer = n2
-      real = 1
+      values = 1
     []
     [n3]
       type = ConstantTensor
       buffer = n3
-      real = 1
+      values = 1
     []
 
     [mu_n1]
       type = ConstantTensor
       buffer = mu_n1
-      real = 1
+      values = 1
     []
   []
 
@@ -129,10 +129,8 @@
   type = BroydenSolver
   substeps = 1
   max_iterations = 10
-  damping = 0.5
   buffer = 'n1 n2 n3'
-  tolerance = 1e-5
-  dt_epsilon = 1e-5
+  relative_tolerance = 1e-5
   reciprocal_buffer = 'n1_bar n2_bar n3_bar'
   linear_reciprocal = 'Lbar   Lbar   Lbar'
   nonlinear_reciprocal = 'mu_n1_bar mu_n2_bar mu_n3_bar'

@@ -8,6 +8,7 @@
 
 #include "TensorSolver.h"
 #include "TensorProblem.h"
+#include "IterativeTensorSolverInterface.h"
 #include "MarlinTypes.h"
 
 #include "Executioner.h"
@@ -116,6 +117,16 @@ TensorSolver::computeBuffer()
   _sub_dt = _dt / _substeps;
   _failed = false;
 
+  // MOOSE retries a failed time step from the buffers as the failure left them. A solver that can
+  // fail the step after its earlier substeps moved its buffers and their history keeps a copy of
+  // them to return to. Lattice Boltzmann keeps none: its substeps do not depend on dt, so a retry
+  // repeats the failure, and its populations are large.
+  const bool can_fail =
+      dynamic_cast<const IterativeTensorSolverInterface *>(this) || _steady_state.active();
+  const bool keep_state = can_fail && _substeps > 1 && !advancesStateEverySubstep();
+  if (keep_state)
+    _tensor_problem.saveBufferStates(_owned_buffers);
+
   for (_substep = 0; _substep < _substeps; _substep++)
   {
     if (advancesStateEverySubstep())
@@ -128,14 +139,13 @@ TensorSolver::computeBuffer()
     // perform the actual sub timestep
     substep();
     if (_failed)
-      return;
+      break;
 
     const auto status = _steady_state.check(_substep);
     if (status == SteadyStateMonitor::Status::DIVERGED)
     {
-      _tensor_problem.getMooseApp().getExecutioner()->fixedPointSolve().failStep();
-      _failed = true;
-      return;
+      failStep();
+      break;
     }
 
     _tensor_problem.countSubstep();
@@ -144,7 +154,7 @@ TensorSolver::computeBuffer()
     _sub_time += _sub_dt;
 
     if (status == SteadyStateMonitor::Status::STEADY)
-      return;
+      break;
 
     // we skip the advance on the last substep because MOOSE advances every buffer at the time
     // step boundary; like that one, it moves no history in the first time step, which holds only
@@ -152,4 +162,19 @@ TensorSolver::computeBuffer()
     if (!advancesStateEverySubstep() && _substep < _substeps - 1 && _tensor_problem.timeStep() > 1)
       _tensor_problem.advanceBufferStates(_owned_buffers);
   }
+
+  if (keep_state)
+  {
+    if (_failed)
+      _tensor_problem.restoreBufferStates(_owned_buffers);
+    else
+      _tensor_problem.clearSavedBufferStates(_owned_buffers);
+  }
+}
+
+void
+TensorSolver::failStep()
+{
+  _tensor_problem.getMooseApp().getExecutioner()->fixedPointSolve().failStep();
+  _failed = true;
 }

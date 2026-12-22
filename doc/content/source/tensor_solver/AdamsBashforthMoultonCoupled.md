@@ -34,7 +34,10 @@ Adams-Moulton weights of the
 [AdamsBashforthMoulton.md], the order drops while there is not yet enough history of
 $\hat N$, and to first order in the first substeps of a time step whose length changed.
 
-The first variable needs a linear operator.
+A variable without a linear operator (`0` in
+[!param](/TensorSolver/AdamsBashforthMoultonCoupled/linear_reciprocal)) has $L_{ii} = 0$. A real
+$L$ is solved for the real and imaginary parts of the right-hand side as two real right-hand
+sides, a complex one in complex arithmetic.
 
 ## Example Input File Syntax
 

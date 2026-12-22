@@ -34,6 +34,13 @@ public:
   /// clear old states
   virtual void clearStates() = 0;
 
+  /// keep a copy of the current state and its history, which restoreState() returns to
+  virtual void saveState() = 0;
+  /// return to the state and history saveState() kept (a failed time step is retried from it)
+  virtual void restoreState() = 0;
+  /// drop the copy saveState() kept
+  virtual void clearSavedState() = 0;
+
   /// create a contiguous CPU copy of the current tensor (owned cells)
   virtual void makeCPUCopy() = 0;
 

@@ -91,11 +91,11 @@ AdamsBashforthMoultonCoupled::substep()
 
   // Adams–Bashforth coefficients (zero-padded)
   constexpr std::array<std::array<double, max_order>, max_order> beta = {{
-      {1.0, 0.0, 0.0, 0.0, 0.0},                                                        // AB1
-      {3.0 / 2.0, -1.0 / 2.0, 0.0, 0.0, 0.0},                                           // AB2
-      {23.0 / 12.0, -16.0 / 12.0, 5.0 / 12.0, 0.0, 0.0},                                // AB3
-      {55.0 / 24.0, -59.0 / 24.0, 37.0 / 24.0, -9.0 / 24.0, 0.0},                       // AB4
-      {190.0 / 720.0, -2774.0 / 720.0, 2616.0 / 720.0, -1274.0 / 720.0, 251.0 / 720.0}, // AB5
+      {1.0, 0.0, 0.0, 0.0, 0.0},                                                         // AB1
+      {3.0 / 2.0, -1.0 / 2.0, 0.0, 0.0, 0.0},                                            // AB2
+      {23.0 / 12.0, -16.0 / 12.0, 5.0 / 12.0, 0.0, 0.0},                                 // AB3
+      {55.0 / 24.0, -59.0 / 24.0, 37.0 / 24.0, -9.0 / 24.0, 0.0},                        // AB4
+      {1901.0 / 720.0, -2774.0 / 720.0, 2616.0 / 720.0, -1274.0 / 720.0, 251.0 / 720.0}, // AB5
   }};
 
   // Adams–Moulton coefficients (zero-padded)
@@ -113,18 +113,61 @@ AdamsBashforthMoultonCoupled::substep()
   if (N == 0)
     return;
 
-  // basic shape/dtype/device helpers from the first variable
-  if (_variables[0]._linear_reciprocal == nullptr)
-    mooseError("First variable must have a linear operator.");
-  const auto & base_ubar = *_variables[0]._linear_reciprocal;
-  const auto base_opts = base_ubar.options();
-  const auto base_dtype = base_ubar.scalar_type();
+  // the entries of L, row i and column j at i * N + j (nullptr: zero)
+  std::vector<const torch::Tensor *> L(N * N, nullptr);
+  for (const auto i : make_range(N))
+    L[i * N + i] = _variables[i]._linear_reciprocal;
+  for (const auto k : index_range(_L_offdiag_buffer))
+  {
+    const auto & [i, j] = _L_offdiag_indices[k];
+    L[i * N + j] = _L_offdiag_buffer[k];
+    if (_assume_symmetric && i != j && !L[j * N + i])
+      L[j * N + i] = _L_offdiag_buffer[k];
+  }
 
-  // Pre-construct a zeros tensor for missing L entries
-  const auto zeros_like_grid = torch::zeros_like(base_ubar);
+  // a real L (e.g. diffusion) is solved for the real and imaginary parts of the right-hand side as
+  // two real right-hand sides, a complex one in the complex dtype of the reciprocal buffers
+  const auto & ubar0 = _variables[0]._reciprocal_buffer;
+  bool complex_L = false;
+  for (const auto * entry : L)
+    complex_L = complex_L || (entry && entry->is_complex());
+  const auto dtype = complex_L ? ubar0.scalar_type() : c10::toRealValueType(ubar0.scalar_type());
+  const auto zero = torch::zeros(ubar0.sizes(), ubar0.options().dtype(dtype));
 
-  // Predictor: build rhs per variable (ABm)
-  std::vector<torch::Tensor> rhs_list(N);
+  // A = I - dt L as [grid..., N, N] (re-assembled for the corrector, as L may depend on the state
+  // or the time)
+  auto assembleSystem = [&]()
+  {
+    std::vector<torch::Tensor> rows;
+    rows.reserve(N);
+    for (const auto i : make_range(N))
+    {
+      std::vector<torch::Tensor> cols;
+      cols.reserve(N);
+      for (const auto j : make_range(N))
+        cols.push_back(L[i * N + j] ? L[i * N + j]->to(dtype) : zero);
+      // [grid..., N]: the columns of row i
+      rows.push_back(torch::stack(cols, -1));
+    }
+    // [grid..., N, N]: the rows along the second to last axis
+    return torch::eye(N, zero.options()) - _sub_dt * torch::stack(rows, -2);
+  };
+
+  // solve A ubar = rhs at every wavenumber (one batched solve) and update the real-space variables
+  auto solve = [&](const torch::Tensor & A, const std::vector<torch::Tensor> & rhs)
+  {
+    // [grid..., N]
+    const auto b = torch::stack(rhs, -1);
+    const auto x = complex_L ? at::linalg_solve(A, b, true)
+                             : torch::view_as_complex(
+                                   at::linalg_solve(A, torch::view_as_real(b), true).contiguous());
+    const auto ubar = torch::unbind(x, -1);
+    for (const auto i : make_range(N))
+      _variables[i]._buffer = _domain.ifft(ubar[i]);
+  };
+
+  // Predictor: the Adams-Bashforth right-hand side per variable
+  std::vector<torch::Tensor> rhs(N);
   for (const auto i : make_range(N))
   {
     const auto & reciprocal_buffer = _variables[i]._reciprocal_buffer;
@@ -135,141 +178,58 @@ AdamsBashforthMoultonCoupled::substep()
     const auto order =
         std::min(_substep < _predictor_order && dt_changed ? 0 : n_old, _predictor_order);
 
-    auto rhs = reciprocal_buffer + (_sub_dt * beta[order][0]) * nonlinear_reciprocal;
+    rhs[i] = reciprocal_buffer + (_sub_dt * beta[order][0]) * nonlinear_reciprocal;
     for (const auto j : make_range(order))
-      rhs += (_sub_dt * beta[order][j + 1]) * old_nonlinear_reciprocal[j];
-
-    rhs_list[i] = rhs;
+      rhs[i] += (_sub_dt * beta[order][j + 1]) * old_nonlinear_reciprocal[j];
   }
-
-  // Assemble L as dense [grid..., N, N] by stacking rows
-  // map off-diagonal entries into a table of pointers for quick access
-  std::vector<const torch::Tensor *> Lptr(N * N, &zeros_like_grid);
-
-  // diagonal from linear_reciprocal (may be null meaning zero)
-  for (const auto i : make_range(N))
-    Lptr[i * N + i] = _variables[i]._linear_reciprocal; // may remain null
-
-  // off-diagonals
-  for (const auto k : index_range(_L_offdiag_buffer))
-  {
-    const auto & [i, j] = _L_offdiag_indices[k];
-    Lptr[i * N + j] = _L_offdiag_buffer[k];
-    if (_assume_symmetric && i != j && Lptr[j * N + i] == &zeros_like_grid)
-      Lptr[j * N + i] = _L_offdiag_buffer[k];
-  }
-
-  using torch::stack;
-  std::vector<torch::Tensor> rows;
-  rows.reserve(N);
-  for (const auto i : make_range(N))
-  {
-    std::vector<torch::Tensor> cols;
-    cols.reserve(N);
-    for (const auto j : make_range(N))
-      cols.push_back(*Lptr[i * N + j]);
-    // [grid..., N]
-    rows.push_back(stack(cols, -1));
-  }
-
-  // L [grid..., N, N]
-  auto L = stack(rows, -1);
-  // A = I - dt * L (cast to match rhs dtype)
-  auto I = torch::eye(N, base_opts);
-  auto A = I - _sub_dt * L.to(base_dtype);
-  // rhs [grid..., N]
-  auto b = stack(rhs_list, -1).to(base_dtype);
-
-  // Solve A * ubar = b (batched over grid points)
-  // Broadcast I to grid dims is automatic in linalg_solve since A has those dims
-  const auto ubar_all = at::linalg_solve(A, b, true);
-
-  // Update physical-space variables via inverse FFT
-  auto ubar_solutions = torch::unbind(ubar_all, -1);
-  for (const auto i : make_range(N))
-    _variables[i]._buffer = _domain.ifft(ubar_solutions[i]);
-
-  // advance time
-  _sub_time += _sub_dt;
+  solve(assembleSystem(), rhs);
 
   // Corrector (optional)
-  if (_corrector_steps)
+  if (!_corrector_steps)
+    return;
+
+  // the corrector evaluates the nonlinear terms at the new time
+  _sub_time += _sub_dt;
+
+  // ubar and the nonlinear terms at t_n
+  std::vector<torch::Tensor> ubar_n(N);
+  std::vector<torch::Tensor> N_n(N);
+  for (const auto i : make_range(N))
   {
-    // snapshot ubar at t_n
-    std::vector<torch::Tensor> ubar_n(N);
-    for (const auto i : make_range(N))
-      ubar_n[i] = _variables[i]._reciprocal_buffer;
-
-    // N at time n (from AB predictor call above)
-    std::vector<torch::Tensor> N_n(N);
-    if (_corrector_order > 0)
-      for (const auto i : make_range(N))
-        N_n[i] = _variables[i]._nonlinear_reciprocal;
-
-    for (std::size_t j_corr = 0; j_corr < _corrector_steps; ++j_corr)
-    {
-      // recompute nonlinearity with current predicted values
-      _tensor_problem.runCompute(*_compute);
-      forwardBuffers();
-
-      // Build corrector RHS
-      std::vector<torch::Tensor> rhs_corr(N);
-      for (const auto i : make_range(N))
-      {
-        const auto & nonlinear_pred = _variables[i]._nonlinear_reciprocal;
-        const auto & old_nonlinear = _variables[i]._old_nonlinear_reciprocal;
-        const auto n_old = old_nonlinear.size();
-
-        const auto order =
-            std::min(_substep < _corrector_order && dt_changed ? 1 : n_old + 1, _corrector_order);
-        if (order == 0)
-        {
-          rhs_corr[i] = ubar_n[i];
-          continue;
-        }
-
-        auto rhs = ubar_n[i] + (_sub_dt * alpha[order][0]) * nonlinear_pred;
-        if (order > 0)
-        {
-          rhs += (_sub_dt * alpha[order][1]) * N_n[i];
-          for (const auto jj : make_range(order - 1))
-            rhs += (_sub_dt * alpha[order][jj + 2]) * old_nonlinear[jj];
-        }
-        rhs_corr[i] = rhs;
-      }
-
-      // Re-assemble L (allowing time dependence)
-      std::vector<const torch::Tensor *> Lptr_c(N * N, &zeros_like_grid);
-      for (const auto i : make_range(N))
-        Lptr_c[i * N + i] = _variables[i]._linear_reciprocal;
-      for (const auto k : index_range(_L_offdiag_names))
-      {
-        const auto & [i, j] = _L_offdiag_indices[k];
-        Lptr_c[i * N + j] = _L_offdiag_buffer[k];
-        if (_assume_symmetric && i != j && Lptr_c[j * N + i] == &zeros_like_grid)
-          Lptr_c[j * N + i] = _L_offdiag_buffer[k];
-      }
-
-      std::vector<torch::Tensor> rows_c;
-      rows_c.reserve(N);
-      for (const auto i : make_range(N))
-      {
-        std::vector<torch::Tensor> cols;
-        cols.reserve(N);
-        for (const auto j : make_range(N))
-          cols.push_back(*Lptr_c[i * N + j]);
-        rows_c.push_back(stack(cols, -1));
-      }
-
-      auto Lc = stack(rows_c, -1);
-      auto Ic = torch::eye(N, base_opts);
-      auto Ac = Ic - _sub_dt * Lc.to(base_dtype);
-      auto bc = stack(rhs_corr, -1).to(base_dtype);
-
-      const auto ubar_all_corr = at::linalg_solve(Ac, bc, true);
-      auto ubar_corr_list = torch::unbind(ubar_all_corr, -1);
-      for (const auto i : make_range(N))
-        _variables[i]._buffer = _domain.ifft(ubar_corr_list[i]);
-    }
+    ubar_n[i] = _variables[i]._reciprocal_buffer;
+    N_n[i] = _variables[i]._nonlinear_reciprocal;
   }
+
+  for (std::size_t j_corr = 0; j_corr < _corrector_steps; ++j_corr)
+  {
+    // recompute the nonlinearity with the predicted values
+    _tensor_problem.runCompute(*_compute);
+    forwardBuffers();
+
+    // Adams-Moulton right-hand side; for the first order corrector (order 0) the predictor stands,
+    // as in AdamsBashforthMoulton
+    bool correct = false;
+    for (const auto i : make_range(N))
+    {
+      const auto & nonlinear_pred = _variables[i]._nonlinear_reciprocal;
+      const auto & old_nonlinear = _variables[i]._old_nonlinear_reciprocal;
+      const auto n_old = old_nonlinear.size();
+
+      const auto order =
+          std::min(_substep < _corrector_order && dt_changed ? 1 : n_old + 1, _corrector_order);
+      if (order == 0)
+        continue;
+      correct = true;
+
+      rhs[i] = ubar_n[i] + (_sub_dt * alpha[order][0]) * nonlinear_pred +
+               (_sub_dt * alpha[order][1]) * N_n[i];
+      for (const auto jj : make_range(order - 1))
+        rhs[i] += (_sub_dt * alpha[order][jj + 2]) * old_nonlinear[jj];
+    }
+    if (correct)
+      solve(assembleSystem(), rhs);
+  }
+
+  // TensorSolver::computeBuffer advances the substep time
+  _sub_time -= _sub_dt;
 }

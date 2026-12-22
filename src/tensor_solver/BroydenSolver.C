@@ -21,11 +21,12 @@ BroydenSolver::validParams()
   params.addParam<unsigned int>("max_iterations", 5, "Maximum number of secant solver iteration.");
   params.addParam<Real>("relative_tolerance", 1e-9, "Convergence tolerance.");
   params.addParam<Real>("absolute_tolerance", 1e-9, "Convergence tolerance.");
-  params.addParam<Real>("damping", 1.0, "Damping factor for the update step.");
   params.addParam<Real>(
-      "initial_jacobian_guess", 1.0, "Factor for the initial inverse jacobian guess.");
+      "damping", 1.0, "Factor on every quasi-Newton step (the secant update uses the step taken).");
   params.addParam<Real>(
-      "dt_epsilon", 1e-4, "Semi-implicit stable timestep to bootstrap secant solve.");
+      "initial_jacobian_guess",
+      0.5,
+      "Factor of the identity that is the initial guess of the inverse Jacobian.");
   params.addParam<bool>("verbose", false, "Show convergence history.");
   return params;
 }
@@ -108,9 +109,12 @@ BroydenSolver::substep()
     // check for convergence
     const auto Rnorm = torch::norm(R).item<double>();
 
-    // NaN check
+    // a NaN residual fails the solve
     if (std::isnan(Rnorm))
-      mooseError("NAN!");
+    {
+      _console << "NaN detected, aborting solve." << std::endl;
+      break;
+    }
 
     // residual divergence check
     if (_iterations > 4 && Rnorm * 10.0 / _iterations > R0norm)
@@ -126,12 +130,12 @@ BroydenSolver::substep()
     else if (_verbose)
       std::cout << _iterations << " |R|=" << Rnorm << std::endl;
 
-    // update step dx
-    const auto sk = -torch::matmul(_M, R.unsqueeze(-1)); // column vector
-    const auto skT = sk.squeeze(-1).unsqueeze(-2);       // row vector
+    // the damped quasi-Newton step s = -damping M R
+    const auto sk = -_damping * torch::matmul(_M, R.unsqueeze(-1)); // column vector
+    const auto skT = sk.squeeze(-1).unsqueeze(-2);                  // row vector
 
     // update u
-    const auto u_out_v = torch::unbind(u + sk.squeeze(-1) * 0.5, -1);
+    const auto u_out_v = torch::unbind(u + sk.squeeze(-1), -1);
     for (const auto i : make_range(n))
     {
       // look at min max here and maybe apply bounds?
@@ -158,6 +162,7 @@ BroydenSolver::substep()
         std::cout << "Matrix update denominator is zero in " << denom_zero << " entries.\n";
     }
 
+    // rank-one update with the step taken, so that M y = s (the secant condition)
     _M = _M + torch::where(torch::abs(denom) > 1e-12,
                            torch::matmul((sk - torch::matmul(_M, yk)), skT) / denom,
                            0.0);
@@ -169,6 +174,12 @@ BroydenSolver::substep()
     R = Rnew;
   }
 
-  std::cerr << "Broyden solve did not converge within the maximum number of iterations.\n";
+  _console << "Broyden solve not converged." << std::endl;
+
+  // restore the solution at the start of the substep, and fail the step: MOOSE retries it with a
+  // smaller dt
+  for (const auto i : make_range(n))
+    _variables[i]._buffer = _domain.ifft(u_old_v[i]);
   _is_converged = false;
+  failStep();
 }
