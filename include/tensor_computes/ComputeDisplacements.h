@@ -27,4 +27,9 @@ public:
 
 protected:
   const torch::Tensor & _deformation_gradient_tensor;
+
+  /// discrete gradient wave vector divided by its square (complex dtype), zero for excluded modes
+  torch::Tensor _q_over_q2;
+  /// -i * exp(-i k.h/2): integration factor including the shift from cell centers to nodes
+  torch::Tensor _factor;
 };

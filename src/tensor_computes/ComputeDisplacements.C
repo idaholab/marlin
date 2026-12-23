@@ -10,7 +10,7 @@
 #include "MooseError.h"
 #include "DomainAction.h"
 #include "MarlinUtils.h"
-#include <ATen/core/TensorBody.h>
+#include "GradientOperator.h"
 
 registerMooseObject("MarlinApp", ComputeDisplacements);
 
@@ -18,35 +18,26 @@ InputParameters
 ComputeDisplacements::validParams()
 {
   InputParameters params = TensorOperator<>::validParams();
-  params.addClassDescription("Compute updated displacements from the deformation gradient tensor.");
+  params.addClassDescription(
+      "Compute nodal displacements from the cell centered deformation gradient tensor.");
   params.addRequiredParam<TensorInputBufferName>("F", "Deformation gradient tensor.");
+  params.addParam<MooseEnum>(
+      "gradient_operator",
+      GradientOperator::options(),
+      "Discrete gradient the deformation gradient was computed with. Must match the "
+      "`gradient_operator` of the mechanics solve.");
   return params;
 }
 
 ComputeDisplacements::ComputeDisplacements(const InputParameters & parameters)
   : TensorOperator<>(parameters), _deformation_gradient_tensor(getInputBuffer("F"))
 {
-}
-
-void
-saveDebug(const torch::Tensor & debug)
-{
-  // dump Ghat
-  MooseTensor::printTensorInfo("debug", debug);
-
-  std::size_t raw_size = debug.numel();
-  char * raw_ptr = static_cast<char *>(debug.data_ptr());
-
-  if (debug.dtype() == torch::kFloat32)
-    raw_size *= 4;
-  else if (debug.dtype() == torch::kFloat64)
-    raw_size *= 8;
-  else
-    mooseError("Unsupported output type");
-
-  auto file = std::fstream("debug.bin", std::ios::out | std::ios::binary);
-  file.write(raw_ptr, raw_size);
-  file.close();
+  const auto q = GradientOperator::waveVector(_domain, getParam<MooseEnum>("gradient_operator"));
+  const auto q2 = torch::sum(q * q, -1, true);
+  const auto zero = q2 == 0;
+  _q_over_q2 = torch::where(zero, torch::zeros_like(q), q / torch::where(zero, 1.0, q2))
+                   .to(MooseTensor::complexFloatTensorOptions());
+  _factor = (GradientOperator::centerToNodePhase(_domain) * (-_imaginary)).unsqueeze(-1);
 }
 
 void
@@ -56,52 +47,35 @@ ComputeDisplacements::computeBuffer()
   if (!F.defined())
     return;
 
-  // compute strain gradient tensor H
   mooseAssert(
       F.size(-1) == _dim && F.size(-2) == _dim,
       "Value dimensions of the deformation gradient tensor to not match the problem dimension");
 
-  const auto I3 = torch::eye(_dim, F.options());
-
+  // split into the affine part and the periodic fluctuation gradient H = grad u~
   const auto Fbox = _domain.average(F);
-
-  // const auto Hbar = _domain.fft(F - MooseTensor::unsqueeze0(Fbox, _dim));
   const auto Hbar = _domain.fft(F - Fbox);
 
-  const auto q = _domain.getKGrid() * (-_imaginary);
-  const auto Q = _domain.getKSquare();
+  // Integrate the fluctuation, H_ij = D_j u~_i, where D is the discrete gradient that maps nodal
+  // displacements to cell center gradients. Its symbol is i q exp(i k.h/2), so
+  // u~_i = -i exp(-i k.h/2) H_ij q_j / q^2 are the displacements at the cell corners (nodes).
+  auto u = _domain.ifft(_factor * torch::einsum("...ij,...j->...i", {Hbar, _q_over_q2}));
 
-  const auto numer = torch::einsum("...ij,...j->...i", {Hbar, q});
-  const auto denom = Q.unsqueeze(-1);
+  // periodic wrap onto the oversized nodal grid (n+1 nodes per direction)
+  for (const auto d : make_range(_dim))
+    u = torch::cat({u, u.narrow(d, 0, 1)}, d);
 
-  const auto u_periodic_bar = torch::where(denom == 0, 0.0, numer / denom);
-
-  torch::Tensor u_periodic;
-  torch::Tensor u_aff;
-
-  const auto & X = _domain.getXGrid();
-  u_aff = torch::einsum("ij,...j->...i", {Fbox - I3, X});
-  u_periodic = _domain.ifft(u_periodic_bar);
-
-  std::vector<int64_t> shape(_domain.getShape().begin(), _domain.getShape().end());
-  for (auto & n : shape)
-    n++;
-
-  namespace tf = torch::nn::functional;
-  auto interpolate = [&](auto mode)
+  // affine part at the node positions
+  const auto H0 = Fbox - torch::eye(_dim, F.options());
+  const auto & h = _domain.getGridSpacing();
+  for (const auto d : make_range(_dim))
   {
-    _u = tf::interpolate((u_aff + u_periodic).movedim(-1, 0).unsqueeze(1),
-                         tf::InterpolateFuncOptions().size(shape).mode(mode).align_corners(true))
-             .squeeze(1)
-             .movedim(0, -1);
-  };
+    // node coordinates: lower corner of every cell plus the upper corner of the last cell
+    const auto centers = _domain.getAxis(d).reshape({-1});
+    const auto nodes = torch::cat({centers - h(d) / 2.0, centers.narrow(0, -1, 1) + h(d) / 2.0});
+    std::vector<int64_t> shape(_dim + 1, 1);
+    shape[d] = nodes.size(0);
+    u = u + nodes.reshape(shape) * H0.select(-1, d);
+  }
 
-  if (_dim == 3)
-    interpolate(torch::kTrilinear);
-  else if (_dim == 2)
-    interpolate(torch::kBilinear);
-  else if (_dim == 1)
-    interpolate(torch::kLinear);
-  else
-    mooseError("Unsupported problem dimension");
+  _u = u;
 }

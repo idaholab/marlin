@@ -18,50 +18,62 @@ InputParameters
 ComputeVonMisesStress::validParams()
 {
   InputParameters params = TensorOperator<>::validParams();
-  params.addClassDescription("Compute vonMises stress.");
+  params.addClassDescription("Compute the von Mises equivalent of the Cauchy stress.");
   params.addParam<TensorInputBufferName>("stress", "stress", "Stress tensor.");
+  params.addParam<TensorInputBufferName>(
+      "F",
+      "Deformation gradient tensor. If supplied, `stress` is taken to be the first "
+      "Piola-Kirchhoff stress and is converted to the Cauchy stress. Otherwise `stress` is taken "
+      "to be the Cauchy stress.");
+  params.addParam<TensorInputBufferName>(
+      "out_of_plane_stress",
+      "Out-of-plane normal Cauchy stress for 2D problems (e.g. plane strain). Zero (plane "
+      "stress) if not supplied.");
   return params;
 }
 
 ComputeVonMisesStress::ComputeVonMisesStress(const InputParameters & parameters)
-  : TensorOperator<>(parameters), _stress(getInputBuffer("stress"))
+  : TensorOperator<>(parameters),
+    _stress(getInputBuffer("stress")),
+    _F(isParamValid("F") ? &getInputBuffer("F") : nullptr),
+    _szz(isParamValid("out_of_plane_stress") ? &getInputBuffer("out_of_plane_stress") : nullptr)
 {
+  if (_dim != 2 && _dim != 3)
+    mooseError("Unsupported problem dimension ", _dim);
+  if (_szz && _dim != 2)
+    paramError("out_of_plane_stress", "Only applicable to 2D problems.");
 }
 
 void
 ComputeVonMisesStress::computeBuffer()
 {
-  using namespace torch::indexing;
-  if (!_stress.defined())
+  using namespace MooseTensor;
+
+  if (!_stress.defined() || (_F && !_F->defined()))
     return;
 
-  if (_dim == 3)
+  // the stress buffer is a scalar placeholder until the constitutive model has been evaluated
+  if (_stress.dim() < 2 || _stress.size(-1) != _dim || _stress.size(-2) != _dim)
   {
-    auto stress_xx = _stress.index({Ellipsis, 0, 0});
-    auto stress_yy = _stress.index({Ellipsis, 1, 1});
-    auto stress_zz = _stress.index({Ellipsis, 2, 2});
-    auto stress_xy = _stress.index({Ellipsis, 0, 1});
-    auto stress_yz = _stress.index({Ellipsis, 1, 2});
-    auto stress_zx = _stress.index({Ellipsis, 2, 0});
-
-    auto term1 = (stress_xx - stress_yy).pow(2);
-    auto term2 = (stress_yy - stress_zz).pow(2);
-    auto term3 = (stress_zz - stress_xx).pow(2);
-    auto term4 = 6 * (stress_xy.pow(2) + stress_yz.pow(2) + stress_zx.pow(2));
-
-    _u = torch::sqrt(0.5 * (term1 + term2 + term3 + term4));
+    _u = torch::zeros_like(_stress);
+    return;
   }
-  else if (_dim == 2)
+
+  // Cauchy stress sigma = P F^T / J, symmetrized against round-off
+  auto sigma = _stress;
+  if (_F)
+    sigma = dot22(_stress, trans2(*_F)) / torch::linalg_det(*_F).unsqueeze(-1).unsqueeze(-1);
+  sigma = 0.5 * (sigma + trans2(sigma));
+
+  // sigma_v^2 = 3/2 s:s with the deviator s, i.e. 3/2 sigma:sigma - 1/2 tr(sigma)^2, where the
+  // out-of-plane normal component is included for 2D problems
+  auto trace = torch::sum(torch::diagonal(sigma, 0, -2, -1), -1);
+  auto norm2 = torch::sum(sigma * sigma, {-2, -1});
+  if (_szz)
   {
-    auto stress_xx = _stress.index({Ellipsis, 0, 0});
-    auto stress_yy = _stress.index({Ellipsis, 1, 1});
-    auto stress_xy = _stress.index({Ellipsis, 0, 1});
-
-    auto term1 = (stress_xx - stress_yy).pow(2);
-    auto term2 = 6 * stress_xy.pow(2);
-
-    _u = torch::sqrt(0.5 * (term1 + term2));
+    trace = trace + *_szz;
+    norm2 = norm2 + *_szz * *_szz;
   }
-  else
-    mooseError("Unsupported problem dimension ", _dim);
+
+  _u = torch::sqrt(torch::clamp_min(1.5 * norm2 - 0.5 * trace * trace, 0.0));
 }
