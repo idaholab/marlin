@@ -169,7 +169,9 @@ FFTMechanics::solveReferencePCG()
   for (unsigned int iiter = 0;; ++iiter)
   {
     if (!std::isfinite(rz))
-      mooseError("Non-finite residual in the mechanics solve.");
+      mooseError("Non-finite residual in the mechanics solve. The constitutive model may have "
+                 "rejected the deformation state (e.g. an inverted cell); try a smaller load "
+                 "increment.");
     const auto rho = std::sqrt(std::max(rz, 0.0) / n_cells);
 
     if (_verbose)
@@ -294,6 +296,10 @@ FFTMechanics::solveProjection()
 
     const auto anorm = global_norm(dF);
     const auto rnorm = anorm / Fn;
+    if (!std::isfinite(anorm))
+      mooseError("Non-finite update in the mechanics solve. The constitutive model may have "
+                 "rejected the deformation state (e.g. an inverted cell); try a smaller load "
+                 "increment or `preconditioner = REFERENCE_MATERIAL`, which backtracks.");
 
     if (_verbose)
       _console << iiter << " |dF|=" << anorm << "\t|dF|/|F|=" << rnorm

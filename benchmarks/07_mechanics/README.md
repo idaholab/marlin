@@ -49,22 +49,22 @@ St. Venant-Kirchhoff phases (`HyperElasticIsotropic`):
 
 | case | previous | `NONE`, `FOURIER` | `REFERENCE_MATERIAL`, `FOURIER` | `REFERENCE_MATERIAL`, `ROTATED` (default) |
 |---|---|---|---|---|
-| contrast 100 | 6 / 343 | 6 / 207 | 5 / 109 | 5 / 96 |
-| contrast 10000 | 7 / 2547 | 7 / 1549 | 5 / 654 | 6 / 169 |
-| contrast 0.01 (soft) | 8 / 1394 | 9 / 1120 | 20 / 1548 | 5 / 122 |
-| contrast 0.001 (soft) | not converged in 30 (5563) | 22 / 3123 | 24 / 3151 | 5 / 186 |
-| contrast 100, n = 64 | 24 / 63103 (16.6 s) | 6 / 218 (0.5 s) | 5 / 109 (0.5 s) | 5 / 92 (0.5 s) |
-| contrast 100, n = 255 | 6 / 355 (2.7 s) | 6 / 209 (1.9 s) | 5 / 112 (1.4 s) | 5 / 97 (1.3 s) |
-| contrast 100, n = 256 | not converged in 30 (81021, 337 s) | 6 / 220 (1.5 s) | 5 / 109 (1.2 s) | 5 / 98 (1.2 s) |
+| contrast 100 | 6 / 338 | 6 / 204 | 5 / 106 | 5 / 95 |
+| contrast 10000 | 7 / 2456 | 7 / 1605 | 5 / 576 | 6 / 177 |
+| contrast 0.01 (soft) | 13 / 1367 | not converged in 30 (1773) | 11 / 620 | 5 / 124 |
+| contrast 0.001 (soft) | not converged in 30 (6163) | not converged in 30 (4276) | 30 / 4793 | 5 / 191 |
+| contrast 100, n = 64 | 27 / 70077 (32.5 s) | 6 / 222 (0.9 s) | 5 / 108 (1.1 s) | 5 / 93 (1.1 s) |
+| contrast 100, n = 255 | 6 / 350 | 6 / 208 | 5 / 110 | 5 / 96 |
+| contrast 100, n = 256 | not converged in 30 (82491, 539 s) | 6 / 222 (2.8 s) | 5 / 111 (2.4 s) | 5 / 97 (2.2 s) |
 
 Neo-Hookean phases (`model=NeoHookeanIsotropic`):
 
 | case | `REFERENCE_MATERIAL`, `FOURIER` | `REFERENCE_MATERIAL`, `ROTATED` (default) |
 |---|---|---|
-| contrast 100 | 5 / 104 | 5 / 81 |
-| contrast 10000 | 5 / 640 | 5 / 102 |
-| contrast 0.01 (soft) | 12 / 536 | 5 / 105 |
-| contrast 0.001 (soft) | not converged in 30 (897) | 5 / 146 |
+| contrast 100 | 5 / 102 | 5 / 87 |
+| contrast 10000 | 9 / 1054 | 5 / 110 |
+| contrast 0.01 (soft) | 11 / 514 | 5 / 104 |
+| contrast 0.001 (soft) | stops after 12 / 525: inverted cell rejected | 5 / 157 |
 
 ## Observations
 
@@ -81,6 +81,10 @@ Neo-Hookean phases (`model=NeoHookeanIsotropic`):
   cells of soft phases through the St. Venant-Kirchhoff instability and Newton needs 10-30
   iterations; with the rotated gradient it needs 5-7 at every contrast tested.
 - The Neo-Hookean model does not remove the need for the rotated gradient: with the Fourier
-  gradient and a soft inclusion of contrast 0.001 Newton still fails to converge in 30 iterations.
+  gradient and a soft inclusion of contrast 0.001 the Newton steps keep producing inverted cells
+  (J <= 0), which the model rejects, and the solve stops with an error.
+- The soft inclusion cases with the Fourier gradient are erratic: iteration counts change a lot
+  with small changes of the discretized geometry, and the projection scheme without the Nyquist
+  modes fails at contrast 0.01 where the previous one converged.
 - The rotated scheme is a different discretization: effective stresses differ from the Fourier
   ones by 2e-3 relative at n = 63 and by 5e-4 at n = 255 (contrast 100 inclusion).

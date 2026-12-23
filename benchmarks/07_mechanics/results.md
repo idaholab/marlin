@@ -1,5 +1,5 @@
 cells: Newton iterations / tangent applications (= FFT pairs) to reach |G P|/|P| < 1e-08
-FAIL: not converged within 30 Newton iterations
+FAIL: not converged within 30 Newton iterations, or stopped at a state rejected by the material model
 
 ### 2D smooth, n=63, 10% shear, stiff phase contrast sweep
 
@@ -43,9 +43,9 @@ FAIL: not converged within 30 Newton iterations
 |---|---|---|---|---|---|
 | contrast 10000 | 7 / 2398 | 6 / 1245 | 10 / 1347 | 10 / 2124 | 7 / 209 |
 | contrast 100 | 5 / 247 | 5 / 157 | 5 / 102 | 4 / 149 | 5 / 87 |
-| contrast 0.01 | 31 / 55826 FAIL | 31 / 60987 FAIL | 10 / 466 | 10 / 550 | 5 / 104 |
-| contrast 0.001 | 31 / 85183 FAIL | 31 / 64018 FAIL | 30 / 1088 FAIL | 30 / 1088 FAIL | 5 / 157 |
-| contrast 0.0001 | 31 / 80134 FAIL | 31 / 81196 FAIL | 30 / 1216 FAIL | 30 / 1216 FAIL | 5 / 170 |
+| contrast 0.01 | 7 / 3709 FAIL | 7 / 3568 FAIL | 10 / 466 | 10 / 550 | 5 / 104 |
+| contrast 0.001 | 3 / 3998 FAIL | 3 / 3887 FAIL | 7 / 329 FAIL | 7 / 329 FAIL | 5 / 157 |
+| contrast 0.0001 | 2 / 3044 FAIL | 2 / 3044 FAIL | 5 / 241 FAIL | 5 / 241 FAIL | 5 / 170 |
 
 ### 2D inclusion, contrast 10, n=63, approaching incompressibility
 

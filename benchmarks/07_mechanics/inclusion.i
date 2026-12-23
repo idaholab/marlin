@@ -29,7 +29,8 @@ model = HyperElasticIsotropic # or NeoHookeanIsotropic
   [Initialize]
     [phase]
       type = ParsedCompute
-      expression = 'if((x-pi+pi/${n})^2+(y-pi+pi/${n})^2 < (pi/2)^2, 1, 0)'
+      # x and y are cell center coordinates
+      expression = 'if((x-pi)^2+(y-pi)^2 < (pi/2)^2, 1, 0)'
       extra_symbols = true
       buffer = phase
     []

@@ -130,6 +130,8 @@ class NeoHookean:
         Fi = torch.linalg.inv(F)
         vol = self.lam * J * (J - 1.0)
         P = r2(self.mu) * F + r2(vol - self.mu) * trans2(Fi)
+        # the energy is undefined for J <= 0: flag inverted cells so that the solver backtracks
+        P = torch.where(r2(J > 0), P, torch.full_like(P, float("nan")))
         K4 = (
             r4(self.mu) * self.I4
             + r4(self.mu - vol) * einsum("...lj,...ik->...ijkl", Fi, Fi)
@@ -166,6 +168,8 @@ def residual_norm(g, P, q):
     """Equilibrium residual |G P| / |P| for the discrete gradient defined by wave vectors q."""
     G = make_green(g, q)
     Pn = torch.linalg.norm(P).item()
+    if not math.isfinite(Pn):  # rejected (e.g. inverted) state
+        return float("nan")
     return (torch.linalg.norm(G(P)).item() / Pn) if Pn > 0 else 0.0
 
 
@@ -393,7 +397,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     on = lambda s: a.suite in (s, "all")
     print("cells: Newton iterations / tangent applications (= FFT pairs) to reach |G P|/|P| <", a.tol)
-    print("FAIL: not converged within 30 Newton iterations")
+    print("FAIL: not converged within 30 Newton iterations, or stopped at a state rejected by the material model")
     if on("contrast"):
         for kind in ("smooth", "inclusion", "random"):
             rows = {f"contrast {c:g}": run_case(a.n, 2, kind, c, res_tol=a.tol) for c in (10, 100, 1000, 1e4)}

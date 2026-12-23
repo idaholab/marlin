@@ -8,6 +8,7 @@
 
 #include "NeoHookeanIsotropic.h"
 #include "MarlinUtils.h"
+#include <limits>
 
 registerMooseObject("MarlinApp", NeoHookeanIsotropic);
 
@@ -60,7 +61,12 @@ NeoHookeanIsotropic::computeBuffer()
 
   // P = mu (F - F^-T) + lambda J (J - 1) F^-T
   const auto vol = lambda * J * (J - 1.0);
-  _u = r2(_tmu) * _tF + r2(vol - _tmu) * trans2(Finv);
+  const auto P = r2(_tmu) * _tF + r2(vol - _tmu) * trans2(Finv);
+
+  // The energy is undefined for J <= 0, but the expression for P stays finite there. Flag
+  // inverted cells with a non-finite stress so that the mechanics solve rejects the state
+  // (and backtracks) instead of converging on the unphysical branch.
+  _u = torch::where(r2(J > 0.0), P, torch::full_like(P, std::numeric_limits<Real>::quiet_NaN()));
 
   // dP_iJ/dF_kL = mu d_ik d_JL + (mu - lambda J (J-1)) Finv_Li Finv_Jk
   //               + lambda J (2J - 1) Finv_Ji Finv_Lk,

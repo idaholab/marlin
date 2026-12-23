@@ -24,8 +24,10 @@ The first Piola-Kirchhoff stress and its tangent are
 + \lambda J(2J-1)\, F^{-1}_{Ji}F^{-1}_{Lk}.
 \end{equation}
 
-The energy grows without bound as $J \to 0$, so cells cannot invert. In 2D the model is plane
-strain.
+The energy grows without bound as $J \to 0$ and is undefined for $J \le 0$. The expression for
+$\mathbf{P}$ stays finite for negative $J$, so cells with $J \le 0$ are assigned a non-finite stress.
+[FFTMechanics](FFTMechanics.md) then halves the Newton step until the state is admissible, and
+stops with an error if it cannot. In 2D the model is plane strain.
 
 ## Overview
 
