@@ -94,5 +94,6 @@
     abs_tol = 1e-6
     compute_devices = 'cpu cuda xpu'
     max_parallel = 1
+    min_slots = 2 # memory heavy
   []
 []
