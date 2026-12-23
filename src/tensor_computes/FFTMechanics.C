@@ -56,9 +56,9 @@ FFTMechanics::validParams()
   params.addParam<MooseEnum>(
       "gradient_operator",
       GradientOperator::options(),
-      "Discrete gradient. FOURIER: spectral derivative (Nyquist modes of even grids are "
-      "excluded). ROTATED: Willot's rotated finite difference scheme, which suppresses ringing at "
-      "sharp/high contrast interfaces.");
+      "Discrete gradient. ROTATED: Willot's rotated finite difference scheme, which suppresses "
+      "ringing at sharp/high contrast interfaces. FOURIER: spectral derivative (Nyquist modes of "
+      "even grids are excluded).");
   params.addParam<unsigned int>(
       "max_backtracks",
       8,

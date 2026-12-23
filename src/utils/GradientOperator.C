@@ -16,7 +16,7 @@ namespace GradientOperator
 MooseEnum
 options()
 {
-  return MooseEnum("FOURIER ROTATED", "FOURIER");
+  return MooseEnum("FOURIER ROTATED", "ROTATED");
 }
 
 namespace

@@ -58,12 +58,12 @@
     max_parallel = 1
     min_slots = 2 # memory heavy
   []
-  [mechanics_2d_rotated]
+  [mechanics_2d_fourier]
     type = XDMFDiff
     input = mech.i
-    xdmfdiff = mech_rotated.xmf
-    cli_args = 'TensorOutputs/active=serial TensorOutputs/serial/file_base=mech_rotated TensorComputes/Solve/root/mech/gradient_operator=ROTATED TensorComputes/Postprocess/displacements/gradient_operator=ROTATED'
-    requirement = 'The system shall be able to solve a heterogeneous 2d mechanics problem and compute nodal displacements using a rotated finite difference gradient operator.'
+    xdmfdiff = mech_fourier.xmf
+    cli_args = 'TensorOutputs/active=serial TensorOutputs/serial/file_base=mech_fourier TensorComputes/Solve/root/mech/gradient_operator=FOURIER TensorComputes/Postprocess/displacements/gradient_operator=FOURIER'
+    requirement = 'The system shall be able to solve a heterogeneous 2d mechanics problem and compute nodal displacements using a spectral gradient operator.'
     rel_tol = 1e-4
     abs_tol = 1e-4
     compute_devices = 'cpu cuda xpu'

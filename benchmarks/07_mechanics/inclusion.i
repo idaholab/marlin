@@ -2,7 +2,7 @@
 #
 # Compare the solver variants with e.g.
 #   marlin-opt -i inclusion.i --compute-device cpu
-#   marlin-opt -i inclusion.i --compute-device cpu gradient_operator=ROTATED
+#   marlin-opt -i inclusion.i --compute-device cpu gradient_operator=FOURIER
 #   marlin-opt -i inclusion.i --compute-device cpu preconditioner=NONE   (projection scheme)
 #   marlin-opt -i inclusion.i --compute-device cpu model=NeoHookeanIsotropic
 # and vary `n` and `contrast` (inclusion/matrix stiffness ratio; < 1 for soft inclusions).
@@ -11,7 +11,7 @@
 n = 63
 contrast = 100
 preconditioner = REFERENCE_MATERIAL
-gradient_operator = FOURIER
+gradient_operator = ROTATED
 nl_rel_tol = 1e-8
 shear = 0.1
 model = HyperElasticIsotropic # or NeoHookeanIsotropic

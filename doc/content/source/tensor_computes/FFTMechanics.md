@@ -77,13 +77,15 @@ update, $|\delta F|$ (`nl_abs_tol`) or $|\delta F|/|F|$ (`nl_rel_tol`).
 Both operators are applied matrix free from the wave vector $q$ of the discrete gradient
 ([!param](/TensorComputes/Solve/FFTMechanics/gradient_operator)):
 
-- `FOURIER` is the spectral derivative. The Nyquist modes of grids with an even number of cells
-  are excluded from the fluctuation space, because the spectral derivative of a real field is not
-  real there.
-- `ROTATED` is the rotated finite difference stencil of Willot, in which nodal displacements at
-  the cell corners are differenced to the cell centers. It removes most of the ringing at sharp
-  interfaces and is strongly recommended for phase contrasts above $\sim 100$ and for soft
-  inclusions or pores. Use the same setting in [ComputeDisplacements](ComputeDisplacements.md).
+- `ROTATED` (default) is the rotated finite difference stencil of Willot, in which nodal
+  displacements at the cell corners are differenced to the cell centers. It removes most of the
+  ringing at sharp interfaces, which makes the Newton iteration robust at high phase contrast and
+  for soft inclusions or pores.
+- `FOURIER` is the spectral derivative. It is more accurate for smooth fields but rings at sharp
+  interfaces. The Nyquist modes of grids with an even number of cells are excluded from the
+  fluctuation space, because the spectral derivative of a real field is not real there.
+
+Use the same setting in [ComputeDisplacements](ComputeDisplacements.md).
 
 See `benchmarks/07_mechanics` for convergence comparisons.
 

@@ -17,7 +17,7 @@ shear applied in one step).
 - `inclusion.i` - the circular inclusion case as a Marlin input. Solver variants are selected on
   the command line, e.g.
 
-      marlin-opt -i inclusion.i --compute-device cpu contrast=1000 gradient_operator=ROTATED
+      marlin-opt -i inclusion.i --compute-device cpu contrast=1000 gradient_operator=FOURIER
 
   `verbose = true` prints the cumulative linear iteration count per Newton iteration. Use
   `--compute-device cpu` (double precision); in single precision (e.g. the `mps` default on Apple
@@ -47,7 +47,7 @@ Nyquist modes excluded and zero initial guesses. Both converge on the norm of th
 
 St. Venant-Kirchhoff phases (`HyperElasticIsotropic`):
 
-| case | previous | `NONE` | `REFERENCE_MATERIAL` (default) | + `ROTATED` |
+| case | previous | `NONE`, `FOURIER` | `REFERENCE_MATERIAL`, `FOURIER` | `REFERENCE_MATERIAL`, `ROTATED` (default) |
 |---|---|---|---|---|
 | contrast 100 | 6 / 343 | 6 / 207 | 5 / 109 | 5 / 96 |
 | contrast 10000 | 7 / 2547 | 7 / 1549 | 5 / 654 | 6 / 169 |
@@ -59,7 +59,7 @@ St. Venant-Kirchhoff phases (`HyperElasticIsotropic`):
 
 Neo-Hookean phases (`model=NeoHookeanIsotropic`):
 
-| case | `REFERENCE_MATERIAL` (default) | + `ROTATED` |
+| case | `REFERENCE_MATERIAL`, `FOURIER` | `REFERENCE_MATERIAL`, `ROTATED` (default) |
 |---|---|---|
 | contrast 100 | 5 / 104 | 5 / 81 |
 | contrast 10000 | 5 / 640 | 5 / 102 |
