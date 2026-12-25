@@ -343,6 +343,14 @@ grain ids seed the tracker. On the initial condition the tracker moves about a
 fifth of the grains to resolve the proximity conflicts the initial coloring
 leaves. Options scale the case (`--grains 5000 --nx 400 --ops 26`).
 
+`--solver explicit_fd` and `--solver implicit_fd` write the same problem for
+the finite difference solvers (`RealSpaceForwardEuler`, and `ImplicitFDSolver`
+with a lagged or, with `--nonlinear`, iterated bulk term), which run in
+`REAL_SPACE` parallel mode with halo exchange instead of distributed FFTs.
+`--time-order 2` selects the second order spectral predictor/corrector or BDF2.
+The explicit scheme is stable up to a solver step of about 0.033 for the
+default model parameters (`--dt 2.5 --substeps 80`).
+
 `polycrystal_3d.py --grains 9600 --nx 512` writes `polycrystal_3d_512.i`
 (9600 grains, 512^3 cells), which needs more than one large GPU: one MPI rank
 per GPU, `Domain/parallel_mode=FFT_SLAB` and `Domain/gpu_aware_mpi=true`.
