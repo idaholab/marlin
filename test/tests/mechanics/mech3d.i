@@ -104,7 +104,7 @@
     execute_on = 'TIMESTEP_END'
   []
   [parallel]
-    # NODE and OVERSIZED_NODAL are not yet available in parallel output
+    # the NODE output mode is not available in parallel output
     type = XDMFTensorOutput
     file_base = mech3d_parallel
     buffer = 'sV F phase'

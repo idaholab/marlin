@@ -11,9 +11,12 @@ results in a value per simulation grid cell (e.g. `N[0] * N[1] * N[2]` entries),
 the cell edge nodes are periodically replicated, resulting in `(N[0]+1) * (N[1]+1) * (N[2]+1)` exported entries.
 
 !alert note title=Parallel limitation
-When running with more than one MPI rank, this output currently supports only `CELL` mode. Each
-rank writes its local data to rank-suffixed files and rank 0 emits the global XDMF collection that
-references those blocks.
+When running with more than one MPI rank, each rank writes its local data to rank-suffixed files
+and rank 0 emits the global XDMF collection that references those blocks. The `CELL` and
+`OVERSIZED_NODAL` modes are supported in parallel, the `NODE` mode is not. An `OVERSIZED_NODAL`
+buffer must hold one more entry than the rank local cell count along each spatial axis (the nodes
+of the local block, including those shared with the neighboring blocks) and is written unmodified
+as node centered data of the block of that rank.
 
 !alert note title=Asynchronous output
 Output is written in a separate thread while the simulation continues. When
