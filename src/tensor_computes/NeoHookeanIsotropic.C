@@ -53,20 +53,24 @@ NeoHookeanIsotropic::computeBuffer()
   // W = mu/2 (I1 - 3 - 2 ln J) + lambda/2 (J - 1)^2 with lambda = K - 2/3 mu. In 2D this is the
   // plane strain restriction (F_zz = 1), for which all in-plane expressions are unchanged.
   const auto lambda = _tK - 2.0 / 3.0 * _tmu;
-  const auto J = torch::linalg_det(_tF);
-  const auto Finv = torch::linalg_inv(_tF);
-
   const auto r2 = [](const torch::Tensor & t) { return t.unsqueeze(-1).unsqueeze(-1); };
   const auto r4 = [&r2](const torch::Tensor & t) { return r2(r2(t)); };
 
+  // The energy is undefined for J <= 0. Those cells are evaluated at the identity (a singular F
+  // would make the batched inverse throw) and flagged with a non-finite stress below.
+  const auto admissible = torch::linalg_det(_tF) > 0.0;
+  const auto F = torch::where(r2(admissible), _tF, torch::eye(_dim, _tF.options()));
+  const auto J = torch::linalg_det(F);
+  const auto Finv = torch::linalg_inv(F);
+
   // P = mu (F - F^-T) + lambda J (J - 1) F^-T
   const auto vol = lambda * J * (J - 1.0);
-  const auto P = r2(_tmu) * _tF + r2(vol - _tmu) * trans2(Finv);
+  const auto P = r2(_tmu) * F + r2(vol - _tmu) * trans2(Finv);
 
-  // The energy is undefined for J <= 0, but the expression for P stays finite there. Flag
-  // inverted cells with a non-finite stress so that the mechanics solve rejects the state
-  // (and backtracks) instead of converging on the unphysical branch.
-  _u = torch::where(r2(J > 0.0), P, torch::full_like(P, std::numeric_limits<Real>::quiet_NaN()));
+  // The expression for P stays finite for J < 0. Flag inverted and collapsed cells with a
+  // non-finite stress so that the mechanics solve rejects the state (and backtracks) instead of
+  // converging on the unphysical branch.
+  _u = torch::where(r2(admissible), P, torch::full_like(P, std::numeric_limits<Real>::quiet_NaN()));
 
   // dP_iJ/dF_kL = mu d_ik d_JL + (mu - lambda J (J-1)) Finv_Li Finv_Jk
   //               + lambda J (2J - 1) Finv_Ji Finv_Lk,

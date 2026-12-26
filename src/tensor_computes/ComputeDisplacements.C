@@ -77,11 +77,15 @@ ComputeDisplacements::ComputeDisplacements(const InputParameters & parameters)
 void
 ComputeDisplacements::check()
 {
-  // integrating F with a gradient operator other than the one it was computed with does not
-  // reproduce F
+  // Integrating F with a gradient operator other than the one it was computed with does not
+  // reproduce F. Only the mechanics solves that update this deformation gradient are compared,
+  // i.e. those that read it as their old state or write it directly.
+  const auto & F_name = getParam<TensorInputBufferName>("F");
   for (const auto & compute : _tensor_problem.getComputes())
-    if (const auto mech = dynamic_cast<const FFTMechanics *>(compute.get()))
-      if (!mech->gradientOperator().compareCurrent(_gradient_operator))
+    if (const auto mech = dynamic_cast<FFTMechanics *>(compute.get()))
+      if ((mech->getParam<TensorInputBufferName>("F") == F_name ||
+           mech->getSuppliedItems().count(F_name)) &&
+          !mech->gradientOperator().compareCurrent(_gradient_operator))
         paramError("gradient_operator",
                    "does not match the gradient operator '",
                    std::string(mech->gradientOperator()),

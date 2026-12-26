@@ -65,15 +65,22 @@ ComputeVonMisesStress::computeBuffer()
     sigma = dot22(_stress, trans2(*_F)) / torch::linalg_det(*_F).unsqueeze(-1).unsqueeze(-1);
   sigma = 0.5 * (sigma + trans2(sigma));
 
-  // sigma_v^2 = 3/2 s:s with the deviator s, i.e. 3/2 sigma:sigma - 1/2 tr(sigma)^2, where the
-  // out-of-plane normal component is included for 2D problems
+  // sigma_v^2 = 3/2 s:s with the deviator s = sigma - p I. The deviator is formed explicitly:
+  // the equivalent 3/2 sigma:sigma - 1/2 tr(sigma)^2 cancels catastrophically for nearly
+  // hydrostatic stress states. In 2D the out-of-plane normal component (zero if not supplied)
+  // enters the mean stress and contributes its own deviatoric part.
   auto trace = torch::sum(torch::diagonal(sigma, 0, -2, -1), -1);
-  auto norm2 = torch::sum(sigma * sigma, {-2, -1});
   if (_szz)
-  {
     trace = trace + *_szz;
-    norm2 = norm2 + *_szz * *_szz;
+  const auto p = trace / 3.0;
+
+  const auto s = sigma - p.unsqueeze(-1).unsqueeze(-1) * torch::eye(_dim, sigma.options());
+  auto s2 = torch::sum(s * s, {-2, -1});
+  if (_dim == 2)
+  {
+    const auto s_zz = _szz ? *_szz - p : -p;
+    s2 = s2 + s_zz * s_zz;
   }
 
-  _u = torch::sqrt(torch::clamp_min(1.5 * norm2 - 0.5 * trace * trace, 0.0));
+  _u = torch::sqrt(1.5 * s2);
 }
