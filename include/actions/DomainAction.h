@@ -50,6 +50,9 @@ public:
   const torch::Tensor & getAxis(std::size_t component) const;
   const torch::Tensor & getReciprocalAxis(std::size_t component) const;
   bool isRealSpaceMode() const { return _parallel_mode == ParallelMode::REAL_SPACE; }
+  /// real space axes along which the domain is split over the MPI ranks. This follows from the
+  /// parallel mode and the partitioning, so all ranks agree (even if a rank owns a full axis).
+  std::array<bool, 3> getDecomposedAxes() const;
   MPI_Datatype getMPIType(torch::ScalarType scalar) const { return mpiTypeFromScalar(scalar); }
   const std::array<unsigned int, 3> & getRealSpacePartitions() const
   {
