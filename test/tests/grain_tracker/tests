@@ -1,0 +1,361 @@
+[Tests]
+  issues = '#169'
+  design = grain_remap.md
+
+  [serial_2d]
+    type = CSVDiff
+    input = grain_tracker.i
+    csvdiff = grain_tracker_out.csv
+    rel_err = 1e-4
+    requirement = 'The system shall detect grains in a multi-order-parameter phase field, '
+                  'remap grains sharing an order parameter within the exclusion distance to '
+                  'free order parameters while conserving the field, and keep the assignment '
+                  'stable in subsequent steps.'
+    max_parallel = 1
+  []
+
+  [serial_3d]
+    type = CSVDiff
+    input = grain_tracker_3d.i
+    csvdiff = grain_tracker_3d_out.csv
+    requirement = 'The system shall track and remap grains in three dimensional phase fields '
+                  'using full (corner) connectivity.'
+    max_parallel = 1
+  []
+
+  [periodic]
+    type = CSVDiff
+    input = grain_tracker_periodic.i
+    csvdiff = grain_tracker_periodic_out.csv
+    requirement = 'The system shall detect grain adjacency across periodic boundaries and '
+                  'remap grains that conflict only through the periodic wrap.'
+    max_parallel = 1
+  []
+
+  [parallel_real_space]
+    type = CSVDiff
+    input = grain_tracker.i
+    csvdiff = grain_tracker_par_out.csv
+    cli_args = "Domain/parallel_mode=REAL_SPACE Domain/periodic_directions='X Y' "
+               "Outputs/file_base=grain_tracker_par_out"
+    requirement = 'The system shall produce identical grain tracking and remapping results in '
+                  'REAL_SPACE parallel mode, stitching grains across rank boundaries with '
+                  'ghost layer communication.'
+    min_parallel = 2
+    max_parallel = 3
+  []
+
+  [parallel_real_space_nonperiodic]
+    type = CSVDiff
+    input = grain_tracker.i
+    # the serial run is not periodic either, so it shares the serial gold
+    csvdiff = grain_tracker_out.csv
+    rel_err = 1e-4
+    cli_args = "Domain/parallel_mode=REAL_SPACE"
+    requirement = 'The system shall track and remap grains in REAL_SPACE parallel mode on a '
+                  'non-periodic domain without requiring boundary conditions on the order '
+                  'parameters, reproducing the serial result.'
+    min_parallel = 2
+    max_parallel = 4
+  []
+
+  [parallel_fft_slab]
+    type = CSVDiff
+    input = grain_tracker.i
+    csvdiff = grain_tracker_slab_out.csv
+    cli_args = "Domain/parallel_mode=FFT_SLAB Domain/periodic_directions='X Y' "
+               "Outputs/file_base=grain_tracker_slab_out"
+    requirement = 'The system shall produce identical grain tracking and remapping results with '
+                  'a parallel FFT slab decomposition, stitching grains across the slab seams.'
+    min_parallel = 2
+    max_parallel = 3
+  []
+
+  [parallel_fft_slab_3d]
+    type = CSVDiff
+    input = grain_tracker_3d.i
+    csvdiff = grain_tracker_3d_slab_out.csv
+    cli_args = "Domain/parallel_mode=FFT_SLAB Domain/periodic_directions='X Y Z' "
+               "Outputs/file_base=grain_tracker_3d_slab_out"
+    requirement = 'The system shall track and remap grains in three dimensions with a parallel '
+                  'FFT slab decomposition.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [parallel_fft_pencil_3d]
+    type = CSVDiff
+    input = grain_tracker_3d.i
+    csvdiff = grain_tracker_3d_pencil_out.csv
+    cli_args = "Domain/parallel_mode=FFT_PENCIL Domain/periodic_directions='X Y Z' "
+               "Outputs/file_base=grain_tracker_3d_pencil_out"
+    requirement = 'The system shall track and remap grains in three dimensions with a parallel '
+                  'FFT pencil decomposition.'
+    min_parallel = 4
+    max_parallel = 4
+  []
+
+  [periodic_fft_slab]
+    type = CSVDiff
+    input = grain_tracker_periodic.i
+    csvdiff = grain_tracker_periodic_slab_out.csv
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_tracker_periodic_slab_out"
+    requirement = 'The system shall detect grain adjacency across periodic boundaries in '
+                  'parallel FFT slab runs, combining the periodic wrap with rank seam '
+                  'stitching.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [dense]
+    type = CSVDiff
+    input = grain_tracker_dense.i
+    csvdiff = grain_tracker_dense_out.csv
+    rel_err = 1e-4
+    requirement = 'The system shall detect grains sharing an order parameter that are separated '
+                  'only by a thin grain of another order parameter in a dense polycrystal '
+                  'without background, and remap one of them together with its diffuse '
+                  'interface tails inside the neighboring grains, leaving the sum of all order '
+                  'parameters unchanged.'
+    max_parallel = 1
+  []
+
+  [dense_real_space]
+    type = CSVDiff
+    input = grain_tracker_dense.i
+    csvdiff = grain_tracker_dense_par_out.csv
+    rel_err = 1e-4
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=grain_tracker_dense_par_out"
+    requirement = 'The system shall remap grains in a dense polycrystal identically in '
+                  'REAL_SPACE parallel mode.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [dense_fft_slab]
+    type = CSVDiff
+    input = grain_tracker_dense.i
+    csvdiff = grain_tracker_dense_slab_out.csv
+    rel_err = 1e-4
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_tracker_dense_slab_out"
+    requirement = 'The system shall remap grains in a dense polycrystal identically in '
+                  'FFT_SLAB parallel mode.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [identity]
+    type = CSVDiff
+    input = grain_tracker_identity.i
+    csvdiff = grain_tracker_identity_out.csv
+    requirement = 'The system shall track grain identities by overlap with the previous grain '
+                  'id field, seed the persistent ids from a user supplied grain id map, keep '
+                  'them through shape changes and remaps, and report absorbed grains.'
+    max_parallel = 1
+  []
+
+  [identity_real_space]
+    type = CSVDiff
+    input = grain_tracker_identity.i
+    csvdiff = grain_tracker_identity_par_out.csv
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=grain_tracker_identity_par_out"
+    requirement = 'The system shall assign the same persistent grain ids in REAL_SPACE parallel '
+                  'mode as in serial, independent of the domain decomposition.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [identity_fft_slab]
+    type = CSVDiff
+    input = grain_tracker_identity.i
+    csvdiff = grain_tracker_identity_slab_out.csv
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_tracker_identity_slab_out"
+    requirement = 'The system shall assign the same persistent grain ids in FFT_SLAB parallel '
+                  'mode as in serial, independent of the domain decomposition.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [properties]
+    type = CSVDiff
+    input = grain_tracker_properties.i
+    csvdiff = 'grain_tracker_properties_out.csv grain_tracker_properties_out_grain_data_0006.csv grain_tracker_properties_out_grain_data_0010.csv'
+    max_parallel = 1
+    requirement = 'The system shall attach properties read from a file or generated from the grain id '
+                  'to persistent grain ids, provide them as per-order-parameter and dominant '
+                  'grain fields that follow the grains through remaps, compute misorientation '
+                  'angles between per-order-parameter orientations, and output a per-grain table.'
+  []
+
+  [properties_real_space]
+    type = CSVDiff
+    input = grain_tracker_properties.i
+    csvdiff = 'grain_tracker_properties_par_out.csv grain_tracker_properties_par_out_grain_data_0006.csv grain_tracker_properties_par_out_grain_data_0010.csv'
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=grain_tracker_properties_par_out"
+    min_parallel = 2
+    max_parallel = 2
+    requirement = 'The system shall produce the same per-grain properties, property fields, and grain '
+                  'table in REAL_SPACE parallel mode as in serial.'
+  []
+
+  [properties_fft_slab]
+    type = CSVDiff
+    input = grain_tracker_properties.i
+    csvdiff = 'grain_tracker_properties_slab_out.csv grain_tracker_properties_slab_out_grain_data_0006.csv grain_tracker_properties_slab_out_grain_data_0010.csv'
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_tracker_properties_slab_out"
+    min_parallel = 2
+    max_parallel = 2
+    requirement = 'The system shall produce the same per-grain properties, property fields, and grain '
+                  'table in FFT_SLAB parallel mode as in serial.'
+  []
+
+  [growth]
+    type = CSVDiff
+    input = grain_tracker_growth.i
+    csvdiff = 'grain_tracker_growth_out.csv grain_tracker_growth_out_grain_data_0012.csv'
+    rel_err = 2e-2
+    requirement = 'The system shall run a grain growth simulation with fewer order parameters '
+                  'than grains, remapping grains between solver steps without conflicts, '
+                  'spurious splits or nucleations, while tracking the identity, volume and '
+                  'orientation of every grain.'
+    max_parallel = 1
+  []
+
+  [growth_fft_slab]
+    type = CSVDiff
+    input = grain_tracker_growth.i
+    csvdiff = 'grain_tracker_growth_slab_out.csv grain_tracker_growth_slab_out_grain_data_0012.csv'
+    rel_err = 2e-2
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_tracker_growth_slab_out"
+    requirement = 'The system shall reproduce the tracked grain growth simulation in FFT_SLAB '
+                  'parallel mode.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  # int64 id stacks must reproduce the results of the default int32 stacks (same
+  # outputs and golds as the tests they follow)
+  [dense_int64]
+    type = CSVDiff
+    input = grain_tracker_dense.i
+    csvdiff = grain_tracker_dense_out.csv
+    rel_err = 1e-4
+    cli_args = "TensorComputes/Postprocess/tracker/id_stack_type=int64"
+    prereq = dense
+    requirement = 'The system shall remap grains in a dense polycrystal identically with '
+                  '64 bit grain id stacks.'
+    max_parallel = 1
+  []
+
+  [properties_int64]
+    type = CSVDiff
+    input = grain_tracker_properties.i
+    csvdiff = 'grain_tracker_properties_out.csv grain_tracker_properties_out_grain_data_0006.csv grain_tracker_properties_out_grain_data_0010.csv'
+    cli_args = "TensorComputes/Postprocess/tracker/id_stack_type=int64"
+    prereq = properties
+    requirement = 'The system shall produce the same grain identities, per-grain properties '
+                  'and property fields with 64 bit grain id stacks.'
+    max_parallel = 1
+  []
+
+  [properties_int64_real_space]
+    type = CSVDiff
+    input = grain_tracker_properties.i
+    csvdiff = 'grain_tracker_properties_par_out.csv grain_tracker_properties_par_out_grain_data_0006.csv grain_tracker_properties_par_out_grain_data_0010.csv'
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=grain_tracker_properties_par_out "
+               "TensorComputes/Postprocess/tracker/id_stack_type=int64"
+    prereq = properties_real_space
+    requirement = 'The system shall produce the same grain identities, per-grain properties '
+                  'and property fields with 64 bit grain id stacks in REAL_SPACE parallel mode.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [growth_int64]
+    type = CSVDiff
+    input = grain_tracker_growth.i
+    csvdiff = 'grain_tracker_growth_out.csv grain_tracker_growth_out_grain_data_0012.csv'
+    rel_err = 2e-2
+    cli_args = "TensorComputes/Postprocess/tracker/id_stack_type=int64"
+    prereq = growth
+    requirement = 'The system shall reproduce the tracked grain growth simulation with 64 bit '
+                  'grain id stacks.'
+    max_parallel = 1
+  []
+
+  [polycrystal_voronoi]
+    type = CSVDiff
+    input = polycrystal_voronoi.i
+    csvdiff = 'polycrystal_voronoi_out.csv polycrystal_voronoi_out_grain_data_0001.csv'
+    requirement = 'The system shall initialize a three dimensional polycrystal as a diffuse '
+                  'periodic Voronoi tessellation on fewer order parameters than grains, with '
+                  'touching grains on different order parameters, the order parameters summing '
+                  'to one, and grain ids that seed the grain tracker.'
+    max_parallel = 1
+  []
+
+  [polycrystal_voronoi_real_space]
+    type = CSVDiff
+    input = polycrystal_voronoi.i
+    csvdiff = 'polycrystal_voronoi_par_out.csv polycrystal_voronoi_par_out_grain_data_0001.csv'
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=polycrystal_voronoi_par_out"
+    requirement = 'The system shall build the same Voronoi polycrystal in REAL_SPACE parallel '
+                  'mode as in serial.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [polycrystal_voronoi_fft_slab]
+    type = CSVDiff
+    input = polycrystal_voronoi.i
+    csvdiff = 'polycrystal_voronoi_slab_out.csv polycrystal_voronoi_slab_out_grain_data_0001.csv'
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=polycrystal_voronoi_slab_out"
+    requirement = 'The system shall build the same Voronoi polycrystal in FFT_SLAB parallel '
+                  'mode as in serial.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [polycrystal_voronoi_too_few_ops]
+    type = RunException
+    input = polycrystal_voronoi.i
+    cli_args = "TensorComputes/Initialize/grains/op_buffers='gr0 gr1 gr2 gr3'"
+    expect_err = 'need at least \d+ order parameters'
+    requirement = 'The system shall report the number of order parameters a Voronoi '
+                  'polycrystal needs if too few are supplied.'
+    max_parallel = 1
+  []
+
+  [output_fields]
+    type = CSVDiff
+    input = grain_output_fields.i
+    csvdiff = 'grain_output_fields_out.csv'
+    requirement = 'The system shall compute the persistent id of the dominant grain and the '
+                  'index of the dominant order parameter as integer fields and the order '
+                  'parameter overlap that marks the grain boundaries, and write them to an XDMF '
+                  'file.'
+    max_parallel = 1
+  []
+
+  [output_fields_real_space]
+    type = CSVDiff
+    input = grain_output_fields.i
+    csvdiff = 'grain_output_fields_par_out.csv'
+    cli_args = "Domain/parallel_mode=REAL_SPACE Outputs/file_base=grain_output_fields_par_out"
+    requirement = 'The system shall compute the same grain output fields in REAL_SPACE parallel '
+                  'mode as in serial.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+
+  [output_fields_fft_slab]
+    type = CSVDiff
+    input = grain_output_fields.i
+    csvdiff = 'grain_output_fields_slab_out.csv'
+    cli_args = "Domain/parallel_mode=FFT_SLAB Outputs/file_base=grain_output_fields_slab_out"
+    requirement = 'The system shall compute the same grain output fields in FFT_SLAB parallel '
+                  'mode as in serial.'
+    min_parallel = 2
+    max_parallel = 2
+  []
+[]

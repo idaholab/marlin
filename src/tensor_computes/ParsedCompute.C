@@ -41,8 +41,15 @@ ParsedCompute::validParams()
       "constant_expressions",
       std::vector<std::string>(),
       "Vector of values for the constants in constant_names (can be an FParser expression)");
-  MooseEnum expandEnum("REAL RECIPROCAL NONE", "NONE");
-  params.addParam<MooseEnum>("expand", expandEnum, "Expand the tensor to full size.");
+  MooseEnum expandEnum("REAL RECIPROCAL");
+  params.addParam<MooseEnum>(
+      "expand",
+      expandEnum,
+      "Space whose cell shape the result is expanded to: the real space grid (REAL) or the "
+      "reciprocal space grid (RECIPROCAL). Only the leading (cell) dimensions are expanded; "
+      "trailing value dimensions are kept. Required without inputs; with inputs it is inferred "
+      "from their cell dimensions if omitted. In REAL_SPACE parallel mode the result always "
+      "has the ghost padded real space shape.");
   params.addParam<bool>("is_integer", false, "Turn the function result into an integer tensor");
   return params;
 }
@@ -50,11 +57,21 @@ ParsedCompute::validParams()
 ParsedCompute::ParsedCompute(const InputParameters & parameters)
   : TensorOperator<>(parameters),
     _extra_symbols(getParam<bool>("extra_symbols")),
-    _expand(getParam<MooseEnum>("expand").getEnum<ExpandEnum>()),
+    _expand(isParamValid("expand") ? getParam<MooseEnum>("expand").getEnum<ExpandEnum>()
+                                   : ExpandEnum::INFER),
     _is_integer(getParam<bool>("is_integer"))
 {
   const auto & expression = getParam<std::string>("expression");
   const auto & names = getParam<std::vector<TensorInputBufferName>>("inputs");
+  _n_inputs = names.size();
+
+  // in REAL_SPACE mode the only cell shape is the ghost padded real space grid
+  if (_expand == ExpandEnum::INFER && names.empty() && !_domain.isRealSpaceMode())
+    paramError("expand",
+               "Without inputs the shape of the result cannot be inferred. Set expand = REAL or "
+               "expand = RECIPROCAL.");
+  if (_expand == ExpandEnum::RECIPROCAL && _domain.isRealSpaceMode())
+    paramError("expand", "Reciprocal space buffers are not available in REAL_SPACE parallel mode.");
 
   // check for duplicates
   auto hasDuplicates = [](const std::vector<std::string> & values)
@@ -213,56 +230,150 @@ ParsedCompute::computeBuffer()
     }
   }
 
+  // the space of the result, decided (and the inputs checked) before they are combined
+  if (_expand == ExpandEnum::INFER)
+    _expand = inferSpace();
+
   // Evaluate using JIT-compiled graph
   _u = _parser.eval(_params);
 
   if (_is_integer)
     _u = _u.to(MooseTensor::intTensorOptions());
 
-  // optionally expand the tensor
-  if (!_domain.isRealSpaceMode())
+  fixShape();
+}
+
+std::vector<int64_t>
+ParsedCompute::cellShape(ExpandEnum space) const
+{
+  if (_domain.isRealSpaceMode())
+    return _tensor_problem.getLocalTensorShape({});
+  const auto shape =
+      space == ExpandEnum::RECIPROCAL ? _domain.getReciprocalShape() : _domain.getShape();
+  return std::vector<int64_t>(shape.begin(), shape.end());
+}
+
+bool
+ParsedCompute::fitsCellShape(const torch::Tensor & t, const std::vector<int64_t> & cell) const
+{
+  if (t.dim() < static_cast<int64_t>(_dim))
+    return false;
+  for (const auto d : make_range(_dim))
+    if (t.size(d) != 1 && t.size(d) != cell[d])
+      return false;
+  return true;
+}
+
+ParsedCompute::ExpandEnum
+ParsedCompute::inferSpace() const
+{
+  if (_domain.isRealSpaceMode())
+    return ExpandEnum::REAL;
+
+  // decide from the cell (leading) dimensions of the inputs; value dimensions are ignored
+  const auto & names = getParam<std::vector<TensorInputBufferName>>("inputs");
+  const auto real = cellShape(ExpandEnum::REAL);
+  const auto reciprocal = cellShape(ExpandEnum::RECIPROCAL);
+  std::string real_input, reciprocal_input;
+  for (const auto i : make_range(_n_inputs))
   {
-    switch (_expand)
-    {
-      case ExpandEnum::REAL:
-        _u = _u.expand(_domain.getShape());
-        break;
-
-      case ExpandEnum::RECIPROCAL:
-        _u = _u.expand(_domain.getReciprocalShape());
-        break;
-
-      case ExpandEnum::NONE:
-        break;
-    }
+    const auto & t = *_params[i];
+    // only fields (at least the domain's cell dimensions) decide the space
+    if (!t.defined() || t.dim() < static_cast<int64_t>(_dim))
+      continue;
+    const bool is_real = fitsCellShape(t, real);
+    const bool is_reciprocal = fitsCellShape(t, reciprocal);
+    if (!is_real && !is_reciprocal)
+      paramError("inputs",
+                 "The cell dimensions of input '",
+                 names[i],
+                 "' (shape ",
+                 t.sizes(),
+                 ") match neither the real space grid ",
+                 torch::IntArrayRef(real),
+                 " nor the reciprocal space grid ",
+                 torch::IntArrayRef(reciprocal),
+                 ".");
+    // an input whose cell dimensions fit both grids (e.g. broadcast) does not decide
+    if (is_real && !is_reciprocal && real_input.empty())
+      real_input = names[i];
+    if (is_reciprocal && !is_real && reciprocal_input.empty())
+      reciprocal_input = names[i];
   }
 
-  // In real-space mode, pad tensors with ghost layers so all buffers share the same shape
+  if (!real_input.empty() && !reciprocal_input.empty())
+    paramError("inputs",
+               "Input '",
+               real_input,
+               "' is a real space field and input '",
+               reciprocal_input,
+               "' a reciprocal space field. Inputs must all live in the same space.");
+  if (!real_input.empty())
+    return ExpandEnum::REAL;
+  if (!reciprocal_input.empty())
+    return ExpandEnum::RECIPROCAL;
+  if (real == reciprocal)
+    return ExpandEnum::REAL;
+  paramError("expand",
+             "The inputs do not determine whether the result lives in real or reciprocal space. "
+             "Set expand = REAL or expand = RECIPROCAL.");
+}
+
+void
+ParsedCompute::fixShape()
+{
+  const auto space = _expand;
+  const auto cell = cellShape(space);
+  const auto ndim = static_cast<int64_t>(_dim);
+
+  // a scalar (constant expression) has neither cell nor value dimensions
+  if (_u.dim() == 0)
+    _u = _u.reshape(std::vector<int64_t>(ndim, 1));
+  if (_u.dim() < ndim)
+    mooseError("ParsedCompute produced a tensor of shape ",
+               _u.sizes(),
+               ", which has fewer than the ",
+               _dim,
+               " cell dimensions of the domain.");
+
+  // in REAL_SPACE mode an owned-size cell dimension (e.g. from an unpadded input) is zero padded
+  // to the ghost padded extent; constant_pad_nd lists the pads from the last dimension backwards,
+  // so the value dimensions come first, unpadded
   if (_domain.isRealSpaceMode())
   {
-    const auto desired = _tensor_problem.getLocalTensorShape({});
-    const auto cur_sizes = _u.sizes();
-    if (static_cast<std::size_t>(_dim) > cur_sizes.size())
-      mooseError("ParsedCompute produced fewer spatial dims than expected.");
-
-    std::vector<int64_t> pad;
-    pad.reserve(_dim * 2);
+    const auto & owned = _domain.getLocalGridSize();
+    std::vector<int64_t> pad(2 * (_u.dim() - ndim), 0);
     bool needs_pad = false;
-    for (int d = static_cast<int>(_dim) - 1; d >= 0; --d)
+    for (int64_t d = ndim - 1; d >= 0; --d)
     {
-      const auto cur = cur_sizes[d];
-      const auto target = desired[d];
-      if (target < cur)
-        mooseError("ParsedCompute output larger than target shape along dim ", d);
-      const auto left_p = (target - cur) / 2;
-      const auto right_p = target - cur - left_p;
-      if (left_p > 0 || right_p > 0)
-        needs_pad = true;
-      pad.push_back(left_p);
-      pad.push_back(right_p);
+      const auto cur = _u.size(d);
+      const auto p = (cur > 1 && cur == owned[d] && cur < cell[d]) ? (cell[d] - cur) / 2 : 0;
+      needs_pad = needs_pad || p > 0;
+      pad.push_back(p);
+      pad.push_back(p);
     }
     if (needs_pad)
       _u = torch::constant_pad_nd(_u, pad, 0.0);
+  }
+
+  if (!fitsCellShape(_u, cell))
+    mooseError("ParsedCompute produced a tensor of shape ",
+               _u.sizes(),
+               ", whose cell dimensions do not match the ",
+               space == ExpandEnum::RECIPROCAL ? "reciprocal" : "real",
+               " space grid ",
+               torch::IntArrayRef(cell),
+               ".");
+
+  // expand the cell dimensions, keep the value dimensions
+  auto target = cell;
+  target.insert(target.end(), _u.sizes().begin() + ndim, _u.sizes().end());
+  if (!_u.sizes().equals(target))
+  {
+    _u = _u.expand(target);
+    // ghost exchanges write into REAL_SPACE buffers in place, which needs distinct memory
+    if (_domain.isRealSpaceMode())
+      _u = _u.contiguous();
   }
 }
 

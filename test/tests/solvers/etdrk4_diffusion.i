@@ -14,6 +14,7 @@ dt = '${units 10 s }'
   [Initialize]
     [u0]
       type = ParsedCompute
+      expand = REAL
       buffer = u0
       extra_symbols = true
       expression = 'sin(${k}*x)'

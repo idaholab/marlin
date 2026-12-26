@@ -10,4 +10,52 @@
     max_parallel = 1
     min_slots = 2 # 333 MB per slot observed during https://civet.inl.gov/job/4323123/ during step Test cuda debug. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
+
+  [shape]
+    requirement = 'The system shall give every parsed expression result the full cell shape of '
+                  'its space, keeping trailing value dimensions,'
+    issues = '#TBD'
+    design = 'ParsedCompute.md'
+    [expand]
+      type = CSVDiff
+      input = shape.i
+      csvdiff = shape_out.csv
+      detail = 'expanding constants to the real or reciprocal space grid, inferring the space '
+               'from the cell dimensions of the inputs, and keeping their value dimensions,'
+    []
+    [real_space]
+      type = CSVDiff
+      input = shape.i
+      cli_args = "Domain/parallel_mode=REAL_SPACE Domain/periodic_directions='X Y' "
+                 "TensorComputes/Initialize/active='two eye eye2' "
+                 "Postprocessors/active='int_two int_eye2 avg_eye2' "
+                 "Outputs/file_base=shape_real_space_out"
+      csvdiff = shape_real_space_out.csv
+      min_parallel = 2
+      max_parallel = 2
+      detail = 'giving constants the ghost padded real space shape in REAL_SPACE parallel mode,'
+    []
+    [no_inputs_no_expand]
+      type = RunException
+      input = shape.i
+      cli_args = "TensorComputes/Initialize/two/expand=''"
+      expect_err = 'Without inputs the shape of the result cannot be inferred'
+      detail = 'requiring the space to be specified for an expression without inputs,'
+    []
+    [mixed_spaces]
+      type = RunException
+      input = shape.i
+      cli_args = "TensorComputes/Initialize/six_k/inputs='two_k two' "
+                 "TensorComputes/Initialize/six_k/expression='two_k*two'"
+      expect_err = "Input 'two' is a real space field and input 'two_k' a reciprocal space field"
+      detail = 'rejecting inputs from both real and reciprocal space, and'
+    []
+    [reciprocal_real_space_mode]
+      type = RunException
+      input = shape.i
+      cli_args = "Domain/parallel_mode=REAL_SPACE Domain/periodic_directions='X Y'"
+      expect_err = 'Reciprocal space buffers are not available in REAL_SPACE parallel mode'
+      detail = 'rejecting reciprocal space results in REAL_SPACE parallel mode.'
+    []
+  []
 []

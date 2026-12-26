@@ -31,6 +31,7 @@
   [Initialize]
     [eta_gold]
       type = ParsedCompute
+      expand = REAL
       buffer = eta_gold
       expression = 'sin(x)+sin(y)+sin(z)+cos(2*x)*sin(3*y)*cos(z)'
       extra_symbols = true

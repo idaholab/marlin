@@ -41,6 +41,7 @@ lambda = '${fparse 2 * if(stencil = 3, lambda3, lambda5)}'
   [Initialize]
     [u_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = u
       expression = 'sin(2*pi*x)*sin(2*pi*y)'
       extra_symbols = true
@@ -63,6 +64,7 @@ lambda = '${fparse 2 * if(stencil = 3, lambda3, lambda5)}'
   [Postprocess]
     [gold_compute]
       type = ParsedCompute
+      expand = REAL
       buffer = gold
       expression = 'sin(2*pi*x)*sin(2*pi*y) * g^(t / dt)'
       constant_names = 'g dt'

@@ -13,6 +13,7 @@
   [Initialize]
     [phase]
       type = ParsedCompute
+      expand = REAL
       expression = '(cos(x)/2+0.5)^1*(cos(y)/2+0.5)^1*(cos(z)/2+0.5)^1'
       extra_symbols = true
       buffer = phase
