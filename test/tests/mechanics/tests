@@ -120,7 +120,8 @@
     cli_args = 'Outputs/file_base=displacement_gradient_2d_slab Domain/parallel_mode=FFT_SLAB'
     requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell, including the cells next to MPI rank boundaries, of a 2d domain with a slab decomposition.'
     design = 'ComputeDisplacements.md'
-    compute_devices = 'cpu cuda xpu'
+    # one process per rank on a single GPU exceeds the memory limit of the GPU test recipes
+    compute_devices = 'cpu'
     min_parallel = 2
     min_slots = 2 # memory heavy
   []
@@ -131,7 +132,8 @@
     cli_args = 'Outputs/file_base=displacement_gradient_3d_slab Domain/parallel_mode=FFT_SLAB'
     requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell, including the cells next to MPI rank boundaries, of a 3d domain with a slab decomposition.'
     design = 'ComputeDisplacements.md'
-    compute_devices = 'cpu cuda xpu'
+    # one process per rank on a single GPU exceeds the memory limit of the GPU test recipes
+    compute_devices = 'cpu'
     min_parallel = 2
     min_slots = 2 # memory heavy
   []
@@ -142,7 +144,8 @@
     cli_args = 'Outputs/file_base=displacement_gradient_3d_pencil Domain/parallel_mode=FFT_PENCIL'
     requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell, including the cells next to MPI rank boundaries, of a 3d domain with a pencil decomposition.'
     design = 'ComputeDisplacements.md'
-    compute_devices = 'cpu cuda xpu'
+    # one process per rank on a single GPU exceeds the memory limit of the GPU test recipes
+    compute_devices = 'cpu'
     min_parallel = 4
     max_parallel = 4
     min_slots = 2 # memory heavy
