@@ -27,7 +27,6 @@ public:
 
 protected:
   std::vector<const torch::Tensor *> _displacements;
-  const torch::Tensor _two_pi_i;
   const Real _mu;
   const Real _lambda;
   const Real _e0;

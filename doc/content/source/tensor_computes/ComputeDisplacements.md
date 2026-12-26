@@ -2,18 +2,35 @@
 
 !syntax description /TensorComputes/Solve/ComputeDisplacements
 
-Integrates a deformation gradient tensor $\mathbf{F}$ to build a displacement vector. The compute first calculates the average deformation gradient tensor $\mathbf{F_{box}}$, which encodes the affine diaplacement transformation $\vec u_{aff} = (\mathbf{F_{box}} - \mathbf{I}) \cdot \vec x$.
-Then it subtracts the average to obtain the periodic perturtbation $\mathbf{F_{per}} = \mathbf{F}-\mathbf{F_{box}}$, and its Fourier transform $\hat{\mathbf{H}} = \mathcal F(\mathbf{F_{per}})$.
+Integrates a cell centered deformation gradient tensor $\mathbf{F}$ to obtain the displacement
+vector at the cell corners (nodes). The output buffer has one more node than cells in every
+direction (use the `OVERSIZED_NODAL` output mode).
+
+The compute first calculates the average deformation gradient tensor $\mathbf{F_{box}}$, which
+encodes the affine displacement $\vec u_{aff} = (\mathbf{F_{box}} - \mathbf{I}) \cdot \vec x$. Then
+it subtracts the average to obtain the periodic fluctuation $\mathbf{F_{per}} =
+\mathbf{F}-\mathbf{F_{box}}$ and its Fourier transform $\hat{\mathbf{H}} = \mathcal
+F(\mathbf{F_{per}})$, and inverts the discrete gradient,
 
 \begin{equation}
-\hat u_{per,i} = \sum_j \frac{i\vec k_j \cdot \hat H_{ij}}{\vec k^2}
+\hat u_{per,i} = -i\, e^{-i \vec k \cdot \vec h / 2}\, \frac{\hat H_{ij}\, q_j}{q^2},
 \end{equation}
 
-With $\vec u_{per} = {\mathcal F}^{-1}(\mathbf{\hat{\vec u_{per}}})$ the displacement is calculated as
+where $\vec q$ is the wave vector of the
+[!param](/TensorComputes/Postprocess/ComputeDisplacements/gradient_operator) and the phase factor
+shifts the result by half a cell $\vec h/2$ from the cell centers to the nodes. The periodic part
+is wrapped around onto the last node layer, and the displacement is
 
 \begin{equation}
-\vec u = \vec u_{aff} + \vec u_{per}
+\vec u = \vec u_{aff} + \vec u_{per}.
 \end{equation}
+
+The `gradient_operator` must match the one used by [FFTMechanics](FFTMechanics.md). With `ROTATED`
+the rotated finite difference gradient of the nodal displacements reproduces $\mathbf{F}$ to
+round-off; with `FOURIER` it does so to second order in the grid spacing. A mismatch with any
+[FFTMechanics](FFTMechanics.md) object in the input is reported as an error. Nodal displacements
+are not available on a domain that is decomposed over multiple MPI ranks; the object stops with an
+error in that case.
 
 !syntax parameters /TensorComputes/Postprocess/ComputeDisplacements
 

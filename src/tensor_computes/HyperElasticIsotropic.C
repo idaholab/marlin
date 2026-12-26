@@ -15,10 +15,14 @@ InputParameters
 HyperElasticIsotropic::validParams()
 {
   InputParameters params = TensorOperator<>::validParams();
-  params.addClassDescription("Hyperelastic isotropic constitutive model.");
+  params.addClassDescription(
+      "St. Venant-Kirchhoff hyperelastic isotropic constitutive model (plane strain in 2D). "
+      "Computes the first Piola-Kirchhoff stress and its tangent.");
   params.addRequiredParam<TensorInputBufferName>("F", "Deformation gradient tensor");
-  params.addRequiredParam<TensorInputBufferName>("mu", "Deformation gradient tensor");
-  params.addRequiredParam<TensorInputBufferName>("K", "Deformation gradient tensor");
+  params.addRequiredParam<TensorInputBufferName>("mu", "Shear modulus");
+  params.addRequiredParam<TensorInputBufferName>("K", "Bulk modulus");
+  params.addParam<TensorOutputBufferName>(
+      "out_of_plane_stress", "Out-of-plane normal Cauchy stress (2D plane strain only)");
   params.addParam<TensorOutputBufferName>("tangent_operator", "dstressdstrain", "Stiffness tensor");
   return params;
 }
@@ -34,8 +38,11 @@ HyperElasticIsotropic::HyperElasticIsotropic(const InputParameters & parameters)
     _tF(getInputBuffer("F")),
     _tmu(getInputBuffer("mu")),
     _tK(getInputBuffer("K")),
-    _tK4(getOutputBuffer("tangent_operator"))
+    _tK4(getOutputBuffer("tangent_operator")),
+    _szz(isParamValid("out_of_plane_stress") ? &getOutputBuffer("out_of_plane_stress") : nullptr)
 {
+  if (_szz && _dim != 2)
+    paramError("out_of_plane_stress", "Only applicable to 2D problems.");
 }
 
 void
@@ -45,8 +52,14 @@ HyperElasticIsotropic::computeBuffer()
 
   const auto C4 = _tK.reshape(_domain.getValueShape({1, 1, 1, 1})) * _tII +
                   2. * _tmu.reshape(_domain.getValueShape({1, 1, 1, 1})) * (_tI4s - 1. / 3. * _tII);
-  const auto S = ddot42(C4, .5 * (dot22(trans2(_tF), _tF) - _tI));
+  const auto E = .5 * (dot22(trans2(_tF), _tF) - _tI);
+  const auto S = ddot42(C4, E);
 
   _u = dot22(_tF, S);
+  // plane strain: E_zz = 0 and F_zz = 1, so sigma_zz = S_zz / J = (K - 2/3 mu) tr(E) / J
+  if (_szz)
+    *_szz = (_tK - 2.0 / 3.0 * _tmu) * torch::sum(torch::diagonal(E, 0, -2, -1), -1) /
+            torch::linalg_det(_tF);
+
   _tK4 = dot24(S, _tI4) + ddot44(ddot44(_tI4rt, dot42(dot24(_tF, C4), trans2(_tF))), _tI4rt);
 }

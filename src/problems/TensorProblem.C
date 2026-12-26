@@ -155,6 +155,8 @@ TensorProblem::init()
   // check computes (after dependency update)
   for (auto & cmp : _computes)
     cmp->check();
+  for (auto & pp : _pps)
+    pp->check();
 
   updateDOFMap();
 

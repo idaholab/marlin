@@ -1,11 +1,13 @@
 [Tests]
+  design = 'FFTMechanics.md'
   [mechanics_2d_parallel]
     type = XDMFDiff
     input = mech.i
     xdmfdiff = mech_parallel.xmf
+    # nodal displacements are not available on a decomposed domain
+    cli_args = 'TensorComputes/Postprocess/active=vonmises'
     requirement = 'The system shall be able to solve a heterogeneous 2d mechanics problem with hyperelasticity in parallel.'
-    design = 'FFTMechanics.md'
-    rel_tol = 1e-2
+    rel_tol = 1e-4
     abs_tol = 1e-4
     min_slots = 2 # memory heavy
     compute_devices = 'cpu cuda xpu'
@@ -14,9 +16,10 @@
     type = XDMFDiff
     input = mech3d.i
     xdmfdiff = mech3d_parallel.xmf
+    # nodal displacements are not available on a decomposed domain
+    cli_args = 'TensorComputes/Postprocess/active=vonmises'
     requirement = 'The system shall be able to solve a heterogeneous 3d mechanics problem with hyperelasticity in parallel.'
-    design = 'FFTMechanics.md'
-    rel_tol = 1e-2
+    rel_tol = 1e-4
     abs_tol = 1e-4
     min_slots = 2 # memory heavy
     compute_devices = 'cpu cuda xpu'
@@ -27,8 +30,7 @@
     input = mech.i
     xdmfdiff = mech_serial.xmf
     cli_args = 'TensorOutputs/active=serial'
-    requirement = 'The system shall be able to solve a heterogeneous 2d mechanics problem with hyperelasticity in serial.'
-    design = 'FFTMechanics.md'
+    requirement = 'The system shall be able to solve a heterogeneous 2d mechanics problem with hyperelasticity in serial and output nodal displacements.'
     rel_tol = 1e-4
     abs_tol = 1e-4
     compute_devices = 'cpu cuda xpu'
@@ -40,10 +42,71 @@
     input = mech3d.i
     xdmfdiff = mech3d_serial.xmf
     cli_args = 'TensorOutputs/active=serial'
-    requirement = 'The system shall be able to solve a heterogeneous 3d mechanics problem with hyperelasticity in serial.'
-    design = 'FFTMechanics.md'
+    requirement = 'The system shall be able to solve a heterogeneous 3d mechanics problem with hyperelasticity in serial and output nodal displacements.'
     rel_tol = 1e-4
     abs_tol = 1e-4
+    compute_devices = 'cpu cuda xpu'
+    max_parallel = 1
+    min_slots = 2 # memory heavy
+  []
+
+  [mechanics_2d_projection]
+    type = XDMFDiff
+    input = mech.i
+    xdmfdiff = mech_projection.xmf
+    cli_args = 'TensorOutputs/active=serial TensorOutputs/serial/file_base=mech_projection TensorComputes/Solve/root/mech/preconditioner=NONE'
+    requirement = 'The system shall be able to solve a heterogeneous 2d mechanics problem with the unpreconditioned projection scheme.'
+    rel_tol = 1e-4
+    abs_tol = 1e-4
+    compute_devices = 'cpu cuda xpu'
+    max_parallel = 1
+    min_slots = 2 # memory heavy
+  []
+  [mechanics_2d_fourier]
+    type = XDMFDiff
+    input = mech.i
+    xdmfdiff = mech_fourier.xmf
+    cli_args = 'TensorOutputs/active=serial TensorOutputs/serial/file_base=mech_fourier TensorComputes/Solve/root/mech/gradient_operator=FOURIER TensorComputes/Postprocess/displacements/gradient_operator=FOURIER'
+    requirement = 'The system shall be able to solve a heterogeneous 2d mechanics problem and compute nodal displacements using a spectral gradient operator.'
+    rel_tol = 1e-4
+    abs_tol = 1e-4
+    compute_devices = 'cpu cuda xpu'
+    max_parallel = 1
+    min_slots = 2 # memory heavy
+  []
+  [mechanics_2d_neohookean]
+    type = XDMFDiff
+    input = mech.i
+    xdmfdiff = mech_neohookean.xmf
+    cli_args = 'TensorOutputs/active=serial TensorOutputs/serial/file_base=mech_neohookean TensorComputes/Solve/hyper_elasticity/type=NeoHookeanIsotropic'
+    requirement = 'The system shall be able to solve a heterogeneous 2d mechanics problem with a polyconvex Neo-Hookean constitutive model.'
+    design = 'NeoHookeanIsotropic.md'
+    rel_tol = 1e-4
+    abs_tol = 1e-4
+    compute_devices = 'cpu cuda xpu'
+    max_parallel = 1
+    min_slots = 2 # memory heavy
+  []
+
+  [gradient_operator_mismatch]
+    type = RunException
+    input = mech.i
+    cli_args = 'TensorOutputs/active=serial TensorComputes/Solve/root/mech/gradient_operator=FOURIER'
+    expect_err = "does not match the gradient operator 'FOURIER' of the mechanics solve 'mech'"
+    requirement = 'The system shall report an error if nodal displacements are computed with a gradient operator that differs from the one used by the mechanics solve.'
+    design = 'ComputeDisplacements.md'
+    compute_devices = 'cpu cuda xpu'
+    max_parallel = 1
+  []
+
+  [eigenstrain]
+    type = XDMFDiff
+    input = eigenstrain.i
+    xdmfdiff = eigenstrain.xmf
+    requirement = 'The system shall compute the displacements and the elastic chemical potential caused by a dilatational eigenstrain in a homogeneous isotropic medium, matching the analytic solution for a laminate.'
+    design = 'FFTQuasistaticElasticity.md FFTElasticChemicalPotential.md'
+    rel_tol = 1e-5
+    abs_tol = 1e-6
     compute_devices = 'cpu cuda xpu'
     max_parallel = 1
     min_slots = 2 # memory heavy
