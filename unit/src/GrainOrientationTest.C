@@ -84,5 +84,6 @@ TEST(GrainOrientation, misorientationAngle)
   // no grain on one side gives the background value
   const auto zero = torch::zeros({1, 4}, MooseTensor::floatTensorOptions());
   const auto q = torch::tensor(rotZ(30), MooseTensor::floatTensorOptions()).view({1, 4});
-  EXPECT_NEAR(GrainOrientation::misorientationAngle(zero, q, false, -1.0).item<double>(), -1.0, 1e-12);
+  EXPECT_NEAR(
+      GrainOrientation::misorientationAngle(zero, q, false, -1.0).item<double>(), -1.0, 1e-12);
 }

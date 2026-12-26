@@ -477,7 +477,8 @@ TEST(GrainRemap, remapStepDenseStripes)
   // the remap moves whole interface profiles: the sum over the order
   // parameters is unchanged in every cell and the values are a permutation
   EXPECT_TRUE(torch::allclose(eta.sum(-1), eta_before.sum(-1), 1e-6, 1e-6));
-  EXPECT_TRUE(torch::allclose(std::get<0>(eta.sort(-1)), std::get<0>(eta_before.sort(-1)), 0, 1e-6));
+  EXPECT_TRUE(
+      torch::allclose(std::get<0>(eta.sort(-1)), std::get<0>(eta_before.sort(-1)), 0, 1e-6));
 
   // a second step is a no-op
   auto eta_after = eta.clone();
@@ -575,8 +576,8 @@ TEST(GrainRemap, canonicalGrainOrder)
   EXPECT_EQ(GrainRemap::computeComponentMinIndex(labels, 4, slab)[1], 4 * 6 + 4);
 
   std::vector<int64_t> label_to_grain = {0, 1, 2};
-  const auto sorted =
-      GrainRemap::sortGrainsByMinIndex(label_to_grain, {min_index[0], min_index[1], min_index[2]}, 3);
+  const auto sorted = GrainRemap::sortGrainsByMinIndex(
+      label_to_grain, {min_index[0], min_index[1], min_index[2]}, 3);
   EXPECT_EQ(label_to_grain, (std::vector<int64_t>{2, 0, 1}));
   EXPECT_EQ(sorted, (std::vector<int64_t>{4, 7, 18}));
 }

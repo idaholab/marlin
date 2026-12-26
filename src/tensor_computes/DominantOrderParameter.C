@@ -53,7 +53,8 @@ DominantOrderParameter::computeBuffer()
 {
   // running maximum, one order parameter at a time (no stacked copy of all order parameters)
   auto best = _ops[0]->clone();
-  auto index = torch::zeros(best.sizes(), torch::TensorOptions().dtype(_dtype).device(best.device()));
+  auto index =
+      torch::zeros(best.sizes(), torch::TensorOptions().dtype(_dtype).device(best.device()));
   for (std::size_t c = 1; c < _ops.size(); ++c)
   {
     const auto larger = *_ops[c] > best;

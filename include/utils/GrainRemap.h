@@ -105,8 +105,8 @@ struct GrainMeta
   int new_color = -1;         ///< order parameter after recoloring
   int64_t volume = 0;         ///< volume in cells
   std::array<double, 3> centroid{{0.0, 0.0, 0.0}}; ///< global cell coordinates
-  int64_t parent_id = -1;     ///< persistent id of the grain this one split off from (-1: none)
-  int64_t min_index = -1;     ///< smallest global (row-major) cell index of the grain
+  int64_t parent_id = -1; ///< persistent id of the grain this one split off from (-1: none)
+  int64_t min_index = -1; ///< smallest global (row-major) cell index of the grain
 };
 
 /// Number of cells shared by a grain of the current step and a grain id of the previous step.

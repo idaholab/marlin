@@ -102,10 +102,10 @@ GrainTracker::GrainTracker(const InputParameters & parameters)
     _stack_dtype(getParam<MooseEnum>("id_stack_type") == "int32" ? torch::kInt32 : torch::kInt64),
     _grain_id_buffer(nullptr),
     _grain_id_buffer_type(getParam<MooseEnum>("grain_id_buffer_type")),
-    _initial_grain_ids(isParamValid("initial_grain_id_buffer")
-                           ? &getInputBufferByName(
-                                 getParam<TensorInputBufferName>("initial_grain_id_buffer"))
-                           : nullptr),
+    _initial_grain_ids(
+        isParamValid("initial_grain_id_buffer")
+            ? &getInputBufferByName(getParam<TensorInputBufferName>("initial_grain_id_buffer"))
+            : nullptr),
     _next_persistent_id(0),
     _event_counts{},
     _tracking_step(0),
@@ -413,13 +413,13 @@ GrainTracker::trackAndRemap()
     _grains.clear();
     _last_conflicts = 0;
     _tracking_step++;
-    _persistent_ids =
-        torch::full(std::vector<int64_t>(owned.begin(), owned.begin() + spatial_dim),
-                    -1,
-                    torch::TensorOptions().dtype(torch::kInt64).device(eta.device()));
+    _persistent_ids = torch::full(std::vector<int64_t>(owned.begin(), owned.begin() + spatial_dim),
+                                  -1,
+                                  torch::TensorOptions().dtype(torch::kInt64).device(eta.device()));
     std::vector<int64_t> stack_shape(owned.begin(), owned.begin() + spatial_dim);
     stack_shape.push_back(n_colors);
-    _op_persistent_ids = torch::full(stack_shape, -1, _persistent_ids.options().dtype(_stack_dtype));
+    _op_persistent_ids =
+        torch::full(stack_shape, -1, _persistent_ids.options().dtype(_stack_dtype));
     if (_grain_id_buffer)
       *_grain_id_buffer = torch::full(_op_tensors[0]->sizes(), -1, grainIdBufferOptions());
     return;
@@ -521,8 +521,8 @@ GrainTracker::trackAndRemap()
                                wrap,
                                spatial_dim);
 
-  auto adjacency_pairs = proximityPairs(
-      grain_ids, id_stack, static_cast<int>(_halo_width), spatial_dim, wrap, hw);
+  auto adjacency_pairs =
+      proximityPairs(grain_ids, id_stack, static_cast<int>(_halo_width), spatial_dim, wrap, hw);
   if (comm_ranks > 1)
     adjacency_pairs = HaloCommunication::allgatherPairs(adjacency_pairs, comm, comm_ranks);
   const auto adjacency = buildAdjacencyLists(n_grains, adjacency_pairs);

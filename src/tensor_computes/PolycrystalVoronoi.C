@@ -127,15 +127,16 @@ PolycrystalVoronoi::computeBuffer()
   // order parameter of the nearest grain; beyond the cutoff the second grain is absent
   const Real cutoff = 3.0 * _interface_width;
   const auto second_present = tessellation.distance < cutoff;
-  const auto profile = torch::where(second_present,
-                                    0.5 * (1.0 + torch::tanh(2.0 * tessellation.distance /
-                                                             _interface_width)),
-                                    torch::ones_like(tessellation.distance));
+  const auto profile =
+      torch::where(second_present,
+                   0.5 * (1.0 + torch::tanh(2.0 * tessellation.distance / _interface_width)),
+                   torch::ones_like(tessellation.distance));
 
   // grains that may not share an order parameter: grains with overlapping
   // fields and grains owning neighboring cells
   auto pairs = GrainRemap::extractProximityPairs(
-      torch::where(second_present, tessellation.nearest, torch::full_like(tessellation.nearest, -1)),
+      torch::where(
+          second_present, tessellation.nearest, torch::full_like(tessellation.nearest, -1)),
       tessellation.second.unsqueeze(-1));
   const auto touching =
       GrainRemap::extractStackAdjacencyPairs(tessellation.nearest.unsqueeze(-1), dim);

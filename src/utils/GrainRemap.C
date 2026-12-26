@@ -474,9 +474,10 @@ expandLabels(const torch::Tensor & labels,
   // and the temporaries of the expansion then have the size of a single channel
   if (labels.dim() == spatial_dim + 1)
   {
-    auto result = torch::empty(
-        labels.sizes(),
-        labels.options().dtype(labels.scalar_type() == torch::kInt32 ? torch::kInt32 : torch::kInt64));
+    auto result =
+        torch::empty(labels.sizes(),
+                     labels.options().dtype(labels.scalar_type() == torch::kInt32 ? torch::kInt32
+                                                                                  : torch::kInt64));
     for (int64_t c = 0; c < labels.size(-1); ++c)
       result.select(-1, c).copy_(expandLabels(labels.select(-1, c), steps, wrap, spatial_dim));
     return result;
@@ -811,7 +812,8 @@ computeComponentMinIndex(const torch::Tensor & labels, int64_t n_labels, const G
   {
     std::vector<int64_t> shape(spatial_dim, 1);
     shape[d] = geom.owned[d];
-    index = index * geom.global[d] + (torch::arange(geom.owned[d], opts) + geom.global_begin[d]).view(shape);
+    index = index * geom.global[d] +
+            (torch::arange(geom.owned[d], opts) + geom.global_begin[d]).view(shape);
   }
 
   const auto valid = (owned >= 0).reshape({-1});
@@ -877,7 +879,8 @@ computeOverlaps(const torch::Tensor & current_ids, const torch::Tensor & previou
   auto keys = cur * base + prev;
   if (keys.is_mps())
     keys = keys.to(torch::kCPU);
-  const auto unique = torch::_unique2(keys, /*sorted=*/true, /*return_inverse=*/false, /*return_counts=*/true);
+  const auto unique =
+      torch::_unique2(keys, /*sorted=*/true, /*return_inverse=*/false, /*return_counts=*/true);
   const auto values = std::get<0>(unique).to(torch::kCPU).contiguous();
   const auto counts = std::get<2>(unique).to(torch::kCPU).contiguous();
   const auto * pv = values.data_ptr<int64_t>();

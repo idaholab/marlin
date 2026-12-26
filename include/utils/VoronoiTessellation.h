@@ -49,9 +49,10 @@ generateSeeds(std::size_t n, const Grid & grid, unsigned int seed, double min_di
 /// Result of nearestTwoSeeds; all tensors have the shape of the grid block.
 struct NearestTwo
 {
-  torch::Tensor nearest;  ///< index of the nearest seed (int64)
-  torch::Tensor second;   ///< index of the second nearest seed (int64)
-  torch::Tensor distance; ///< distance of the cell center to the plane bisecting the two seeds (>= 0)
+  torch::Tensor nearest; ///< index of the nearest seed (int64)
+  torch::Tensor second;  ///< index of the second nearest seed (int64)
+  torch::Tensor
+      distance; ///< distance of the cell center to the plane bisecting the two seeds (>= 0)
 };
 
 /**

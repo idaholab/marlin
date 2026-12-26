@@ -109,10 +109,8 @@ GrainProperty::GrainProperty(const InputParameters & parameters)
     for (const auto & row : reader.getData())
     {
       if (row.size() != _n_components + 1)
-        paramError("file",
-                   "Every row must hold a grain id followed by ",
-                   _n_components,
-                   " value(s).");
+        paramError(
+            "file", "Every row must hold a grain id followed by ", _n_components, " value(s).");
       const auto id = static_cast<int64_t>(std::llround(row[0]));
       if (!_file_values.emplace(id, std::vector<Real>(row.begin() + 1, row.end())).second)
         paramError("file", "Grain id ", id, " appears more than once.");
@@ -216,11 +214,10 @@ GrainProperty::computeBuffer()
     const auto & v = _values.at(g.persistent_id);
     std::copy(v.begin(), v.end(), flat.begin() + (g.persistent_id + 1) * _n_components);
   }
-  const auto table =
-      torch::from_blob(flat.data(),
-                       {n_rows, static_cast<int64_t>(_n_components)},
-                       torch::TensorOptions().dtype(torch::kFloat64))
-          .to(MooseTensor::floatTensorOptions());
+  const auto table = torch::from_blob(flat.data(),
+                                      {n_rows, static_cast<int64_t>(_n_components)},
+                                      torch::TensorOptions().dtype(torch::kFloat64))
+                         .to(MooseTensor::floatTensorOptions());
 
   if (_grain_output)
     *_grain_output = makeField(table, _tracker->getGrainIds());

@@ -55,7 +55,10 @@ randomQuaternion(uint64_t seed, int64_t id)
 }
 
 torch::Tensor
-misorientationAngle(const torch::Tensor & qa, const torch::Tensor & qb, bool cubic, double background)
+misorientationAngle(const torch::Tensor & qa,
+                    const torch::Tensor & qb,
+                    bool cubic,
+                    double background)
 {
   if (qa.dim() < 1 || qa.size(-1) != 4 || !qa.sizes().equals(qb.sizes()))
     mooseError("Quaternion fields must have identical shapes with a trailing dimension of 4.");

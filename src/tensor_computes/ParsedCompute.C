@@ -248,8 +248,8 @@ ParsedCompute::cellShape(ExpandEnum space) const
 {
   if (_domain.isRealSpaceMode())
     return _tensor_problem.getLocalTensorShape({});
-  const auto shape = space == ExpandEnum::RECIPROCAL ? _domain.getReciprocalShape()
-                                                     : _domain.getShape();
+  const auto shape =
+      space == ExpandEnum::RECIPROCAL ? _domain.getReciprocalShape() : _domain.getShape();
   return std::vector<int64_t>(shape.begin(), shape.end());
 }
 

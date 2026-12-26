@@ -138,7 +138,8 @@ nearestTwoSeeds(const std::vector<Point> & seeds,
   if (seeds.size() < 2)
     mooseError("At least two seed points are required.");
   const int dim = grid.dim;
-  const auto int_options = torch::TensorOptions().dtype(torch::kInt64).device(float_options.device());
+  const auto int_options =
+      torch::TensorOptions().dtype(torch::kInt64).device(float_options.device());
 
   std::vector<int64_t> shape(grid.n.begin(), grid.n.begin() + dim);
   NearestTwo result;
@@ -152,7 +153,9 @@ nearestTwoSeeds(const std::vector<Point> & seeds,
 
   // cell center coordinate
   const auto coordinate = [&](int d, double local_index)
-  { return grid.min[d] + (static_cast<double>(grid.begin[d]) + local_index + 0.5) * grid.spacing[d]; };
+  {
+    return grid.min[d] + (static_cast<double>(grid.begin[d]) + local_index + 0.5) * grid.spacing[d];
+  };
 
   std::vector<std::pair<double, int64_t>> by_distance(seeds.size());
   std::vector<int64_t> candidates;
@@ -198,9 +201,10 @@ nearestTwoSeeds(const std::vector<Point> & seeds,
           diffs.resize(n_candidates * len[d]);
           for (int64_t k = 0; k < n_candidates; ++k)
             for (int64_t i = 0; i < len[d]; ++i)
-              diffs[k * len[d] + i] = minimumImage(coordinate(d, lo[d] + i) - seeds[candidates[k]][d],
-                                                   grid.length[d],
-                                                   grid.periodic[d]);
+              diffs[k * len[d] + i] =
+                  minimumImage(coordinate(d, lo[d] + i) - seeds[candidates[k]][d],
+                               grid.length[d],
+                               grid.periodic[d]);
           std::vector<int64_t> view(dim + 1, 1);
           view[0] = n_candidates;
           view[d + 1] = len[d];
