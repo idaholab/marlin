@@ -50,4 +50,7 @@ protected:
   const torch::Tensor & _u_in;
   /// prefactor
   const Real _factor;
+
+  /// largest number of column buffer entries per 3D convolution call
+  const int64_t _max_conv_columns;
 };
