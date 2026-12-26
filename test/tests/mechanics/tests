@@ -4,8 +4,6 @@
     type = XDMFDiff
     input = mech.i
     xdmfdiff = mech_parallel.xmf
-    # nodal displacements are not available on a decomposed domain
-    cli_args = 'TensorComputes/Postprocess/active=vonmises'
     requirement = 'The system shall be able to solve a heterogeneous 2d mechanics problem with hyperelasticity in parallel.'
     rel_tol = 1e-4
     abs_tol = 1e-4
@@ -16,8 +14,6 @@
     type = XDMFDiff
     input = mech3d.i
     xdmfdiff = mech3d_parallel.xmf
-    # nodal displacements are not available on a decomposed domain
-    cli_args = 'TensorComputes/Postprocess/active=vonmises'
     requirement = 'The system shall be able to solve a heterogeneous 3d mechanics problem with hyperelasticity in parallel.'
     rel_tol = 1e-4
     abs_tol = 1e-4
@@ -97,6 +93,61 @@
     design = 'ComputeDisplacements.md'
     compute_devices = 'cpu cuda xpu'
     max_parallel = 1
+  []
+
+  [displacement_gradient_2d_serial]
+    type = CSVDiff
+    input = displacement_gradient.i
+    csvdiff = displacement_gradient_2d_serial.csv
+    cli_args = 'Outputs/file_base=displacement_gradient_2d_serial'
+    requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell of a 2d domain in serial.'
+    design = 'ComputeDisplacements.md'
+    compute_devices = 'cpu cuda xpu'
+    max_parallel = 1
+    min_slots = 2 # memory heavy
+  []
+  [displacement_gradient_2d_slab]
+    type = CSVDiff
+    input = displacement_gradient.i
+    csvdiff = displacement_gradient_2d_slab.csv
+    cli_args = 'Outputs/file_base=displacement_gradient_2d_slab Domain/parallel_mode=FFT_SLAB'
+    requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell, including the cells next to MPI rank boundaries, of a 2d domain with a slab decomposition.'
+    design = 'ComputeDisplacements.md'
+    compute_devices = 'cpu cuda xpu'
+    min_parallel = 2
+    min_slots = 2 # memory heavy
+  []
+  [displacement_gradient_3d_slab]
+    type = CSVDiff
+    input = displacement_gradient3d.i
+    csvdiff = displacement_gradient_3d_slab.csv
+    cli_args = 'Outputs/file_base=displacement_gradient_3d_slab Domain/parallel_mode=FFT_SLAB'
+    requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell, including the cells next to MPI rank boundaries, of a 3d domain with a slab decomposition.'
+    design = 'ComputeDisplacements.md'
+    compute_devices = 'cpu cuda xpu'
+    min_parallel = 2
+    min_slots = 2 # memory heavy
+  []
+  [displacement_gradient_3d_pencil]
+    type = CSVDiff
+    input = displacement_gradient3d.i
+    csvdiff = displacement_gradient_3d_pencil.csv
+    cli_args = 'Outputs/file_base=displacement_gradient_3d_pencil Domain/parallel_mode=FFT_PENCIL'
+    requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell, including the cells next to MPI rank boundaries, of a 3d domain with a pencil decomposition.'
+    design = 'ComputeDisplacements.md'
+    compute_devices = 'cpu cuda xpu'
+    min_parallel = 4
+    max_parallel = 4
+    min_slots = 2 # memory heavy
+  []
+  [displacement_real_space]
+    type = RunException
+    input = mech.i
+    cli_args = 'Domain/parallel_mode=REAL_SPACE'
+    expect_err = 'Nodal displacements are not available with the REAL_SPACE parallel mode'
+    requirement = 'The system shall report an error if nodal displacements are requested with a parallel mode that does not provide Fourier transforms.'
+    design = 'ComputeDisplacements.md'
+    compute_devices = 'cpu cuda xpu'
   []
 
   [eigenstrain]
