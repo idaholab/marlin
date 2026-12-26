@@ -65,14 +65,19 @@ needed per linear iteration. The nonlinear residual is the energy norm of the eq
 $\sqrt{\langle r, \Gamma^0 r\rangle / N}$ with $r=-P$, which `nl_abs_tol` and `nl_rel_tol` refer
 to, and `l_tol` is the relative reduction of that norm in each linear solve. Newton steps are
 safeguarded by halving the step while it more than doubles the residual norm
-([!param](/TensorComputes/Solve/FFTMechanics/max_backtracks)). A residual that stops decreasing
-within two orders of magnitude of the requested tolerance is accepted as converged to round-off,
-which is what happens in single precision for tolerances below about $10^{-5}$.
+([!param](/TensorComputes/Solve/FFTMechanics/max_backtracks)). In single precision the residual
+reaches its round-off floor for tolerances below about $10^{-5}$. There, and only there, a residual
+that stops decreasing within two orders of magnitude of the requested tolerance is accepted, and a
+message reporting the accepted residual is printed. In double precision the requested tolerance is
+always enforced.
 
 `NONE` is the projection scheme of [!cite](DEGEUS2017412). Each Newton step solves
 $\mathbb{G}:\mathbb{K}:\delta F = -\mathbb{G}:P$ with unpreconditioned conjugate gradients, where
 $\mathbb{G}$ is the compatibility projection, and convergence is declared on the norm of the Newton
-update, $|\delta F|$ (`nl_abs_tol`) or $|\delta F|/|F|$ (`nl_rel_tol`).
+update, $|\delta F|$ (`nl_abs_tol`) or $|\delta F|/|F|$ (`nl_rel_tol`). The first update is the
+linearized response to the load increment, so at least one corrective iteration is always
+performed. This scheme does not backtrack and stops with an error if the constitutive model rejects
+a deformation state.
 
 Both operators are applied matrix free from the wave vector $q$ of the discrete gradient
 ([!param](/TensorComputes/Solve/FFTMechanics/gradient_operator)):

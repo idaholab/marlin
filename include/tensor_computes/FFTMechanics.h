@@ -30,6 +30,9 @@ public:
   /// FFTMechanics has iterative solving with data-dependent control flow
   virtual bool supportsJIT() const override { return false; }
 
+  /// discrete gradient operator the deformation gradient is computed with
+  const MooseEnum & gradientOperator() const { return _gradient_operator; }
+
 protected:
   /// original de Geus projection solver
   void solveProjection();
@@ -41,7 +44,8 @@ protected:
 
   /// Material parameters
   const torch::Tensor & _tK;
-  const torch::Tensor & _tmu;
+  /// shear modulus (only required for the reference material preconditioner)
+  const torch::Tensor * const _tmu;
 
   const std::vector<int64_t> _r2_shape;
 
@@ -73,6 +77,8 @@ protected:
   } _preconditioner;
   /// maximum number of step halvings in the Newton line search (0 disables the line search)
   const unsigned int _max_backtracks;
+  /// discrete gradient operator (FOURIER or ROTATED)
+  const MooseEnum _gradient_operator;
 
   /// discrete gradient wave vector (complex dtype, zero for modes excluded from the solve)
   torch::Tensor _q;

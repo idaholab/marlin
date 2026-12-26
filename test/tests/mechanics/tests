@@ -4,6 +4,8 @@
     type = XDMFDiff
     input = mech.i
     xdmfdiff = mech_parallel.xmf
+    # nodal displacements are not available on a decomposed domain
+    cli_args = 'TensorComputes/Postprocess/active=vonmises'
     requirement = 'The system shall be able to solve a heterogeneous 2d mechanics problem with hyperelasticity in parallel.'
     rel_tol = 1e-4
     abs_tol = 1e-4
@@ -14,6 +16,8 @@
     type = XDMFDiff
     input = mech3d.i
     xdmfdiff = mech3d_parallel.xmf
+    # nodal displacements are not available on a decomposed domain
+    cli_args = 'TensorComputes/Postprocess/active=vonmises'
     requirement = 'The system shall be able to solve a heterogeneous 3d mechanics problem with hyperelasticity in parallel.'
     rel_tol = 1e-4
     abs_tol = 1e-4
@@ -82,6 +86,17 @@
     compute_devices = 'cpu cuda xpu'
     max_parallel = 1
     min_slots = 2 # memory heavy
+  []
+
+  [gradient_operator_mismatch]
+    type = RunException
+    input = mech.i
+    cli_args = 'TensorOutputs/active=serial TensorComputes/Solve/root/mech/gradient_operator=FOURIER'
+    expect_err = "does not match the gradient operator 'FOURIER' of the mechanics solve 'mech'"
+    requirement = 'The system shall report an error if nodal displacements are computed with a gradient operator that differs from the one used by the mechanics solve.'
+    design = 'ComputeDisplacements.md'
+    compute_devices = 'cpu cuda xpu'
+    max_parallel = 1
   []
 
   [eigenstrain]

@@ -20,6 +20,7 @@ public:
 
   ComputeDisplacements(const InputParameters & parameters);
 
+  virtual void check() override;
   virtual void computeBuffer() override;
 
   /// Parallel FFT uses MPI communication which cannot be JIT traced
@@ -27,6 +28,9 @@ public:
 
 protected:
   const torch::Tensor & _deformation_gradient_tensor;
+
+  /// discrete gradient operator the deformation gradient was computed with
+  const MooseEnum _gradient_operator;
 
   /// discrete gradient wave vector divided by its square (complex dtype), zero for excluded modes
   torch::Tensor _q_over_q2;

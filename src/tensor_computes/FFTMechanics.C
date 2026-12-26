@@ -70,7 +70,7 @@ FFTMechanics::validParams()
 FFTMechanics::FFTMechanics(const InputParameters & parameters)
   : TensorOperator<>(parameters),
     _tK(getInputBuffer("K")),
-    _tmu(getInputBuffer("mu")),
+    _tmu(isParamValid("mu") ? &getInputBuffer("mu") : nullptr),
     _r2_shape(_domain.getValueShape({_dim, _dim})),
     _tF(getInputBuffer<>("F")),
     _tP(getInputBuffer("stress")),
@@ -89,13 +89,14 @@ FFTMechanics::FFTMechanics(const InputParameters & parameters)
     _preconditioner(getParam<MooseEnum>("preconditioner") == "NONE"
                         ? Preconditioner::NONE
                         : Preconditioner::REFERENCE_MATERIAL),
-    _max_backtracks(getParam<unsigned int>("max_backtracks"))
+    _max_backtracks(getParam<unsigned int>("max_backtracks")),
+    _gradient_operator(getParam<MooseEnum>("gradient_operator"))
 {
-  if (_preconditioner == Preconditioner::REFERENCE_MATERIAL && !isParamValid("mu"))
+  if (_preconditioner == Preconditioner::REFERENCE_MATERIAL && !_tmu)
     paramError("mu", "The shear modulus is required to build the reference medium.");
 
   // discrete gradient wave vectors (zero for the modes excluded from the fluctuation space)
-  const auto q = GradientOperator::waveVector(_domain, getParam<MooseEnum>("gradient_operator"));
+  const auto q = GradientOperator::waveVector(_domain, _gradient_operator);
   const auto q2 = torch::sum(q * q, -1, true);
   const auto zero = q2 == 0;
   _inv_q2 = torch::where(zero, torch::zeros_like(q2), 1.0 / torch::where(zero, 1.0, q2));
@@ -144,7 +145,7 @@ FFTMechanics::solveReferencePCG()
 
   // isotropic reference medium from the average moduli
   const auto K0 = _domain.average(_tK).cpu().item<double>();
-  const auto mu0 = _domain.average(_tmu).cpu().item<double>();
+  const auto mu0 = _domain.average(*_tmu).cpu().item<double>();
   const auto lambda0 = K0 - 2.0 / 3.0 * mu0;
   if (mu0 <= 0.0 || lambda0 + 2.0 * mu0 <= 0.0)
     mooseError("The average moduli do not define a positive definite reference medium.");
@@ -165,6 +166,7 @@ FFTMechanics::solveReferencePCG()
   unsigned int linear_its = 0;
   unsigned int stalled = 0;
   Real rz_last = 0.0;
+  const bool single_precision = _tP.scalar_type() == torch::kFloat32;
 
   for (unsigned int iiter = 0;; ++iiter)
   {
@@ -181,15 +183,18 @@ FFTMechanics::solveReferencePCG()
     if (rho <= _nl_abs_tol || rho <= _nl_rel_tol * rho0)
       break;
 
-    // Round-off floor (reached well above 1e-8 in single precision): accept a residual that has
-    // stopped decreasing if it is within two orders of magnitude of the requested tolerance.
+    // Round-off floor (single precision only, where it is reached well above 1e-8): accept a
+    // residual that has stopped decreasing if it is within two orders of magnitude of the
+    // requested tolerance. In double precision a stalled iteration is never accepted.
     stalled = (iiter > 0 && rz > 0.81 * rz_last) ? stalled + 1 : 0;
     rz_last = rz;
-    if (stalled >= 2 && rho <= 100.0 * std::max(_nl_abs_tol, _nl_rel_tol * rho0))
+    if (single_precision && stalled >= 2 &&
+        rho <= 100.0 * std::max(_nl_abs_tol, _nl_rel_tol * rho0))
     {
-      if (_verbose)
-        _console << "Residual stagnated at the round-off floor, accepting the solution."
-                 << std::endl;
+      _console << "FFTMechanics '" << name()
+               << "': residual stagnated at the single precision round-off floor (|R|=" << rho
+               << ", |R/R0|=" << (rho0 > 0.0 ? rho / rho0 : 0.0)
+               << "), accepting the solution above the requested tolerance." << std::endl;
       break;
     }
 
@@ -264,6 +269,13 @@ FFTMechanics::solveProjection()
   _u = _tF;
   _constitutive_model.computeBuffer();
 
+  const auto non_finite_error = [&]()
+  {
+    mooseError("Non-finite stress or update in the mechanics solve. The constitutive model may "
+               "have rejected the deformation state (e.g. an inverted cell); try a smaller load "
+               "increment or `preconditioner = REFERENCE_MATERIAL`, which backtracks.");
+  };
+
   // residual of the start state plus the macroscopic increment distributed through the tangent
   auto b = -applyGreen(_tP);
   if (_applied_macroscopic_strain)
@@ -272,6 +284,9 @@ FFTMechanics::solveProjection()
     b = b - G_K_dF(DbarF);
     _u = _u + DbarF;
   }
+
+  if (!std::isfinite(global_norm(b)))
+    non_finite_error();
 
   const auto Fn = global_norm(_u);
 
@@ -294,19 +309,20 @@ FFTMechanics::solveProjection()
     _constitutive_model.computeBuffer();
     b = -applyGreen(_tP);
 
+    // A rejected state (non-finite stress) must stop the solve here: it would neither be caught
+    // by the convergence check on the update below, nor terminate the next linear solve.
     const auto anorm = global_norm(dF);
     const auto rnorm = anorm / Fn;
-    if (!std::isfinite(anorm))
-      mooseError("Non-finite update in the mechanics solve. The constitutive model may have "
-                 "rejected the deformation state (e.g. an inverted cell); try a smaller load "
-                 "increment or `preconditioner = REFERENCE_MATERIAL`, which backtracks.");
+    if (!std::isfinite(anorm) || !std::isfinite(global_norm(b)))
+      non_finite_error();
 
     if (_verbose)
       _console << iiter << " |dF|=" << anorm << "\t|dF|/|F|=" << rnorm
                << "\tlinear its=" << linear_its << std::endl;
 
-    // check convergence on the Newton update
-    if (rnorm < _nl_rel_tol || anorm < _nl_abs_tol)
+    // Check convergence on the Newton update. The first update is the linearized response to the
+    // load increment, so at least one corrective iteration is always performed.
+    if (iiter > 0 && (rnorm < _nl_rel_tol || anorm < _nl_abs_tol))
       break;
 
     if (iiter >= _nl_max_its)

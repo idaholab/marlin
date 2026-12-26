@@ -11,6 +11,8 @@
 #include "DomainAction.h"
 #include "MarlinUtils.h"
 #include "GradientOperator.h"
+#include "FFTMechanics.h"
+#include "TensorProblem.h"
 
 registerMooseObject("MarlinApp", ComputeDisplacements);
 
@@ -30,14 +32,38 @@ ComputeDisplacements::validParams()
 }
 
 ComputeDisplacements::ComputeDisplacements(const InputParameters & parameters)
-  : TensorOperator<>(parameters), _deformation_gradient_tensor(getInputBuffer("F"))
+  : TensorOperator<>(parameters),
+    _deformation_gradient_tensor(getInputBuffer("F")),
+    _gradient_operator(getParam<MooseEnum>("gradient_operator"))
 {
-  const auto q = GradientOperator::waveVector(_domain, getParam<MooseEnum>("gradient_operator"));
+  const auto q = GradientOperator::waveVector(_domain, _gradient_operator);
   const auto q2 = torch::sum(q * q, -1, true);
   const auto zero = q2 == 0;
   _q_over_q2 = torch::where(zero, torch::zeros_like(q), q / torch::where(zero, 1.0, q2))
                    .to(MooseTensor::complexFloatTensorOptions());
   _factor = (GradientOperator::centerToNodePhase(_domain) * (-_imaginary)).unsqueeze(-1);
+}
+
+void
+ComputeDisplacements::check()
+{
+  // The periodic wrap and the node coordinates below act on the local slab of a rank, which is
+  // only correct if that slab is the whole domain.
+  if (_domain.getLocalGridSize() != _domain.getGridSize())
+    mooseError("Nodal displacements are not available on a domain that is decomposed over "
+               "multiple MPI ranks.");
+
+  // integrating F with a gradient operator other than the one it was computed with does not
+  // reproduce F
+  for (const auto & compute : _tensor_problem.getComputes())
+    if (const auto mech = dynamic_cast<const FFTMechanics *>(compute.get()))
+      if (!mech->gradientOperator().compareCurrent(_gradient_operator))
+        paramError("gradient_operator",
+                   "does not match the gradient operator '",
+                   std::string(mech->gradientOperator()),
+                   "' of the mechanics solve '",
+                   mech->name(),
+                   "'.");
 }
 
 void

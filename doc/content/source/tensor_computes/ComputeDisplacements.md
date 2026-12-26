@@ -27,8 +27,10 @@ is wrapped around onto the last node layer, and the displacement is
 
 The `gradient_operator` must match the one used by [FFTMechanics](FFTMechanics.md). With `ROTATED`
 the rotated finite difference gradient of the nodal displacements reproduces $\mathbf{F}$ to
-round-off; with `FOURIER` it does so to second order in the grid spacing. The nodal output is not
-available for domain decomposed (parallel) runs.
+round-off; with `FOURIER` it does so to second order in the grid spacing. A mismatch with any
+[FFTMechanics](FFTMechanics.md) object in the input is reported as an error. Nodal displacements
+are not available on a domain that is decomposed over multiple MPI ranks; the object stops with an
+error in that case.
 
 !syntax parameters /TensorComputes/Postprocess/ComputeDisplacements
 
