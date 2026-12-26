@@ -193,9 +193,17 @@ class FieldAccumulator:
         component_shape: Tuple[int, ...],
         dtype: np.dtype,
         ndim: int,
+        allow_overlap: bool = False,
     ):
         self.component_shape = component_shape
         self.ndim = ndim
+        # Node centered blocks of neighboring ranks share their boundary node layers.
+        self.allow_overlap = allow_overlap
+        # Largest disagreement between values written more than once (shared nodes).
+        self.overlap_count = 0
+        self.overlap_max_abs = 0.0
+        self.overlap_index: Optional[Tuple[int, ...]] = None
+        self.overlap_grid: Optional[str] = None
         shape = mesh_shape + component_shape
         self.data = np.zeros(shape, dtype=dtype)
         self.mask = np.zeros(mesh_shape, dtype=bool)
@@ -216,11 +224,35 @@ class FieldAccumulator:
         slices = tuple(
             slice(offset[i], offset[i] + spatial_shape[i]) for i in range(self.ndim)
         )
-        if self.mask[slices].any():
-            raise RuntimeError(
-                f"Overlapping data detected for field '{field_name}' on grid '{grid_name}'."
+        data_slices = slices + (slice(None),) * len(comp_shape)
+        shared = self.mask[slices]
+        if shared.any():
+            if not self.allow_overlap:
+                raise RuntimeError(
+                    f"Overlapping data detected for field '{field_name}' on grid '{grid_name}'."
+                )
+            # Entries that were already written by another grid must hold the same
+            # values. Record the worst disagreement and keep the first value.
+            existing = self.data[data_slices]
+            delta = np.abs(existing.astype(float) - block.astype(float))
+            # a NaN on one side only is a disagreement, too
+            both_nan = np.isnan(existing) & np.isnan(block)
+            delta[np.isnan(delta)] = np.inf
+            delta[both_nan] = 0.0
+            delta = delta.reshape(spatial_shape + (-1,)).max(axis=-1, initial=0.0)
+            delta[~shared] = 0.0
+            self.overlap_count += int(shared.sum())
+            worst = np.unravel_index(int(np.argmax(delta)), delta.shape)
+            if self.overlap_index is None or delta[worst] > self.overlap_max_abs:
+                self.overlap_max_abs = float(delta[worst])
+                self.overlap_index = tuple(
+                    int(offset[i] + worst[i]) for i in range(self.ndim)
+                )
+                self.overlap_grid = grid_name
+            block = np.where(
+                shared.reshape(spatial_shape + (1,) * len(comp_shape)), existing, block
             )
-        self.data[slices + (slice(None),) * len(comp_shape)] = block
+        self.data[data_slices] = block
         self.mask[slices] = True
 
 
@@ -233,6 +265,11 @@ class Snapshot:
     time_value: Optional[float]
     cell_fields: Dict[str, np.ndarray] = field(default_factory=dict)
     node_fields: Dict[str, np.ndarray] = field(default_factory=dict)
+    # Per node field: (number of shared nodes, largest disagreement between the grids
+    # sharing a node, global node index and grid name of that disagreement)
+    node_overlaps: Dict[str, Tuple[int, float, Tuple[int, ...], str]] = field(
+        default_factory=dict
+    )
 
     @property
     def label(self) -> str:
@@ -285,7 +322,11 @@ class SnapshotBuilder:
         accumulator = accum_map.get(name)
         if accumulator is None:
             accumulator = FieldAccumulator(
-                mesh_shape, component_shape, dtype, self.mesh.ndim
+                mesh_shape,
+                component_shape,
+                dtype,
+                self.mesh.ndim,
+                allow_overlap=(center == "Node"),
             )
             accum_map[name] = accumulator
         else:
@@ -302,6 +343,7 @@ class SnapshotBuilder:
     def build(self) -> Snapshot:
         cell_fields = {}
         node_fields = {}
+        node_overlaps = {}
         for center, accum_map in self.accumulators.items():
             for name, accumulator in accum_map.items():
                 if not accumulator.mask.all():
@@ -311,12 +353,20 @@ class SnapshotBuilder:
                     )
                 target = cell_fields if center == "Cell" else node_fields
                 target[name] = accumulator.data
+                if accumulator.overlap_index is not None:
+                    node_overlaps[name] = (
+                        accumulator.overlap_count,
+                        accumulator.overlap_max_abs,
+                        accumulator.overlap_index,
+                        accumulator.overlap_grid,
+                    )
         return Snapshot(
             step_id=self.step_id,
             index=self.index,
             time_value=self.time_value,
             cell_fields=cell_fields,
             node_fields=node_fields,
+            node_overlaps=node_overlaps,
         )
 
 
@@ -797,6 +847,36 @@ def _compare_fields(
     return diffs
 
 
+def _check_shared_nodes(
+    time_label: str,
+    file_label: str,
+    snapshot: Snapshot,
+    abs_error: float,
+    rel_error: float,
+    abs_zero: float,
+) -> bool:
+    """Check that nodes written by more than one grid (rank) hold consistent values."""
+    inconsistent = False
+    for name in sorted(snapshot.node_overlaps):
+        _, max_abs, index, grid_name = snapshot.node_overlaps[name]
+        data = snapshot.node_fields[name]
+        ref_max = float(np.max(np.abs(data))) if data.size else 0.0
+        denom = max(ref_max, abs_zero)
+        rel = (
+            max_abs / denom
+            if denom > 0.0
+            else (0.0 if max_abs == 0.0 else float("inf"))
+        )
+        if max_abs > abs_error or rel > rel_error:
+            print(
+                f"{time_label}: point field '{name}' in {file_label}: inconsistent values on "
+                f"nodes shared between grids (worst at node {index}, rewritten by grid "
+                f"'{grid_name}'): max_abs={max_abs:.6e}, rel={rel:.6e}, ref_max={ref_max:.6e}"
+            )
+            inconsistent = True
+    return inconsistent
+
+
 def _write_diff_series(
     output_path: str, mesh: MeshInfo, snapshots: List[Snapshot]
 ) -> None:
@@ -911,6 +991,7 @@ def compare_series(
         _ensure_mesh_compatibility(series_a.mesh, series_b.mesh)
         print("Mesh topology matches - safe to compare fields.")
         diff_snapshots: List[Snapshot] = []
+        has_inconsistency = False
         if step_index is not None or time_value is not None:
             step_a = series_a._find_step(step_index=step_index, time_value=time_value)
             step_b = series_b._find_step(step_index=step_index, time_value=time_value)
@@ -922,6 +1003,11 @@ def compare_series(
                 step_index=step_b.index, time_value=step_b.time_value, centers=centers
             )
             label = snap_a.label
+            for file_label, snap in ((path_a, snap_a), (path_b, snap_b)):
+                if _check_shared_nodes(
+                    label, file_label, snap, abs_error, rel_error, abs_zero
+                ):
+                    has_inconsistency = True
             diff_snapshot = Snapshot(
                 step_id=snap_a.step_id, index=snap_a.index, time_value=snap_a.time_value
             )
@@ -957,6 +1043,11 @@ def compare_series(
                     step_index=step_b.index, centers=centers
                 )
                 label = snap_a.label
+                for file_label, snap in ((path_a, snap_a), (path_b, snap_b)):
+                    if _check_shared_nodes(
+                        label, file_label, snap, abs_error, rel_error, abs_zero
+                    ):
+                        has_inconsistency = True
                 diff_snapshot = Snapshot(
                     step_id=snap_a.step_id,
                     index=snap_a.index,
@@ -988,7 +1079,7 @@ def compare_series(
             _write_diff_series(diff_out, series_a.mesh, diff_snapshots)
         elif diff_out:
             print("No overlapping fields were found; skipping diff file export.")
-        return bool(diff_snapshots)
+        return bool(diff_snapshots) or has_inconsistency
     finally:
         series_a.close()
         series_b.close()
