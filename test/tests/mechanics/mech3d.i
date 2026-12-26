@@ -107,8 +107,8 @@
     # the NODE output mode is not available in parallel output
     type = XDMFTensorOutput
     file_base = mech3d_parallel
-    buffer = 'sV F phase'
-    output_mode = 'CELL CELL CELL'
+    buffer = 'disp sV F phase'
+    output_mode = 'OVERSIZED_NODAL CELL CELL CELL'
     enable_hdf5 = true
     execute_on = 'TIMESTEP_END'
   []

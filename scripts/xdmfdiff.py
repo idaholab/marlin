@@ -838,7 +838,8 @@ def _compare_fields(
             if denom > 0.0
             else (0.0 if max_abs == 0.0 else float("inf"))
         )
-        if max_abs > abs_error or rel > rel_error:
+        # negated so that a NaN (which compares false to everything) is reported as a difference
+        if not (max_abs <= abs_error and rel <= rel_error):
             print(
                 f"{time_label}: {center_label} field '{name}': "
                 f"max_abs={max_abs:.6e}, rel={rel:.6e}, ref_max={ref_max:.6e}"

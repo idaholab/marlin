@@ -31,6 +31,22 @@ void addDataToHDF5(hid_t file_id,
 
 registerMooseObject("MarlinApp", XDMFTensorOutput);
 
+namespace
+{
+/// Space separated list in round trip precision. Readers recover the cell offset of a rank's
+/// subgrid from its origin and the grid spacing, which fails for large grids at the default six
+/// significant digits.
+std::string
+geometryString(const std::vector<Real> & values)
+{
+  std::ostringstream os;
+  os << std::setprecision(17);
+  for (const auto i : index_range(values))
+    os << (i ? " " : "") << values[i];
+  return os.str();
+}
+}
+
 InputParameters
 XDMFTensorOutput::validParams()
 {
@@ -198,7 +214,7 @@ XDMFTensorOutput::init()
     auto data = geometry.append_child("DataItem");
     data.append_attribute("Format").set_value("XML");
     data.append_attribute("Dimensions") = sdim.c_str();
-    data.append_child(pugi::node_pcdata).set_value(Moose::stringify(origin, " ").c_str());
+    data.append_child(pugi::node_pcdata).set_value(geometryString(origin).c_str());
   }
 
   // -- Grid spacing
@@ -206,7 +222,7 @@ XDMFTensorOutput::init()
     auto data = geometry.append_child("DataItem");
     data.append_attribute("Format") = "XML";
     data.append_attribute("Dimensions") = sdim.c_str();
-    data.append_child(pugi::node_pcdata).set_value(Moose::stringify(dgrid, " ").c_str());
+    data.append_child(pugi::node_pcdata).set_value(geometryString(dgrid).c_str());
   }
 
   // - TimeSeries Grid
@@ -518,12 +534,12 @@ XDMFTensorOutput::writeParallelXMF()
     auto origin_data = geometry.append_child("DataItem");
     origin_data.append_attribute("Format") = "XML";
     origin_data.append_attribute("Dimensions") = spacing_dims.c_str();
-    origin_data.append_child(pugi::node_pcdata).set_value(Moose::stringify(origin, " ").c_str());
+    origin_data.append_child(pugi::node_pcdata).set_value(geometryString(origin).c_str());
 
     auto spacing_data = geometry.append_child("DataItem");
     spacing_data.append_attribute("Format") = "XML";
     spacing_data.append_attribute("Dimensions") = spacing_dims.c_str();
-    spacing_data.append_child(pugi::node_pcdata).set_value(Moose::stringify(spacing, " ").c_str());
+    spacing_data.append_child(pugi::node_pcdata).set_value(geometryString(spacing).c_str());
 
     for (const auto & [buffer_name, original_buffer] : _out_buffers)
     {

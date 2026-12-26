@@ -4,7 +4,7 @@
 		<Topology TopologyType="3DCoRectMesh" Dimensions="17 17 17" />
 		<Geometry Type="ORIGIN_DXDYDZ">
 			<DataItem Format="XML" Dimensions="3">0 0 0</DataItem>
-			<DataItem Format="XML" Dimensions="3">0.392699 0.392699 0.392699</DataItem>
+			<DataItem Format="XML" Dimensions="3">0.39269908169872414 0.39269908169872414 0.39269908169872414</DataItem>
 		</Geometry>
 		<Grid Name="TimeSeries" GridType="Collection" CollectionType="Temporal">
 			<Grid Name="T0" GridType="Uniform">
@@ -37,6 +37,15 @@
 				</Attribute>
 				<Attribute Name="F_8" Center="Cell">
 					<DataItem DataType="Float" Dimensions="16 16 16" Format="HDF">mech3d_parallel.h5:/F_8.0</DataItem>
+				</Attribute>
+				<Attribute Name="disp_x" Center="Node">
+					<DataItem DataType="Float" Dimensions="17 17 17" Format="HDF">mech3d_parallel.h5:/disp_x.0</DataItem>
+				</Attribute>
+				<Attribute Name="disp_y" Center="Node">
+					<DataItem DataType="Float" Dimensions="17 17 17" Format="HDF">mech3d_parallel.h5:/disp_y.0</DataItem>
+				</Attribute>
+				<Attribute Name="disp_z" Center="Node">
+					<DataItem DataType="Float" Dimensions="17 17 17" Format="HDF">mech3d_parallel.h5:/disp_z.0</DataItem>
 				</Attribute>
 				<Attribute Name="phase" Center="Cell">
 					<DataItem DataType="Float" Dimensions="16 16 16" Format="HDF">mech3d_parallel.h5:/phase.0</DataItem>
@@ -76,6 +85,15 @@
 				<Attribute Name="F_8" Center="Cell">
 					<DataItem DataType="Float" Dimensions="16 16 16" Format="HDF">mech3d_parallel.h5:/F_8.1</DataItem>
 				</Attribute>
+				<Attribute Name="disp_x" Center="Node">
+					<DataItem DataType="Float" Dimensions="17 17 17" Format="HDF">mech3d_parallel.h5:/disp_x.1</DataItem>
+				</Attribute>
+				<Attribute Name="disp_y" Center="Node">
+					<DataItem DataType="Float" Dimensions="17 17 17" Format="HDF">mech3d_parallel.h5:/disp_y.1</DataItem>
+				</Attribute>
+				<Attribute Name="disp_z" Center="Node">
+					<DataItem DataType="Float" Dimensions="17 17 17" Format="HDF">mech3d_parallel.h5:/disp_z.1</DataItem>
+				</Attribute>
 				<Attribute Name="phase" Center="Cell">
 					<DataItem DataType="Float" Dimensions="16 16 16" Format="HDF">mech3d_parallel.h5:/phase.1</DataItem>
 				</Attribute>
@@ -113,6 +131,15 @@
 				</Attribute>
 				<Attribute Name="F_8" Center="Cell">
 					<DataItem DataType="Float" Dimensions="16 16 16" Format="HDF">mech3d_parallel.h5:/F_8.2</DataItem>
+				</Attribute>
+				<Attribute Name="disp_x" Center="Node">
+					<DataItem DataType="Float" Dimensions="17 17 17" Format="HDF">mech3d_parallel.h5:/disp_x.2</DataItem>
+				</Attribute>
+				<Attribute Name="disp_y" Center="Node">
+					<DataItem DataType="Float" Dimensions="17 17 17" Format="HDF">mech3d_parallel.h5:/disp_y.2</DataItem>
+				</Attribute>
+				<Attribute Name="disp_z" Center="Node">
+					<DataItem DataType="Float" Dimensions="17 17 17" Format="HDF">mech3d_parallel.h5:/disp_z.2</DataItem>
 				</Attribute>
 				<Attribute Name="phase" Center="Cell">
 					<DataItem DataType="Float" Dimensions="16 16 16" Format="HDF">mech3d_parallel.h5:/phase.2</DataItem>
