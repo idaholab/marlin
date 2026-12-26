@@ -31,6 +31,22 @@ void addDataToHDF5(hid_t file_id,
 
 registerMooseObject("MarlinApp", XDMFTensorOutput);
 
+namespace
+{
+/// Space separated list in round trip precision. Readers recover the cell offset of a rank's
+/// subgrid from its origin and the grid spacing, which fails for large grids at the default six
+/// significant digits.
+std::string
+geometryString(const std::vector<Real> & values)
+{
+  std::ostringstream os;
+  os << std::setprecision(17);
+  for (const auto i : index_range(values))
+    os << (i ? " " : "") << values[i];
+  return os.str();
+}
+}
+
 InputParameters
 XDMFTensorOutput::validParams()
 {
@@ -91,10 +107,17 @@ XDMFTensorOutput::XDMFTensorOutput(const InputParameters & parameters)
       _output_mode[buffer_name[i]] = output_mode[i];
   }
 
+  // NODE mode builds the periodic continuation from the local tensor, which is only the correct
+  // neighbor data if the local tensor spans the whole domain. OVERSIZED_NODAL buffers already carry
+  // the shared boundary nodes of each rank and can be written as they are.
   if (_is_parallel)
     for (const auto & mode_pair : _output_mode)
-      if (mode_pair.second != OutputMode::CELL)
-        mooseError("XDMFTensorOutput currently supports only CELL output mode in parallel.");
+      if (mode_pair.second == OutputMode::NODE)
+        paramError("output_mode",
+                   "The NODE output mode (buffer '",
+                   mode_pair.first,
+                   "') is not supported when running on more than one MPI rank. Use CELL, or "
+                   "OVERSIZED_NODAL for buffers that already hold nodal data.");
 
 #ifdef LIBMESH_HAVE_HDF5
   // Check if the library is thread-safe
@@ -191,7 +214,7 @@ XDMFTensorOutput::init()
     auto data = geometry.append_child("DataItem");
     data.append_attribute("Format").set_value("XML");
     data.append_attribute("Dimensions") = sdim.c_str();
-    data.append_child(pugi::node_pcdata).set_value(Moose::stringify(origin, " ").c_str());
+    data.append_child(pugi::node_pcdata).set_value(geometryString(origin).c_str());
   }
 
   // -- Grid spacing
@@ -199,7 +222,7 @@ XDMFTensorOutput::init()
     auto data = geometry.append_child("DataItem");
     data.append_attribute("Format") = "XML";
     data.append_attribute("Dimensions") = sdim.c_str();
-    data.append_child(pugi::node_pcdata).set_value(Moose::stringify(dgrid, " ").c_str());
+    data.append_child(pugi::node_pcdata).set_value(geometryString(dgrid).c_str());
   }
 
   // - TimeSeries Grid
@@ -322,6 +345,33 @@ XDMFTensorOutput::writeLocalData()
     const auto sizes = buffer.sizes();
     if (sizes.size() < _dim)
       mooseError("Tensor has fewer dimensions than specified spatial dimension.");
+
+    // The XDMF file declares the nodal dimensions of the (rank local) grid for this data, so an
+    // oversized buffer must have exactly one more entry than the local cell count along each axis.
+    if (output_mode == OutputMode::OVERSIZED_NODAL)
+    {
+      const auto expected = localNodeCounts(_rank);
+      for (const auto i : make_range(_dim))
+        if (sizes[i] != expected[i])
+        {
+          // report the shapes in the axis order of the buffer, not the transposed output order
+          std::vector<int64_t> actual_shape(_dim), expected_shape(_dim);
+          for (const auto j : make_range(_dim))
+          {
+            actual_shape[mappedAxis(j)] = sizes[j];
+            expected_shape[mappedAxis(j)] = expected[j];
+          }
+          mooseError("Buffer '",
+                     buffer_name,
+                     "' is output in OVERSIZED_NODAL mode, but its local spatial shape (",
+                     Moose::stringify(actual_shape, ", "),
+                     ") on MPI rank ",
+                     _rank,
+                     " does not match the nodal shape of the local grid (",
+                     Moose::stringify(expected_shape, ", "),
+                     "), which is the local cell count plus one along each axis.");
+        }
+    }
 
     int64_t num_grid_fields = 1;
     for (const auto i : make_range(_dim))
@@ -484,12 +534,12 @@ XDMFTensorOutput::writeParallelXMF()
     auto origin_data = geometry.append_child("DataItem");
     origin_data.append_attribute("Format") = "XML";
     origin_data.append_attribute("Dimensions") = spacing_dims.c_str();
-    origin_data.append_child(pugi::node_pcdata).set_value(Moose::stringify(origin, " ").c_str());
+    origin_data.append_child(pugi::node_pcdata).set_value(geometryString(origin).c_str());
 
     auto spacing_data = geometry.append_child("DataItem");
     spacing_data.append_attribute("Format") = "XML";
     spacing_data.append_attribute("Dimensions") = spacing_dims.c_str();
-    spacing_data.append_child(pugi::node_pcdata).set_value(Moose::stringify(spacing, " ").c_str());
+    spacing_data.append_child(pugi::node_pcdata).set_value(geometryString(spacing).c_str());
 
     for (const auto & [buffer_name, original_buffer] : _out_buffers)
     {
@@ -504,8 +554,13 @@ XDMFTensorOutput::writeParallelXMF()
       for (std::size_t i = _dim; i < sizes.size(); ++i)
         num_scalar_fields *= sizes[i];
 
+      // nodal data shares the nodes on the boundary between neighboring rank blocks
+      const auto mode_it = _output_mode.find(buffer_name);
+      const bool is_cell = mode_it == _output_mode.end() || mode_it->second == OutputMode::CELL;
+      const char * center = is_cell ? "Cell" : "Node";
+
       const auto attr_names = buildAttributeNames(buffer_name, num_scalar_fields);
-      const std::string dims_str = dimsToString(cells);
+      const std::string dims_str = dimsToString(is_cell ? cells : nodes);
       const char * dtype_str =
           (original_buffer->dtype() == torch::kInt32 || original_buffer->dtype() == torch::kInt64)
               ? "Int"
@@ -522,7 +577,7 @@ XDMFTensorOutput::writeParallelXMF()
       {
         auto attr = subgrid.append_child("Attribute");
         attr.append_attribute("Name") = attr_name.c_str();
-        attr.append_attribute("Center") = "Cell";
+        attr.append_attribute("Center") = center;
 
         auto data = attr.append_child("DataItem");
         data.append_attribute("DataType") = dtype_str;

@@ -10,7 +10,9 @@
 #include "MooseError.h"
 #include "DomainAction.h"
 #include "MarlinUtils.h"
-#include <ATen/core/TensorBody.h>
+#include "GradientOperator.h"
+#include "FFTMechanics.h"
+#include "TensorProblem.h"
 
 registerMooseObject("MarlinApp", ComputeDisplacements);
 
@@ -18,35 +20,74 @@ InputParameters
 ComputeDisplacements::validParams()
 {
   InputParameters params = TensorOperator<>::validParams();
-  params.addClassDescription("Compute updated displacements from the deformation gradient tensor.");
+  params.addClassDescription(
+      "Compute nodal displacements from the cell centered deformation gradient tensor.");
   params.addRequiredParam<TensorInputBufferName>("F", "Deformation gradient tensor.");
+  params.addParam<MooseEnum>(
+      "gradient_operator",
+      GradientOperator::options(),
+      "Discrete gradient the deformation gradient was computed with. Must match the "
+      "`gradient_operator` of the mechanics solve.");
   return params;
 }
 
 ComputeDisplacements::ComputeDisplacements(const InputParameters & parameters)
-  : TensorOperator<>(parameters), _deformation_gradient_tensor(getInputBuffer("F"))
+  : TensorOperator<>(parameters),
+    _deformation_gradient_tensor(getInputBuffer("F")),
+    _gradient_operator(getParam<MooseEnum>("gradient_operator"))
 {
+  // The displacements are integrated in Fourier space. (This is checked here rather than in
+  // check(), as the reciprocal space grid used below does not exist in that mode.)
+  if (_domain.isRealSpaceMode())
+    mooseError("Nodal displacements are not available with the REAL_SPACE parallel mode, which "
+               "does not provide Fourier transforms.");
+
+  const auto q = GradientOperator::waveVector(_domain, _gradient_operator);
+  const auto q2 = torch::sum(q * q, -1, true);
+  const auto zero = q2 == 0;
+  _q_over_q2 = torch::where(zero, torch::zeros_like(q), q / torch::where(zero, 1.0, q2))
+                   .to(MooseTensor::complexFloatTensorOptions());
+  _factor = (GradientOperator::centerToNodePhase(_domain) * (-_imaginary)).unsqueeze(-1);
+
+  // On a decomposed domain the upper node layer of a rank along a decomposed axis is the first
+  // layer of the neighboring rank. A shift by one cell along axis d is the phase exp(i k_d h_d) in
+  // Fourier space, so that layer is the last local layer of the shifted field, which takes one
+  // additional inverse transform per non-empty subset of the decomposed axes.
+  const auto decomposed = _domain.getDecomposedAxes();
+  for (const auto d : make_range(_dim))
+    if (decomposed[d])
+      _decomposed_axes.push_back(d);
+
+  const auto & h = _domain.getGridSpacing();
+  _shift_phase.resize(std::size_t(1) << _decomposed_axes.size());
+  for (std::size_t mask = 1; mask < _shift_phase.size(); ++mask)
+  {
+    // the reciprocal axes are aligned with their dimension, so the sum broadcasts
+    auto phi = torch::zeros({}, _domain.getReciprocalAxis(0).options());
+    for (const auto b : index_range(_decomposed_axes))
+      if (mask & (std::size_t(1) << b))
+      {
+        const auto d = _decomposed_axes[b];
+        phi = phi + _domain.getReciprocalAxis(d) * h(d);
+      }
+    _shift_phase[mask] = torch::polar(torch::ones_like(phi), phi).unsqueeze(-1);
+  }
 }
 
 void
-saveDebug(const torch::Tensor & debug)
+ComputeDisplacements::check()
 {
-  // dump Ghat
-  MooseTensor::printTensorInfo("debug", debug);
-
-  std::size_t raw_size = debug.numel();
-  char * raw_ptr = static_cast<char *>(debug.data_ptr());
-
-  if (debug.dtype() == torch::kFloat32)
-    raw_size *= 4;
-  else if (debug.dtype() == torch::kFloat64)
-    raw_size *= 8;
-  else
-    mooseError("Unsupported output type");
-
-  auto file = std::fstream("debug.bin", std::ios::out | std::ios::binary);
-  file.write(raw_ptr, raw_size);
-  file.close();
+  // integrating F with a gradient operator other than the one it was computed with does not
+  // reproduce F
+  for (const auto & compute : _tensor_problem.getComputes())
+    if (const auto mech = dynamic_cast<const FFTMechanics *>(compute.get()))
+      if (!mech->gradientOperator().compareCurrent(_gradient_operator))
+        paramError("gradient_operator",
+                   "does not match the gradient operator '",
+                   std::string(mech->gradientOperator()),
+                   "' of the mechanics solve '",
+                   mech->name(),
+                   "'.");
 }
 
 void
@@ -56,52 +97,59 @@ ComputeDisplacements::computeBuffer()
   if (!F.defined())
     return;
 
-  // compute strain gradient tensor H
   mooseAssert(
       F.size(-1) == _dim && F.size(-2) == _dim,
       "Value dimensions of the deformation gradient tensor to not match the problem dimension");
 
-  const auto I3 = torch::eye(_dim, F.options());
-
+  // split into the affine part and the periodic fluctuation gradient H = grad u~
   const auto Fbox = _domain.average(F);
-
-  // const auto Hbar = _domain.fft(F - MooseTensor::unsqueeze0(Fbox, _dim));
   const auto Hbar = _domain.fft(F - Fbox);
 
-  const auto q = _domain.getKGrid() * (-_imaginary);
-  const auto Q = _domain.getKSquare();
+  // Integrate the fluctuation, H_ij = D_j u~_i, where D is the discrete gradient that maps nodal
+  // displacements to cell center gradients. Its symbol is i q exp(i k.h/2), so
+  // u~_i = -i exp(-i k.h/2) H_ij q_j / q^2 are the displacements at the cell corners (nodes).
+  const auto ubar = _factor * torch::einsum("...ij,...j->...i", {Hbar, _q_over_q2});
 
-  const auto numer = torch::einsum("...ij,...j->...i", {Hbar, q});
-  const auto denom = Q.unsqueeze(-1);
+  // fields[mask] is the fluctuation shifted by one cell along the decomposed axes in mask. Only
+  // the unshifted field exists on a domain that is not decomposed.
+  std::vector<torch::Tensor> fields(std::size_t(1) << _decomposed_axes.size());
+  fields[0] = _domain.ifft(ubar);
+  for (std::size_t mask = 1; mask < fields.size(); ++mask)
+    fields[mask] = _domain.ifft(_shift_phase[mask] * ubar);
 
-  const auto u_periodic_bar = torch::where(denom == 0, 0.0, numer / denom);
+  // Periodic wrap onto the oversized nodal grid (n+1 nodes per direction). A rank owns the full
+  // extent of the axes that are not decomposed, where the upper node layer is its own first layer.
+  const auto decomposed = _domain.getDecomposedAxes();
+  for (const auto d : make_range(_dim))
+    if (!decomposed[d])
+      for (auto & field : fields)
+        field = torch::cat({field, field.narrow(d, 0, 1)}, d);
 
-  torch::Tensor u_periodic;
-  torch::Tensor u_aff;
-
-  const auto & X = _domain.getXGrid();
-  u_aff = torch::einsum("ij,...j->...i", {Fbox - I3, X});
-  u_periodic = _domain.ifft(u_periodic_bar);
-
-  std::vector<int64_t> shape(_domain.getShape().begin(), _domain.getShape().end());
-  for (auto & n : shape)
-    n++;
-
-  namespace tf = torch::nn::functional;
-  auto interpolate = [&](auto mode)
+  // Along a decomposed axis the upper node layer is the first layer of the (periodic) neighbor,
+  // which is the last local layer of the field shifted along that axis. Edges and corners shared
+  // by several decomposed axes come from the fields that are shifted along all of them.
+  for (const auto b : index_range(_decomposed_axes))
   {
-    _u = tf::interpolate((u_aff + u_periodic).movedim(-1, 0).unsqueeze(1),
-                         tf::InterpolateFuncOptions().size(shape).mode(mode).align_corners(true))
-             .squeeze(1)
-             .movedim(0, -1);
-  };
+    const auto d = _decomposed_axes[b];
+    const auto bit = std::size_t(1) << b;
+    for (std::size_t mask = 0; mask < fields.size(); ++mask)
+      if (!(mask & bit))
+        fields[mask] = torch::cat({fields[mask], fields[mask | bit].narrow(d, -1, 1)}, d);
+  }
+  auto u = fields[0];
 
-  if (_dim == 3)
-    interpolate(torch::kTrilinear);
-  else if (_dim == 2)
-    interpolate(torch::kBilinear);
-  else if (_dim == 1)
-    interpolate(torch::kLinear);
-  else
-    mooseError("Unsupported problem dimension");
+  // affine part at the node positions
+  const auto H0 = Fbox - torch::eye(_dim, F.options());
+  const auto & h = _domain.getGridSpacing();
+  for (const auto d : make_range(_dim))
+  {
+    // node coordinates: lower corner of every cell plus the upper corner of the last cell
+    const auto centers = _domain.getAxis(d).reshape({-1});
+    const auto nodes = torch::cat({centers - h(d) / 2.0, centers.narrow(0, -1, 1) + h(d) / 2.0});
+    std::vector<int64_t> shape(_dim + 1, 1);
+    shape[d] = nodes.size(0);
+    u = u + nodes.reshape(shape) * H0.select(-1, d);
+  }
+
+  _u = u;
 }

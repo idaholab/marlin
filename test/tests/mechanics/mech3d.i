@@ -60,9 +60,6 @@
         F = F
         K = K
         mu = mu
-        l_tol = 1e-2
-        nl_rel_tol = 2e-2
-        nl_abs_tol = 2e-2
         constitutive_model = hyper_elasticity
         stress = stress
         applied_macroscopic_strain = applied_strain
@@ -79,6 +76,8 @@
     [vonmises]
       type = ComputeVonMisesStress
       buffer = sV
+      # the constitutive model supplies the first Piola-Kirchhoff stress
+      F = F
     []
   []
 []
@@ -105,11 +104,11 @@
     execute_on = 'TIMESTEP_END'
   []
   [parallel]
-    # NODE and OVERSIZED_NODAL are not yet available in parallel output
+    # the NODE output mode is not available in parallel output
     type = XDMFTensorOutput
     file_base = mech3d_parallel
-    buffer = 'sV F phase'
-    output_mode = 'CELL CELL CELL'
+    buffer = 'disp sV F phase'
+    output_mode = 'OVERSIZED_NODAL CELL CELL CELL'
     enable_hdf5 = true
     execute_on = 'TIMESTEP_END'
   []

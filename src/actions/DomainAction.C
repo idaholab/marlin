@@ -883,6 +883,29 @@ DomainAction::getReciprocalAxis(std::size_t component) const
   mooseError("Invalid component");
 }
 
+std::array<bool, 3>
+DomainAction::getDecomposedAxes() const
+{
+  switch (_parallel_mode)
+  {
+    case ParallelMode::FFT_SLAB:
+      // x-z slabs stacked along y
+      return {{false, true, false}};
+
+    case ParallelMode::FFT_PENCIL:
+      // x pencils
+      return {{false, true, true}};
+
+    case ParallelMode::REAL_SPACE:
+      return {{_real_space_partitions[0] > 1,
+               _real_space_partitions[1] > 1,
+               _real_space_partitions[2] > 1}};
+
+    default:
+      return {{false, false, false}};
+  }
+}
+
 torch::Tensor
 DomainAction::fft(const torch::Tensor & t) const
 {
