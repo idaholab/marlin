@@ -467,11 +467,16 @@ TEST(GrainRemap, remapStepDenseStripes)
   auto res = GrainRemap::runRemapStep(eta, options, {});
   ASSERT_EQ(res.grains.size(), 4u);
   EXPECT_TRUE(res.conflicts.empty());
-  // all four grains are within 2*halo_width of each other except A-D
+  // A-B, B-C and C-D touch and A-C is separated by the 4 cells of B, so these pairs are
+  // within 2*halo_width. B-D (18 cells apart) and A-D are not and may share an order
+  // parameter. The centroid distances are A-B 13, B-C 11, C-D 19, A-C 24 and B-D 30, A-D 43
+  // cells. The bound must not sit on one of them: in the cell at the C|D interface both order
+  // parameters are 0.5 up to round-off, so it goes to either grain depending on the tanh
+  // implementation, which moves the centroid of D by half a cell.
   EXPECT_FALSE(res.remapped_grains.empty());
   for (std::size_t i = 0; i < res.grains.size(); ++i)
     for (std::size_t j = i + 1; j < res.grains.size(); ++j)
-      if (std::abs(res.grains[i].centroid[1] - res.grains[j].centroid[1]) < 30)
+      if (std::abs(res.grains[i].centroid[1] - res.grains[j].centroid[1]) < 27)
         EXPECT_NE(res.grains[i].new_color, res.grains[j].new_color);
 
   // the remap moves whole interface profiles: the sum over the order
