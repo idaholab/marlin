@@ -2,13 +2,14 @@
 
 !syntax description /Postprocessors/TensorExtremeValuePostprocessor
 
-Finds the largest (`torch::max`) or smallest (`torch::min`) value in the given buffer.
-
 ## Overview
 
-Computes the minimum or maximum over a scalar buffer. Choose the input with
-[!param](/Postprocessors/TensorExtremeValuePostprocessor/buffer) and the operation via
-[!param](/Postprocessors/TensorExtremeValuePostprocessor/value_type) set to `MIN` or `MAX`.
+Finds the smallest (`torch::min`) or largest (`torch::max`) entry of the buffer selected with
+[!param](/Postprocessors/TensorExtremeValuePostprocessor/buffer), as chosen by
+[!param](/Postprocessors/TensorExtremeValuePostprocessor/value_type) (`MIN` or `MAX`). The
+parameter has no default and must be set. The search runs over each rank's owned cells (no ghost
+layers) and the result is reduced over the ranks. For a buffer with component axes, all components
+are searched.
 
 ## Example Input File Syntax
 

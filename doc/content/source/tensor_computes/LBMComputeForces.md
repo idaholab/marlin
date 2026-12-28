@@ -2,13 +2,29 @@
 
 !syntax description /TensorComputes/Solve/LBMComputeForces
 
-LBMComputeForces calculates forces for LBM simulations. Currently available forces are gravity and buoyancy.
-
 ## Overview
 
-Computes body force contributions (e.g., gravity or external driving force) required by the
-LBM forcing term. For gravity, set [!param](/TensorComputes/Solve/LBMComputeForces/enable_gravity) to `true` and supply gravitational acceleration via [!param](/TensorComputes/Solve/LBMComputeForces/gravity). Please not that gravity is applied in `y` direction by default, but it can be changed to `x` or `z` by setting [!param](/TensorComputes/Solve/LBMComputeForces/gravity_direction) to `0` or `2` respectively. When coupling heat and mass transfer to enable Boussinesq approximation of buoyancy, set [!param](/TensorComputes/Solve/LBMComputeForces/enable_buoyancy) to `true` and supply temperature buffer via [!param](/TensorComputes/Solve/LBMComputeForces/temperature), reference temperature via [!param](/TensorComputes/Solve/LBMComputeForces/T0) and reference density via [!param](/TensorComputes/Solve/LBMComputeForces/rho0).
-output force buffer via [!param](/TensorComputes/Solve/LBMComputeForces/buffer).
+Computes a body-force density for the lattice Boltzmann forcing terms
+([LBMComputeVelocity.md], [LBMApplyForces.md]) into the vector buffer
+[!param](/TensorComputes/Solve/LBMComputeForces/buffer) (`value_dimensions = dim`). The force is
+zero except for its component along the axis
+[!param](/TensorComputes/Solve/LBMComputeForces/gravity_direction) (`0` for $x$, `1` for $y$, the
+default, `2` for $z$), which is the sum of the enabled terms:
+
+- gravity, with [!param](/TensorComputes/Solve/LBMComputeForces/enable_gravity):
+  $F = g \rho$, with the density $\rho$ of the buffer
+  [!param](/TensorComputes/Solve/LBMComputeForces/rho);
+- buoyancy in the Boussinesq approximation, with
+  [!param](/TensorComputes/Solve/LBMComputeForces/enable_buoyancy) (for coupled heat and mass
+  transfer): $F = g \rho_0 (T - T_0)$, with the temperature $T$ of the buffer
+  [!param](/TensorComputes/Solve/LBMComputeForces/temperature), the reference temperature $T_0$
+  ([!param](/TensorComputes/Solve/LBMComputeForces/T0)) and the reference density $\rho_0$
+  ([!param](/TensorComputes/Solve/LBMComputeForces/rho0)).
+
+Here $g$ is [!param](/TensorComputes/Solve/LBMComputeForces/gravity), taken with its sign along
+the axis in both terms: with $g > 0$, gravity pulls toward the positive axis and the buoyancy
+pushes the fluid with $T > T_0$ toward it. `gravity`, `T0` and `rho0` are numbers or names of
+scalar constants of the [TensorProblem.md].
 
 ## Example Input File Syntax
 

@@ -20,8 +20,11 @@ LBMComputeVelocity::validParams()
   params.addRequiredParam<TensorInputBufferName>("f", "Distribution function");
   params.addRequiredParam<TensorInputBufferName>("rho", "Density");
   params.addParam<TensorInputBufferName>("forces", "forces", "Force tensor");
-  params.addParam<bool>("enable_forces", false, "Whether to enable forces or no");
-  params.addParam<bool>("add_body_force", false, "Whether to enable forces or no");
+  params.addParam<bool>("enable_forces", false, "Whether to enable forces or not");
+  params.addParam<bool>("add_body_force",
+                        false,
+                        "Whether to add the constant body force body_force_x/y/z (as F/(2 rho)) to "
+                        "the velocity");
   params.addParam<MarlinConstantName>("body_force_x", "0.0", "Body force to be added in x-dir");
   params.addParam<MarlinConstantName>("body_force_y", "0.0", "Body force to be added in y-dir");
   params.addParam<MarlinConstantName>("body_force_z", "0.0", "Body force to be added in z-dir");

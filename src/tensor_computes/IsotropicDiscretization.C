@@ -19,8 +19,9 @@ addParams(InputParameters & params)
   params.addParam<MultiMooseEnum>(
       "periodic_axes",
       MultiMooseEnum("X=0 Y=1 Z=2"),
-      "Lattice Boltzmann grid: the axes on which the stencil wraps the field periodically. The "
-      "faces of the other axes give the field a zero normal gradient, as next to a wall.");
+      "Lattice Boltzmann grid: the axes on which the stencil wraps the field periodically (an axis "
+      "must also be periodic in the domain's periodic_directions to wrap). The faces of the other "
+      "axes give the field a zero normal gradient, as next to a wall.");
 }
 
 std::unique_ptr<LatticeFieldPadding>

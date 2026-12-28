@@ -47,7 +47,7 @@ error in that case.
 2. Add a `Calculator` filter with
 
    - `iHat * disp_x + jHat * disp_y + kHat * disp_z` for 3d
-   - `jHat * disp_x + kHat * disp_y` for 2d (this is the part of the +cooked+ XDMF implememntation in Paraview that the `transpose` can not completely fix)
+   - `jHat * disp_x + kHat * disp_y` for 2d (this is the part of the +cooked+ XDMF implementation in Paraview that the `transpose` can not completely fix)
 
 3. Add a `Warp By Vector` filter to apply the result vector from the calculator as displacements
 

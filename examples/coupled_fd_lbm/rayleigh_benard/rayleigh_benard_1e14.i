@@ -1,7 +1,5 @@
-# Experiment: turbulent Rayleigh-Benard convection at Ra = 1e14 and Pr = 1 on 11520 x 6480 cells
-# (74.6 million), a periodic 2D layer of aspect ratio 16:9, with the model of
-# rayleigh_benard_1e11.i. Whether it stays stable is what this input tests: if it does not, Ra is
-# halved (5e13, then 2.5e13).
+# Turbulent Rayleigh-Benard convection at Ra = 1e14 and Pr = 1 on 11520 x 6480 cells (74.6
+# million), a periodic 2D layer of aspect ratio 16:9.
 #
 # The flow is lattice Boltzmann (D2Q9, Smagorinsky-MRT collision) driven by the Boussinesq
 # buoyancy of a finite-difference temperature, which the flow advects (SolverSequence). The
@@ -13,9 +11,10 @@
 #
 # Units are lattice units: dx = 1 and a time step of `substeps` lattice time units. The free-fall
 # velocity sqrt(g beta dT H) = Uff = 0.1 (beta = 1). The viscosity follows from
-# Ra = Uff^2 H^2 / (nu alpha): nu = alpha = 6.5e-5, tau = 0.50019, much closer to 1/2 than the
-# 0.504 of rayleigh_benard_1e11.i. The free-fall Reynolds number sqrt(Ra / Pr) is 1e7 and the
-# free-fall time H / Uff 64800 lattice steps (12960 steps).
+# Ra = Uff^2 H^2 / (nu alpha): nu = alpha = 6.5e-5, tau = 0.50019, close to the stability limit
+# 1/2 of the collision. If a run diverges, lower Ra: halving it raises nu by sqrt(2) (tau =
+# 0.50027 at 5e13). The free-fall Reynolds number sqrt(Ra / Pr) is 1e7 and the free-fall time
+# H / Uff 64800 lattice steps (12960 steps).
 #
 # Resolution, with Nu ~ 0.138 Ra^0.285 ~ 1350 for 2D convection (extrapolated):
 #  - the thermal boundary layers, H / (2 Nu), are about 2.4 cells thick;
@@ -25,9 +24,9 @@
 # temperature takes no eddy diffusivity; the van Leer limiter's first-order fallback at the
 # extremes of T is its only smoothing.
 #
-# The run starts from the structure of the developed state, as rayleigh_benard_1e11.i does: a
-# well-mixed bulk at T0 with thermal boundary layers of local Rayleigh number Ra_delta = 1500,
-# here about 2 cells thick, rippled and seeded with a pseudo-random part per column.
+# The run starts from the structure of the developed state: a well-mixed bulk at T0 with thermal
+# boundary layers of local Rayleigh number Ra_delta = 1500, here about 2 cells thick, rippled and
+# seeded with a pseudo-random part per column.
 #
 # device_names = cpu here; on GPUs set Domain/device_names=cuda and bind one GPU to each rank.
 # The output, T every 200 steps (1000 lattice steps, 65 per free-fall time), is 0.6 GB per step

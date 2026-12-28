@@ -20,7 +20,9 @@ InputParameters
 ParsedCompute::validParams()
 {
   InputParameters params = TensorOperator<>::validParams();
-  params.addClassDescription("ParsedCompute object.");
+  params.addClassDescription(
+      "Evaluates a parsed expression of input buffers, constants and optional coordinates, or its "
+      "derivative.");
   params.addRequiredParam<std::string>("expression", "Parsed expression");
   params.addParam<std::vector<TensorInputBufferName>>(
       "inputs", {}, "Buffer names used in the expression");
@@ -42,7 +44,8 @@ ParsedCompute::validParams()
       std::vector<std::string>(),
       "Vector of values for the constants in constant_names (can be an FParser expression)");
   MooseEnum expandEnum("REAL RECIPROCAL NONE", "NONE");
-  params.addParam<MooseEnum>("expand", expandEnum, "Expand the tensor to full size.");
+  params.addParam<MooseEnum>(
+      "expand", expandEnum, "Expand the tensor to full size (not used in REAL_SPACE mode).");
   params.addParam<bool>("is_integer", false, "Turn the function result into an integer tensor");
   return params;
 }

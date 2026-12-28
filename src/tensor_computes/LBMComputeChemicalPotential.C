@@ -14,7 +14,8 @@ InputParameters
 LBMComputeChemicalPotential::validParams()
 {
   InputParameters params = LatticeBoltzmannOperator::validParams();
-  params.addClassDescription("Compute LB checmial potential for pahse field coupling.");
+  params.addClassDescription(
+      "Compute the chemical potential of the double-well free energy for the phase-field LBM.");
   params.addRequiredParam<TensorInputBufferName>("phi", "Phase field order parameter");
   params.addRequiredParam<TensorInputBufferName>("laplacian_phi",
                                                  "Laplacian of phase field order parameter");

@@ -17,7 +17,7 @@ InputParameters
 LBMMicroscopicZeroGradientBC::validParams()
 {
   InputParameters params = PopulationBC::validParams();
-  params.addClassDescription("LBMMicroscopicZeroGradientBC object");
+  params.addClassDescription("Zero normal gradient of the distributions on a domain face.");
   return params;
 }
 

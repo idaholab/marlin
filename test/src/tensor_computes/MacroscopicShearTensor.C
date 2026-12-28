@@ -17,7 +17,8 @@ InputParameters
 MacroscopicShearTensor::validParams()
 {
   InputParameters params = TensorOperator<>::validParams();
-  params.addClassDescription("DeGeus mechanics test material.");
+  params.addClassDescription(
+      "Applied macroscopic shear I + t e0 x e1 minus the average deformation gradient.");
   params.addParam<TensorInputBufferName>("F", "F", "Deformation gradient tensor.");
   params.addParam<std::vector<Real>>(
       "deformation_rate",

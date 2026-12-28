@@ -18,7 +18,8 @@ InputParameters
 PerformFFTTempl<forward>::validParams()
 {
   InputParameters params = TensorOperator<>::validParams();
-  params.addClassDescription("PerformFFT object.");
+  params.addClassDescription(forward ? "Forward FFT of the input buffer into reciprocal space."
+                                     : "Inverse FFT of the input buffer back into real space.");
   params.addParam<TensorInputBufferName>("input", "Input buffer name");
   return params;
 }

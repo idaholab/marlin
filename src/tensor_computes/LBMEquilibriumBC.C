@@ -24,13 +24,16 @@ LBMEquilibriumBCTempl<kind>::validParams()
   switch (kind)
   {
     case LBMEquilibriumBCKind::VALUE:
-      params.addClassDescription("LBMDirichletBC object");
+      params.addClassDescription("Non-equilibrium boundary condition with a prescribed boundary "
+                                 "value of the zeroth moment.");
       params.addParam<Real>("value",
                             "0.0"
                             "Value at the boundary");
       break;
     case LBMEquilibriumBCKind::GRADIENT:
-      params.addClassDescription("LBMNeumannBC object");
+      params.addClassDescription(
+          "Non-equilibrium boundary condition with a prescribed boundary gradient of the zeroth "
+          "moment.");
       params.addParam<Real>("gradient",
                             "0.0"
                             "Gradient at the boundary");

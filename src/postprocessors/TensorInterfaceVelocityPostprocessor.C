@@ -16,7 +16,8 @@ InputParameters
 TensorInterfaceVelocityPostprocessor::validParams()
 {
   InputParameters params = TensorPostprocessor::validParams();
-  params.addClassDescription("Compute the integral over a buffer");
+  params.addClassDescription(
+      "Compute a characteristic interface velocity from the change of a phase field buffer.");
   params.addParam<Real>("gradient_threshold",
                         1e-3,
                         "Ignore cells with a gradient component magnitude below this threshold.");

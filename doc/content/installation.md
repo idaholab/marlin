@@ -18,7 +18,7 @@ Check out and update the MOOSE submodule
 git submodule update --init moose
 ```
 
-Use the MOOSE configure script to enable libtorch and point it to the pytorch conda instalaltion.
+Use the MOOSE configure script to enable libtorch and point it to the pytorch conda installation.
 
 ```
 cd moose
@@ -125,7 +125,7 @@ source ./venv/bin/activate
 
 ### Grab an interactive node for testing
 
-[Auroa queues](https://docs.alcf.anl.gov/aurora/running-jobs-aurora/) and their respective min/max nodes.
+[Aurora queues](https://docs.alcf.anl.gov/aurora/running-jobs-aurora/) and their respective min/max nodes.
 
 ```
 qsub -q debug -I -l select=1 -l walltime=0:10:00 -l filesystems=home -A your_project

@@ -17,8 +17,15 @@ from interior nodes.
 Two prescription modes are available via
 [!param](/TensorComputes/BCs/LBMNonEquilibriumExtrapolation/prescribe_type):
 
-- `velocity` (default): The velocity is prescribed at the boundary and the density is extrapolated from the interior.
-- `density`: The density is prescribed and the velocity is extrapolated from the interior.
+- `velocity` (default): The velocity is prescribed at the boundary, with the components
+  [!param](/TensorComputes/BCs/LBMNonEquilibriumExtrapolation/ux),
+  [!param](/TensorComputes/BCs/LBMNonEquilibriumExtrapolation/uy) and
+  [!param](/TensorComputes/BCs/LBMNonEquilibriumExtrapolation/uz), and the density is extrapolated from the interior.
+- `density`: The density is prescribed,
+  [!param](/TensorComputes/BCs/LBMNonEquilibriumExtrapolation/prescribed_rho), and the velocity is
+  extrapolated from the interior.
+
+The prescribed values are numbers or names of scalar constants of the [TensorProblem.md].
 
 The extrapolation order is controlled by
 [!param](/TensorComputes/BCs/LBMNonEquilibriumExtrapolation/order):
@@ -28,9 +35,11 @@ The extrapolation order is controlled by
 
 All macroscopic quantities (density, velocity) and the equilibrium distribution are computed
 on-the-fly from the current (post-streaming) population, ensuring they are always consistent
-with the latest state of the distribution function.
+with the latest state of the distribution function. Every direction of the face cells is set.
 
-It supports domain faces (`left`, `right`, `top`, `bottom`, `front`, `back`).
+It supports the domain faces (`left`, `right`, `top`, `bottom`, `front`, `back`) only; `wall` and
+`region` set nothing. The interior neighbors are read on the rank that owns the face, so its block
+needs at least two cells (three for `second`) along the face's axis.
 
 ## Example Input File Syntax
 

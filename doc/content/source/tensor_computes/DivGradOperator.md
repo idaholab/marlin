@@ -4,8 +4,8 @@
 
 ## Overview
 
-Computes `factor` times $\nabla\cdot(D\nabla u)$ in real space for a cell-centered
-coefficient buffer $D$
+Computes `factor` times $\nabla\cdot(D\nabla u)$ in real space (it requires
+`parallel_mode = REAL_SPACE`) for a cell-centered coefficient buffer $D$
 ([!param](/TensorComputes/Solve/CentralDivGrad/coefficient)), as the
 difference of the face fluxes on each axis:
 
@@ -35,11 +35,14 @@ Applied explicitly the operator accepts $D$ of either sign with the arithmetic
 mean. A negative coefficient is useful e.g. as the explicit part of an IMEX
 split. In an implicit solve ([ImplicitFDSolver.md]) the operator must be
 semidefinite: $D < 0$ is an error, and so is $D = 0$ with the harmonic mean. Both
-are checked at every assembly.
+are checked at every solve.
 
-With the arithmetic mean, a face between two cells with $D = 0$ is shut. Without a time
-derivative (a steady field), cells whose faces are all shut make the operator singular,
-which is checked (a zero diagonal). A group of cells cut off from the rest by shut faces
+With the arithmetic mean, a face between two cells with $D = 0$ is shut. A cell whose faces
+are all shut and that has no time derivative weight (a steady field, or a zero coefficient of a
+[CoefficientTimeDerivativeOperator.md]) has a zero diagonal: [ImplicitFDSolver.md] holds it at
+its value if its right-hand side is zero (an inactive cell), and stops with an error if it is
+not, or if the field has no time derivative and no Dirichlet or Robin face (see the inactive
+cells of that page). A group of cells cut off from the rest by shut faces
 is not checked: each such group adds its own constant to the nullspace, so the solution
 there is not determined (e.g. $D = 1, 0, 0, 1$ in four cells between two zero-flux faces). Such islands are not
 supported in a steady solve. A [TimeDerivativeOperator.md] keeps the operator definite; a

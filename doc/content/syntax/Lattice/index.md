@@ -12,6 +12,9 @@ $\partial_a \phi \approx \frac{1}{c_s^2}\sum_i w_i e_{i,a}\,\phi(\mathbf{x}+\mat
 $\nabla^2 \phi \approx \frac{2}{c_s^2}\sum_i w_i\,[\phi(\mathbf{x}+\mathbf{e}_i) - \phi(\mathbf{x})]$,
 which `IsotropicGradient` and `IsotropicLaplacian` ([GradientOperator.md], [LaplacianOperator.md]) apply.
 
+A lattice needs `parallel_mode = REAL_SPACE` in the [Domain](syntax/Domain/index.md), and gives
+every buffer at least one ghost layer, in serial runs too.
+
 ## Example Input File Syntax
 
 !listing test/tests/lbm/channel2D.i block=Lattice

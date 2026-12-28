@@ -190,7 +190,7 @@ D = 5
     buffer = grad_phi
     input = phi
   []
-  [laplacian_phi]
+  [laplacian_phi_compute]
     type = IsotropicLaplacian
     buffer = laplacian_phi
     input = phi

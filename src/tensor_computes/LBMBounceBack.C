@@ -17,7 +17,8 @@ InputParameters
 LBMBounceBack::validParams()
 {
   InputParameters params = PopulationBC::validParams();
-  params.addClassDescription("LBMBounceBack object");
+  params.addClassDescription(
+      "Halfway bounce-back on a domain face or on the solid wall of the binary media.");
   params.addRequiredParam<TensorInputBufferName>("f_old", "Old state distribution function");
   params.addParam<bool>(
       "exclude_corners_x",

@@ -21,7 +21,11 @@ LBMCollisionDynamicsTempl<coll_dyn>::validParams()
 {
   InputParameters params = LatticeBoltzmannOperator::validParams();
 
-  params.addClassDescription("Template object for LBM collision dynamics");
+  const char * descriptions[] = {"BGK collision.",
+                                 "MRT collision.",
+                                 "BGK collision with a Smagorinsky eddy viscosity.",
+                                 "MRT collision with a Smagorinsky eddy viscosity."};
+  params.addClassDescription(descriptions[coll_dyn]);
   params.addRequiredParam<TensorInputBufferName>("f", "Input buffer distribution function");
   params.addRequiredParam<TensorInputBufferName>("feq",
                                                  "Input buffer equilibrium distribution function");

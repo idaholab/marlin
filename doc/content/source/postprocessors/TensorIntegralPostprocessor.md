@@ -2,13 +2,19 @@
 
 !syntax description /Postprocessors/TensorIntegralPostprocessor
 
-Takes the sum over all grid values multiplied by the grid cell volume.
-
 ## Overview
 
-Integrates the values in a scalar buffer over the domain by summing all entries and multiplying by
-the cell volume. Select the input with
-[!param](/Postprocessors/TensorIntegralPostprocessor/buffer).
+Integrates the buffer $u$ selected with
+[!param](/Postprocessors/TensorIntegralPostprocessor/buffer) over the domain. It computes the
+average of [TensorAveragePostprocessor.md] and multiplies it by the domain volume $V$ (the product
+of the domain extents):
+
+!equation
+\int u \, dV \approx \frac{V}{N} \sum_{\text{cells}} u = \Delta V \sum_{\text{cells}} u,
+
+with $N$ the number of grid cells and $\Delta V$ the cell volume. The sum runs over each rank's
+owned cells (no ghost layers) and over the ranks. For a buffer with component axes the average
+runs over the components too, so the result is the integral of the mean component.
 
 ## Example Input File Syntax
 

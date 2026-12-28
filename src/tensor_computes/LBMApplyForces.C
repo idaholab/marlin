@@ -21,7 +21,8 @@ LBMApplyForces::validParams()
   params.addRequiredParam<TensorInputBufferName>("rho", "Macroscopic density");
   params.addRequiredParam<TensorInputBufferName>("forces", "LBM forces");
   params.addRequiredParam<std::string>("tau0", "Relaxation parameter");
-  params.addClassDescription("Compute object for LB forces");
+  params.addClassDescription(
+      "Add the forcing term of a force density to a post-collision distribution.");
   return params;
 }
 

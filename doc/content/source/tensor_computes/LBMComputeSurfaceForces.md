@@ -2,19 +2,24 @@
 
 !syntax description /TensorComputes/Solve/LBMComputeSurfaceForces
 
-This object acts similarly to LBMComputeForces and computes surface forces from chemical potential and gradient of phase-field order parameter.
-
 ## Overview
 
-Computes interfacial tension force density from a chemical potential and gradient of phase field parameter for phase\-field LBM.
-coupling. Supply the chemical potential with
-[!param](/TensorComputes/Solve/LBMComputeSurfaceForces/chemical_potential) and the gradient with
-[!param](/TensorComputes/Solve/LBMComputeSurfaceForces/grad_phi). The result is a vector field
-written to [!param](/TensorComputes/Solve/LBMComputeSurfaceForces/buffer).
+Computes the interfacial tension force density of the phase-field lattice Boltzmann model,
+
+!equation
+\mathbf{F}_s = \mu \nabla\phi,
+
+from the chemical potential $\mu$
+([!param](/TensorComputes/Solve/LBMComputeSurfaceForces/chemical_potential), e.g. from
+[LBMComputeChemicalPotential.md]) and the gradient of the order parameter
+([!param](/TensorComputes/Solve/LBMComputeSurfaceForces/grad_phi)). The result is a vector field
+written to [!param](/TensorComputes/Solve/LBMComputeSurfaceForces/buffer)
+(`value_dimensions = dim`), which [LBMComputeVelocity.md] and [LBMForceDistribution.md] read as
+their `forces`.
 
 ## Example Input File Syntax
 
-!listing test/tests/lbm/phase.i block=TensorComputes/Solve/forces
+!listing examples/lbm/Phase-field/droplet_impact.i block=TensorComputes/Solve/compute_forces
 
 !syntax parameters /TensorComputes/Solve/LBMComputeSurfaceForces
 

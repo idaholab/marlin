@@ -38,7 +38,7 @@ AdamsBashforthMoulton::validParams()
   params.addParam<std::size_t>(
       "corrector_steps",
       0,
-      "Number the Adams-Moulton corrector steps to take (one is usually sufficient).");
+      "Number of the Adams-Moulton corrector steps to take (one is usually sufficient).");
   return params;
 }
 

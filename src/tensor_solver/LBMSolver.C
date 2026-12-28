@@ -23,9 +23,10 @@ LBMSolver::validParams()
                              "applies the population boundary conditions and runs the root "
                              "compute (moments, equilibrium, collision).");
   params.addParam<std::vector<TensorOutputBufferName>>(
-      "buffer", {}, "The buffer this solver is writing to");
+      "buffer", {}, "Distribution buffers streamed into, one per f_old entry");
 
-  params.addParam<std::vector<TensorInputBufferName>>("f_old", {}, "Old time step distribution");
+  params.addParam<std::vector<TensorInputBufferName>>(
+      "f_old", {}, "Post-collision distributions streamed from (their previous substep's state)");
   return params;
 }
 

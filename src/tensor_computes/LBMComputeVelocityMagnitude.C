@@ -14,7 +14,7 @@ InputParameters
 LBMComputeVelocityMagnitude::validParams()
 {
   InputParameters params = LatticeBoltzmannOperator::validParams();
-  params.addClassDescription("LBMComputeVelocityMagnitude object.");
+  params.addClassDescription("Compute the magnitude of a velocity buffer.");
   params.addRequiredParam<TensorInputBufferName>("velocity", "LBM velocity");
   return params;
 }

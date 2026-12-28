@@ -21,16 +21,22 @@ entry is a size, `Q` (the number of velocities of the [Lattice](syntax/Lattice/i
 
 A tensor compute may also assign a tensor with other trailing value dimensions to the buffer,
 e.g. the vector or symmetric rank-two tensor outputs of a NEML2 model. The former `VectorTensor`
-and `SR2Tensor` buffer types are deprecated aliases of `PlainTensorBuffer`.
+and `SR2Tensor` buffer types are deprecated aliases of `PlainTensorBuffer`. Unless read from a
+file (see below), the entries start at zero. A buffer that a compute uses without a
+`[TensorBuffers]` entry is added as a `PlainTensorBuffer` with the default parameters.
 
 [!param](/TensorBuffers/PlainTensorBuffer/dtype) selects floating point (default) or integer
-entries, e.g. for a binary media. A scalar field can be read from an HDF5 file with
-[!param](/TensorBuffers/PlainTensorBuffer/file): the dataset is named after the file (without
-`.h5`) and spans the global grid, and each rank reads its owned cells with MPI-IO. To create a
-compatible HDF5 file, see !listing examples/lbm/Karman-vortex/cylinder.ipynb
+entries, e.g. for a binary media. A scalar field (a buffer without value dimensions) can be read
+from an HDF5 file with [!param](/TensorBuffers/PlainTensorBuffer/file): the dataset is named after
+the file (without `.h5` and the directory) and spans the global grid, x index first (shape
+`(nx, ny[, nz])`), and each rank reads its owned cells with MPI-IO. The values are read without
+conversion, so the dataset holds 64-bit floats, or 64-bit integers for `dtype = int`. To create a
+compatible HDF5 file, see
+`examples/lbm/Karman-vortex/cylinder.ipynb`.
 
 Optional [!param](/TensorBuffers/PlainTensorBuffer/map_to_aux_variable) enables fast projection
-onto a matching mesh variable.
+of a scalar buffer onto a first-order Lagrange or constant monomial AuxVariable of a mesh with
+one element per grid cell (`mesh_mode = DOMAIN` in the [Domain](/DomainAction.md)).
 
 ## Example Input File Syntax
 

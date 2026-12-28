@@ -8,16 +8,17 @@
 
 The object expects:
 
-- `dmu_dn`: a vector-valued tensor buffer with trailing component dimension `3`
-- `g`: a scalar tensor buffer with the same spatial shape
+- [!param](/TensorComputes/Solve/AnisotropyTorque/dmu_dn): a real-space vector buffer with trailing component dimension `3`, such as the `dsigma_dgrad_grain1` output of [PairwiseAnisotropicGBEnergy.md]
+- [!param](/TensorComputes/Solve/AnisotropyTorque/g): a real-space scalar buffer with the same spatial shape
 
-It computes
+Any other shape is an error. Over the $d$ axes of the domain it computes
 
-\begin{equation}
-\sum_{i=0}^{\mathrm{dim}-1} \partial_i \left(d\mu/dn_i \cdot g\right)
-\end{equation}
+!equation
+\tau = \sum_{i=0}^{d-1} \partial_i \left( \frac{\partial \mu}{\partial n_i}\, g \right),
 
-using the same FFT-based gradient machinery as the other gradient computes.
+so the components of `dmu_dn` beyond the domain's dimension are ignored. Each derivative is
+spectral, $\partial_i f = \mathcal{F}^{-1}\{ i k_i \mathcal{F}\{f\}\}$, as in `SpectralGradient`
+([GradientOperator.md]), and the result is written in real space.
 
 ## Example Input File Syntax
 

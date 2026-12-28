@@ -2,7 +2,7 @@
 
 !syntax description /TensorComputes/Initialize/LBMComputeEffectiveRelaxation
 
-This compute object calculates a spatially varying effective relaxation time matrix for rarefied gas Lattice Boltzmann simulations. It accounts for slip and transitional flow regime effects through the local pore size and Knudsen number fields. Currently limited to D2Q9 stencils.
+This compute object calculates a spatially varying effective relaxation time matrix for rarefied gas Lattice Boltzmann simulations. It accounts for slip and transitional flow regime effects through the local pore size and Knudsen number fields. It is limited to the D2Q9 lattice; any other lattice is an error.
 
 ## Overview
 
@@ -22,7 +22,7 @@ Derived from second-order slip boundary theory:
 
 $$ \tau_q = \frac{1}{2} + \frac{3 + \pi \, A_2 \, (2\tau_s - 1)^2}{8\,(2\tau_s - 1)} $$
 
-where $A_2$ is the second-order slip coefficient (default 0.8).
+where $A_2$ is the second-order slip coefficient, [!param](/TensorComputes/Initialize/LBMComputeEffectiveRelaxation/A2).
 
 ### Diffusion relaxation ($\tau_d$)
 
@@ -30,29 +30,31 @@ Based on the ratio of mean free path to the effective pore spacing:
 
 $$ \tau_d = \frac{1}{2} + \frac{3\sqrt{3}}{8} \frac{\lambda}{dx \, (1 + 2\,\text{Kn})} $$
 
-where $\lambda$ is the molecular mean free path and $dx$ is the physical grid spacing.
+where $\lambda$ is the molecular mean free path, [!param](/TensorComputes/Initialize/LBMComputeEffectiveRelaxation/mfp), and $dx$ is the physical grid spacing, [!param](/TensorComputes/Initialize/LBMComputeEffectiveRelaxation/dx), both in meters.
 
 ### Relaxation matrix layout
 
-The output buffer has shape `(Nx, Ny, 1, 9)` and stores the **inverse** of each relaxation time (i.e. $1/\tau$) for compatibility with the MRT collision operator. The 9 entries per node are:
+The output buffer (`value_dimensions = Q`) stores the **inverse** of each relaxation time (i.e. $1/\tau$), the diagonal of the relaxation matrix that `LBMMRTCollision` reads per node with `is_dynamic_relaxation` (see [LBMCollisionDynamics.md]). The 9 entries per node follow the moments of the D2Q9 moment matrix of [LBMD2Q9.md]:
 
-| Index | Mode | Value |
+| Index | Moment | Value |
 |-------|------|-------|
-| 0 | Conserved (density) | 1 |
-| 1 | Conserved | 1/1.1 |
-| 2 | Conserved | 1/1.2 |
-| 3 | Diffusion | $1/\tau_d$ |
-| 4 | Energy flux | $1/\tau_q$ |
-| 5 | Diffusion | $1/\tau_d$ |
-| 6 | Energy flux | $1/\tau_q$ |
-| 7 | Shear stress | $1/\tau_s$ |
-| 8 | Shear stress | $1/\tau_s$ |
+| 0 | Density $\rho$ | 1 |
+| 1 | Energy $e$ | 1/1.1 |
+| 2 | Energy square $\epsilon$ | 1/1.2 |
+| 3 | Momentum $j_x$ | $1/\tau_d$ |
+| 4 | Energy flux $q_x$ | $1/\tau_q$ |
+| 5 | Momentum $j_y$ | $1/\tau_d$ |
+| 6 | Energy flux $q_y$ | $1/\tau_q$ |
+| 7 | Shear stress $p_{xx}$ | $1/\tau_s$ |
+| 8 | Shear stress $p_{xy}$ | $1/\tau_s$ |
 
 ### Requirements
 
-- A `binary_media` buffer must be set in the [TensorProblem.md] (solid cells are zeroed out).
-- Only D2Q9 stencils are currently supported.
-- Input buffers `local_pore_size` and `local_Knudsen_number` must be provided (typically loaded from HDF5 files).
+- Only the D2Q9 lattice is supported.
+- The buffers [!param](/TensorComputes/Initialize/LBMComputeEffectiveRelaxation/local_pore_size) and [!param](/TensorComputes/Initialize/LBMComputeEffectiveRelaxation/local_Knudsen_number) must be provided (typically loaded from HDF5 files).
+- With a binary media on the [TensorProblem.md], the solid cells are zeroed out.
+
+The result depends only on these two buffers, so the object skips the computation while neither they nor the output buffer have changed.
 
 ## Example Input File Syntax
 

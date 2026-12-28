@@ -4,11 +4,13 @@
 
 ## Overview
 
-`UpwindAdvection` computes `factor` times $-\nabla\cdot(\mathbf{u}T)$ in real space, for a
-field $T$ ([!param](/TensorComputes/Solve/UpwindAdvection/input)) carried by a cell-centered
-velocity $\mathbf{u}$ ([!param](/TensorComputes/Solve/UpwindAdvection/velocity), a buffer with
-`value_dimensions = dim`, such as the velocity of a lattice Boltzmann flow). It is written in
-finite-volume flux form, as the difference of the fluxes through the faces of each cell:
+`UpwindAdvection` computes `factor` times $-\nabla\cdot(\mathbf{u}T)$ in real space (it requires
+`parallel_mode = REAL_SPACE`), for a field $T$
+([!param](/TensorComputes/Solve/UpwindAdvection/input)) carried by a cell-centered velocity
+$\mathbf{u}$ ([!param](/TensorComputes/Solve/UpwindAdvection/velocity), a buffer with
+`value_dimensions = dim`, such as the velocity of a lattice Boltzmann flow; a velocity without
+at least `dim` components along its last axis is an error). It is written in finite-volume flux
+form, as the difference of the fluxes through the faces of each cell:
 
 !equation
 \left[-\nabla\cdot(\mathbf{u}T)\right]_i = -\sum_{d}
@@ -92,9 +94,11 @@ face velocity is the boundary cell's own:
 - where it points out (outflow), the flux carries the boundary cell's face value, so the face
   needs no particular condition (a [TensorNeumannBC.md] keeps the diffusion flux there zero).
 
-Every open face needs a boundary condition on $T$. Walls are listed separately from the
-velocity's own boundary conditions on purpose: next to a half-way bounce-back wall the lattice
-Boltzmann velocity of the boundary cell is small but not zero, and would leak a flux.
+Every open face needs a boundary condition on $T$, as does every other non-periodic face, since
+the operator reads $T$ with one ghost layer (on a wall the ghost value is not used). Listing a
+periodic face or a face beyond the domain's dimension is an error. Walls are listed separately
+from the velocity's own boundary conditions on purpose: next to a half-way bounce-back wall the
+lattice Boltzmann velocity of the boundary cell is small but not zero, and would leak a flux.
 
 ## Example Input File Syntax
 

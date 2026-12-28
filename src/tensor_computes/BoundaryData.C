@@ -120,10 +120,9 @@ BoundaryData::functionFaceValue(Real t) const
   for (const auto i : make_range(face_shape[0]))
     for (const auto j : make_range(face_shape[1]))
       for (const auto k : make_range(face_shape[2]))
-        values.push_back(_function->value(t,
-                                          Point(position(0, i),
-                                                dim > 1 ? position(1, j) : 0.0,
-                                                dim > 2 ? position(2, k) : 0.0)));
+        values.push_back(_function->value(
+            t,
+            Point(position(0, i), dim > 1 ? position(1, j) : 0.0, dim > 2 ? position(2, k) : 0.0)));
   face_shape.resize(dim);
   return torch::tensor(values, torch::TensorOptions().dtype(torch::kDouble))
       .reshape(face_shape)

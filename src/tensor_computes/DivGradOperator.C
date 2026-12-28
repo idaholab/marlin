@@ -27,7 +27,8 @@ CentralDivGrad::validParams()
       "Mean of the two cells' D on a face: harmonic (exact for a jump in D on a cell face, "
       "requires D_i D_j > 0) or arithmetic (for a D that can reach zero).");
   params.addClassDescription(
-      "Computes div(D grad u) for a cell-centered coefficient D using finite differences.");
+      "Computes factor * div(D grad u) for a cell-centered coefficient D with central finite "
+      "differences and a harmonic or arithmetic face mean of D.");
   return params;
 }
 

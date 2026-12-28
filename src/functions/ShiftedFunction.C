@@ -15,12 +15,17 @@ ShiftedFunction::validParams()
 {
   InputParameters params = Function::validParams();
   params.addClassDescription(
-      "A function that returns a the value of another function shifted in x, y, z, and t.");
-  params.addParam<Point>("shift", Point(), "The shift vector added to the sample location when evaluating the coupled function.");
+      "A function that returns the value of another function shifted in x, y, z, and t.");
+  params.addParam<Point>(
+      "shift",
+      Point(),
+      "The shift vector added to the sample location when evaluating the coupled function.");
   params.declareControllable("shift");
-  params.addParam<Real>("delta_t", 0, "The time added to the sample time when evaluating the coupled function.");
+  params.addParam<Real>(
+      "delta_t", 0, "The time added to the sample time when evaluating the coupled function.");
   params.declareControllable("delta_t");
-  params.addRequiredParam<FunctionName>("function", "The function to evaluate at the shifted location and time.");
+  params.addRequiredParam<FunctionName>(
+      "function", "The function to evaluate at the shifted location and time.");
   return params;
 }
 

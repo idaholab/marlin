@@ -22,9 +22,9 @@ SmoothRectangleCompute::validParams()
   params.addRequiredParam<Real>("x1", "The x coordinate of the lower left-hand corner of the box.");
   params.addRequiredParam<Real>("x2",
                                 "The x coordinate of the upper right-hand corner of the box.");
-  params.addRequiredParam<Real>("y1", "The x coordinate of the lower left-hand corner of the box.");
+  params.addRequiredParam<Real>("y1", "The y coordinate of the lower left-hand corner of the box.");
   params.addRequiredParam<Real>("y2",
-                                "The x coordinate of the upper right-hand corner of the box.");
+                                "The y coordinate of the upper right-hand corner of the box.");
   params.addParam<Real>("z1", 0, "The z coordinate of the lower left-hand corner of the box.");
   params.addParam<Real>("z2", 0, "The z coordinate of the upper right-hand corner of the box.");
   MooseEnum interpolationFunction("COS TANH");

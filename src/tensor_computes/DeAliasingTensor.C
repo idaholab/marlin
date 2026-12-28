@@ -19,7 +19,10 @@ DeAliasingTensor::validParams()
   InputParameters params = TensorOperator<>::validParams();
   params.addClassDescription("Create a de-aliasing filter.");
   MooseEnum deAliasingMethod("SHARP HOULI");
-  params.addRequiredParam<MooseEnum>("method", deAliasingMethod, "Prefactor");
+  params.addRequiredParam<MooseEnum>(
+      "method",
+      deAliasingMethod,
+      "De-aliasing filter: SHARP (the 2/3 rule) or HOULI (the Hou-Li exponential filter)");
   params.addParam<Real>("p", 16, "Hou-Li filter exponent");
   params.addParam<Real>("alpha", 36, "Hou-Li filter pre-factor");
 

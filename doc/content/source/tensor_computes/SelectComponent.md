@@ -8,7 +8,8 @@ Copies component [!param](/TensorComputes/Solve/SelectComponent/component) (0 fo
 2 for $z$) of the vector buffer [!param](/TensorComputes/Solve/SelectComponent/input) into the
 scalar [!param](/TensorComputes/Solve/SelectComponent/buffer), so that a component can be used
 where a scalar buffer is read, e.g. in a [ParsedCompute.md] expression. It is the inverse of
-[StackTensors.md].
+[StackTensors.md]. The copy includes the ghost layers. The input must have one trailing axis
+after the spatial ones, with an entry for `component`; otherwise the compute stops with an error.
 
 ## Example Input File Syntax
 

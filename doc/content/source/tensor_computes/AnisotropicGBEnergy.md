@@ -20,7 +20,9 @@ Only points where $|\nabla \eta|$ clears a gradient-magnitude threshold are pass
 |\nabla \eta|_{\mathrm{thresh}} = \frac{2}{W \cosh^2(4)}
 \end{equation}
 
-which is negligible one interface width from the boundary. Outside this masked region, `dsigma_dn` is zero (there is no boundary to differentiate), while the energy buffer is filled with the largest energy value measured anywhere in the domain (or `1.0` if no interface point was found anywhere), to avoid introducing an artificial low-energy region in the bulk.
+which is negligible one interface width from the boundary. Outside this masked region, `dsigma_dn` is zero (there is no boundary to differentiate), while the energy buffer is filled with the largest energy value evaluated on the local grid (or `1.0` if no interface point was found there), to avoid introducing an artificial low-energy region in the bulk.
+
+The grid points are processed in chunks of at most `chunk_size` points, which bounds the peak memory of the model evaluation and its autograd graph.
 
 In two dimensions, `SpectralGradient` ([GradientOperator.md]) with `components = 3` zero-pads the third (z) component of the gradient, so the model receives normals of the form $(\nabla_x \eta, \nabla_y \eta, 0)$ and must be trained (or otherwise tolerant of) this convention.
 

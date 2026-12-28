@@ -23,7 +23,10 @@ of $\rho$ and $u$ and take the other from this relation:
 
 The incoming populations are then set from their opposites,
 $f_i = f_{\bar{\imath}} + 2 w_i / c_s^2 \, e_i \, \rho u$. D2Q9 uses the Zou-He formulas with the
-tangential momentum correction instead. Every face of the domain is supported.
+tangential momentum correction instead. The known populations are read from
+[!param](/TensorComputes/BCs/LBMZouHeDensityBC/f), normally the streamed distribution itself, and
+`value` is a number or the name of a scalar constant of the [TensorProblem.md]. Every face of the
+domain is supported; `wall` and `region` set nothing.
 
 ### Part of a face
 

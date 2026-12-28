@@ -57,7 +57,7 @@ struct Constant : public ConstantBase
 }
 
 /**
- * Problem for solving eigenvalue problems
+ * Problem that holds and runs the tensor buffers, computes, solver, outputs and lattice
  */
 class TensorProblem : public FEProblem, public DomainInterface
 {
@@ -158,7 +158,7 @@ public:
   /// a [Lattice] alone may only provide the isotropic stencils of an FD problem
   bool latticeGrid() const { return _lattice_grid; }
   /// the halo every buffer carries once a [Lattice] is declared, at which the lattice Boltzmann
-  /// computes address their owned cells (1 in parallel, 0 in serial)
+  /// computes address their owned cells (1, in serial too)
   const unsigned int & getLatticeGhostRadius() const { return _lattice_ghost_radius; }
   /// owned cells along x, y, z (1 along z in 2D)
   const std::vector<int64_t> & getOwnedShape() const { return _owned_shape; }

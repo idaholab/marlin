@@ -39,6 +39,12 @@ $w_0/\Delta t$ at every grid spacing ($w_0 = 1$ for backward Euler). With BDF2, 
 with the step ratio, so the multigrid coarse levels are rebuilt whenever either $\Delta t$ or
 the ratio changes.
 
+## Example Input File Syntax
+
+Variable-step BDF2 diffusion of a periodic Fourier mode:
+
+!listing test/tests/implicit_fd/bdf2_mode.i block=TensorComputes/Solve TensorSolver
+
 !syntax parameters /TensorComputes/Solve/TimeDerivativeOperator
 
 !syntax inputs /TensorComputes/Solve/TimeDerivativeOperator

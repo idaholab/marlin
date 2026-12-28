@@ -9,9 +9,12 @@ the outward normal. See the [BCs system](syntax/TensorComputes/BCs/index.md) for
 discretization and for $c$ varying along the face
 ([!param](/TensorComputes/BCs/TensorRobinBC/c_function) or
 [!param](/TensorComputes/BCs/TensorRobinBC/c_buffer)). $a/2 + b/\Delta x$ must be nonzero, with
-$\Delta x$ the grid spacing normal to the face. For $a < 0$ the ghost value amplifies the
-boundary-adjacent cell, and explicit time integration diverges. [ImplicitFDSolver.md] supports a
-Robin face with the 3-point stencil only, and rejects one with $a b < 0$ (see that page).
+$\Delta x$ the grid spacing normal to the face. For $a b < 0$ the ghost value amplifies the
+boundary-adjacent cell (its coefficient $-(a/2 - b/\Delta x)/(a/2 + b/\Delta x)$ on that cell
+exceeds 1 in magnitude), and explicit time integration can diverge. [ImplicitFDSolver.md]
+supports a Robin face ($a$ and $b$ both nonzero) only with stencils that reach one cell across
+the face, not with the 5-point Laplacian or a biharmonic, and rejects one with $a b < 0$ (see
+that page).
 
 ## Example Input File Syntax
 

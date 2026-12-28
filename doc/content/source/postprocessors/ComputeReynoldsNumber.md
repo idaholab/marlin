@@ -2,14 +2,21 @@
 
 !syntax description /UserObjects/ComputeReynoldsNumber
 
-The ComputeReynoldsNumber objects acts on speed buffer. The inputs tau and diameter are relaxation parameter and the representative scale respectively. The return value is Reynolds number.
-
 ## Overview
 
-Computes the Reynolds number `Re = U D / \nu` from a speed buffer and user\-provided length scale.
-Provide the speed via [!param](/Postprocessors/ComputeReynoldsNumber/buffer), relaxation parameter
-through [!param](/Postprocessors/ComputeReynoldsNumber/tau), and the characteristic
-diameter with [!param](/Postprocessors/ComputeReynoldsNumber/diameter).
+Computes the Reynolds number of a lattice Boltzmann flow from the speed buffer selected with
+[!param](/Postprocessors/ComputeReynoldsNumber/buffer):
+
+!equation
+\text{Re} = \frac{\bar U D}{\nu}, \qquad \nu = \frac{\tau - 1/2}{\sqrt{3}},
+
+where $\bar U$ is the mean of all entries of the buffer, $D$ the characteristic length given by
+[!param](/Postprocessors/ComputeReynoldsNumber/diameter), and $\tau$ the relaxation time given by
+[!param](/Postprocessors/ComputeReynoldsNumber/tau). Both parameters take a number or the name of
+a scalar constant declared with [!param](/Problem/TensorProblem/scalar_constant_names). The mean
+runs over the rank's whole local buffer, including its ghost layers (every buffer of a lattice
+Boltzmann problem carries one ghost layer) and the solid cells, and it is not reduced over the MPI
+ranks.
 
 ## Example Input File Syntax
 

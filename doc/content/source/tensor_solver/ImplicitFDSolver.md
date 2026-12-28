@@ -10,16 +10,24 @@ Solves each field $u$ in [!param](/TensorSolver/ImplicitFDSolver/buffer) implici
 \sum_i A_i u = \sum_i r_i + f,
 
 where the $A_i$ are the finite-difference operators listed in
-[!param](/TensorSolver/ImplicitFDSolver/operators) (as written, with no sign change), the
-$r_i$ their right-hand side contributions, and $f$ the optional explicit
-[!param](/TensorSolver/ImplicitFDSolver/source). Backward Euler diffusion
-$\partial_t u = D \nabla^2 u + f$ is written with a [TimeDerivativeOperator.md] (action
-$u/\Delta t$, contribution $u^n/\Delta t$) and a [LaplacianOperator.md] with `factor = -D`;
-the time derivative's `order = 2` gives variable-step BDF2 instead.
+[!param](/TensorSolver/ImplicitFDSolver/operators) (as written, with no sign change; one
+`;`-separated list per field), the $r_i$ their right-hand side contributions, and $f$ the
+optional explicit [!param](/TensorSolver/ImplicitFDSolver/source) (none, or one per field).
+Backward Euler diffusion $\partial_t u = D \nabla^2 u + f$ is written with a
+[TimeDerivativeOperator.md] (action $u/\Delta t$, contribution $u^n/\Delta t$) and a
+[LaplacianOperator.md] with `factor = -D`; the time derivative's `order = 2` gives variable-step
+BDF2 instead.
+
+Every operator must act on its field and expose its stencil: [TimeDerivativeOperator.md],
+[CoefficientTimeDerivativeOperator.md], the central and isotropic Laplacian
+([LaplacianOperator.md]) and biharmonic ([BiharmonicOperator.md]), or [DivGradOperator.md]. The
+solver needs `parallel_mode = REAL_SPACE`, and it solves once per time step (it takes no
+`substeps`).
 
 The operator is applied matrix-free with each operator's own kernel. The system must be symmetric
 positive definite, or positive semidefinite with the constants as its nullspace (a steady periodic
-Laplacian). In the singular case the right-hand side must have zero mean up to round-off, and the
+Laplacian); an operator that is neither, such as a Laplacian with `factor >= 0`, is an error.
+In the singular case the right-hand side must have zero mean up to round-off, and the
 zero-mean solution is returned. The round-off is measured against the largest
 $\sum |b|$ of the field's solves so far: a conserved source that decays (e.g. the charge of a
 concentration whose fluctuations die out) keeps the round-off mean of its largest size, which
@@ -51,17 +59,20 @@ $\|b - A u\|_2 \le$ [!param](/TensorSolver/ImplicitFDSolver/l_tol) $\|b\|_2$, st
 previous solution. When a solve does not converge within
 [!param](/TensorSolver/ImplicitFDSolver/l_max_its) iterations, a
 `TensorSolveIterationAdaptiveDT` time stepper retries the time step with a smaller time step;
-with any other time stepper it is an error. After the solve, the
-operators' output buffers hold the operators applied to the new solution.
+with any other time stepper it is an error (in a [SolverSequence.md], only the first solver
+may fail). After the solve, the operators' output buffers hold the operators applied to the new
+solution.
 
-The [!param](/TensorSolver/ImplicitFDSolver/root_compute) is evaluated before every solve (with
-[!param](/TensorSolver/ImplicitFDSolver/nonlinear_solve): at every iterate) to update the explicit
-terms, such as the source. The field operators in it are skipped, since the
-solve applies them itself.
+The [!param](/TensorSolver/ImplicitFDSolver/root_compute) is evaluated once per time step, before
+the first field solve (with [!param](/TensorSolver/ImplicitFDSolver/nonlinear_solve): at every
+iterate), to update the explicit terms, such as the source. The field operators in it are
+skipped, since the solve applies them itself.
 
 The `PETSC` linear solver (the default except on MPS) is PETSc's conjugate gradient method
-preconditioned by geometric multigrid (`KSPCG` + `PCMG`), in double precision on CPU or CUDA. The
-fine level applies the operators matrix-free; the coarse levels are the operators rediscretized on
+preconditioned by geometric multigrid (`KSPCG` + `PCMG`), in double precision on CPU or CUDA. It
+is an error on MPS, in single precision, and on CUDA unless PETSc and libtorch are both built
+with CUDA. The fine level applies the operators matrix-free; the coarse levels are the operators
+rediscretized on
 grids coarsened by two per axis and assembled, connected by cell-centered multilinear interpolation.
 Every level but the coarsest, which is solved by LU, is smoothed by two sweeps of the `smoother`.
 The default, `CHEBYSHEV`, is PCMG's default Chebyshev smoother, preconditioned by SOR on the coarse
@@ -81,10 +92,15 @@ $1/\Delta t$, so at large time steps the first residuals exceed PETSc's default 
 tolerance on a converging solve.
 PETSc options apply with the field name as prefix: `petsc_options_iname = '-pc_type'` with
 `petsc_options_value = 'jacobi'` sets `-u_pc_type jacobi` for field `u`. The block options apply to
-every field, and command line options (e.g. `-u_mg_levels_ksp_max_it 3`) override them.
+every field, and command line options (e.g. `-u_mg_levels_ksp_max_it 3`) override them. The
+number of multigrid levels follows from the grid and the stencil width, so
+`-<buffer>_pc_mg_levels` is an error. PETSc matches option names regardless of case, so two
+fields whose names differ only in case are an error, as is a field named `nonlinear` or starting
+with `nonlinear_` (the prefix of the nonlinear solve).
 
 The `TORCH_PCG` linear solver is a Jacobi preconditioned conjugate gradient method in torch. It runs
-on every device, in single precision on devices without double precision support.
+on every device, in single precision on devices without double precision support. Setting
+`smoother` with it is an error.
 
 ## Nonlinear iteration
 
@@ -93,9 +109,11 @@ With `nonlinear_solve = true` each step is iterated to the fully implicit step o
 the driver independently of `linear_solver`: `TORCH` is a
 plain Picard iteration in torch, `PETSC` a PETSc SNES (options prefix `nonlinear_`), and `AUTO`
 selects `PETSC` with `linear_solver = PETSC` or when nonlinear options are given, `TORCH`
-otherwise. Options starting with `-snes` or `-npc_` in `petsc_options` go to the SNES; the other
-options configure the field solves and are an error unless `linear_solver = PETSC`. Empty option
-lists count as no options.
+otherwise. Options starting with `-snes` or `-npc_` in `petsc_options` go to the SNES and are an
+error with `nonlinear_solver = TORCH`; the other options configure the field solves and are an
+error unless `linear_solver = PETSC`. Empty option lists count as no options. Without
+`nonlinear_solve`, the SNES options, `nonlinear_solver`, `nl_rel_tol`, `nl_abs_tol` and
+`nl_max_its` are errors.
 
 The SNES can drive the torch field solves, e.g. Anderson mixing on MPS. Its vectors then live on
 the host (also on CUDA when PETSc is built without CUDA; with a CUDA PETSc they stay on the
@@ -145,13 +163,14 @@ side, including the fluxes, must then have zero mean up to round-off. Source and
 balance in the continuous problem generally leave a discrete mean of order $h^2$, which is an
 error: the data must balance on the grid. Supported are:
 
-- the time derivative;
-- the Laplacian, with Dirichlet, Neumann and Robin faces for the 3-point stencil and Dirichlet
-  and Neumann faces for the 5-point stencil, whose second ghost layer makes a Robin operator
-  nonsymmetric;
+- the time derivative, with or without a coefficient;
+- the Laplacian, with Dirichlet, Neumann and Robin faces for the 3-point and the isotropic
+  stencil, which reach one cell across a face, and Dirichlet and Neumann faces for the 5-point
+  stencil, whose second ghost layer makes a Robin operator nonsymmetric;
 - [DivGradOperator.md], with Dirichlet, Neumann and Robin faces;
-- the 3-point [BiharmonicOperator.md], with Dirichlet faces ($u = g$, $\nabla^2 u = 0$)
-  and Neumann faces ($\partial u/\partial n = q$, $\partial(\nabla^2 u)/\partial n = 0$).
+- the 3-point and the isotropic [BiharmonicOperator.md], with Dirichlet faces ($u = g$,
+  $\nabla^2 u = 0$) and Neumann faces ($\partial u/\partial n = q$,
+  $\partial(\nabla^2 u)/\partial n = 0$); the 5-point biharmonic on periodic domains only.
 
 A Robin face with $a b < 0$ is an error: its ghost term $a / (a/2 + b/\Delta x)$ turns negative
 once $\Delta x < 2 |b / a|$, after which the operator may be indefinite, depending on the rest of
@@ -177,6 +196,7 @@ diagonal), and
 so is the row of a coarse cell whose children are all inactive. The inactive set is found again
 in every solve, so it follows a changing coefficient. It is an error if
 
+- a cell has a negative diagonal (the operator is not positive definite there),
 - a cell has a zero diagonal and a nonzero right-hand side (the equations there have no
   solution),
 - a cell has a zero diagonal and nonzero off-diagonal entries (the operator is indefinite), or

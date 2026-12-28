@@ -22,7 +22,7 @@ ReciprocalMatDiffusion::validParams()
   params.addRequiredParam<TensorInputBufferName>("chemical_potential",
                                                  "Chemical potential buffer name");
   params.addRequiredParam<TensorInputBufferName>("mobility", "Mobility buffer name");
-  params.addParam<TensorInputBufferName>("psi", "Variable to impose Neuamnn BC.");
+  params.addParam<TensorInputBufferName>("psi", "Variable to impose Neumann BC.");
   params.addParam<bool>("always_update_psi", false, "Set to true if the BC changes .");
   return params;
 }

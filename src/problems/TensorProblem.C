@@ -30,8 +30,9 @@ InputParameters
 TensorProblem::validParams()
 {
   InputParameters params = FEProblem::validParams();
-  params.addClassDescription(
-      "A normal Problem object that adds the ability to perform spectral solves.");
+  params.addClassDescription("The Marlin problem: holds the tensor buffers, computes, solver, "
+                             "outputs and lattice, and runs "
+                             "them.");
   params.set<bool>("skip_nl_system_check") = true;
   params.addParam<bool>("print_debug_output", false, "Show Tensor specific debug outputs");
   params.addParam<TensorInputBufferName>(

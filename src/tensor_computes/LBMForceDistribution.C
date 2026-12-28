@@ -17,7 +17,7 @@ LBMForceDistribution::validParams()
 {
   InputParameters params = LatticeBoltzmannOperator::validParams();
   params.addClassDescription(
-      "Compute object for the force distribution function (source term) for phase field model..");
+      "Compute object for the force distribution function (source term) for phase field model.");
   params.addRequiredParam<TensorInputBufferName>("grad_phi",
                                                  "Gradient of LBM phase field parameter");
   params.addRequiredParam<TensorInputBufferName>("velocity", "LBM fluid velocity");

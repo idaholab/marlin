@@ -2,13 +2,19 @@
 
 !syntax description /TensorComputes/BCs/LBMMicroscopicZeroGradientBC
 
-This object implements zero flux Neumann BC on LBM distribution functions.
-
 ## Overview
 
-Imposes zero normal gradient on the microscopic distributions at selected domain faces. Choose
-faces via [!param](/TensorComputes/BCs/LBMMicroscopicZeroGradientBC/boundary) and provide the
-target distribution via [!param](/TensorComputes/BCs/LBMMicroscopicZeroGradientBC/buffer).
+Imposes a zero normal gradient on the microscopic distributions at a domain face, e.g. at an
+outflow: after streaming, every population of the face cells is copied from the cell one layer
+inside the domain,
+
+!equation
+f_i(\mathbf{x}_b) = f_i(\mathbf{x}_b - \mathbf{n}),
+
+with $\mathbf{n}$ the outward normal of the face. Choose the face via
+[!param](/TensorComputes/BCs/LBMMicroscopicZeroGradientBC/boundary) and provide the distribution via
+[!param](/TensorComputes/BCs/LBMMicroscopicZeroGradientBC/buffer). Only the domain faces are
+supported: `wall` and `region` set nothing.
 
 ## Example Input File Syntax
 

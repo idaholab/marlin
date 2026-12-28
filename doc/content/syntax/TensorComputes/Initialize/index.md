@@ -5,7 +5,10 @@ tensors. Dependency resolution is applied to automatically sort the execution or
 
 ## Example Input File Syntax
 
-!! Describe and include an example of how to use the Initialize system.
+A random initial concentration, the constant reciprocal-space factors of a Cahn-Hilliard solve,
+and an initial chemical potential:
+
+!listing examples/cahn_hilliard/cahnhilliard.i block=TensorComputes/Initialize
 
 !syntax list /TensorComputes/Initialize objects=True actions=False subsystems=False
 

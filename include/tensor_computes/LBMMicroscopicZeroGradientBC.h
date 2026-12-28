@@ -12,7 +12,7 @@
 #include "PopulationBC.h"
 
 /**
- * LBMBounceBack object
+ * Zero normal gradient of the distributions on a domain face
  */
 class LBMMicroscopicZeroGradientBC : public PopulationBC
 {
@@ -22,6 +22,7 @@ public:
   LBMMicroscopicZeroGradientBC(const InputParameters & parameters);
 
   void computeBuffer() override;
+
 protected:
   void apply(DomainFace face) override;
 };

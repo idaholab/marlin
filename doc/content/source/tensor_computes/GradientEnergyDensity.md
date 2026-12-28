@@ -8,7 +8,8 @@ their gradient vector buffers (e.g. as produced by [GradientOperator.md]).
 ## Overview
 
 The object expects `gradient_buffers` to list one vector-valued tensor buffer per order
-parameter, each with trailing component dimension `3` and matching spatial shape. It computes
+parameter, each with trailing component dimension `3` (in 2D, set `components = 3` on the
+gradient compute) and matching spatial shape. It computes
 
 \begin{equation}
 \frac{1}{2} \kappa \sum_{i} |\nabla \eta_i|^2

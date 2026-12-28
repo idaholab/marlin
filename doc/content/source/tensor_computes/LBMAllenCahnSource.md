@@ -2,18 +2,27 @@
 
 !syntax description /TensorComputes/Solve/LBMAllenCahnSource
 
-This compute object adds the Allen-Cahn source term to the phase field distribution function for lattice Boltzmann simulations.
-
 ## Overview
 
-Computes the conservative Allen\-Cahn source that couples the phase field order parameter to the
-hydrodynamic velocity. The source includes an anti\-diffusion term that maintains the interface
-thickness at $D$ lattice units. Provide the phase field via
-[!param](/TensorComputes/Solve/LBMAllenCahnSource/phi), the velocity via
-[!param](/TensorComputes/Solve/LBMAllenCahnSource/velocity), and the gradient via
-[!param](/TensorComputes/Solve/LBMAllenCahnSource/grad_phi). The relaxation parameter is set with
-[!param](/TensorComputes/Solve/LBMAllenCahnSource/tau) and interface thickness with
-[!param](/TensorComputes/Solve/LBMAllenCahnSource/thickness).
+Adds the source term of the conservative Allen-Cahn equation to the phase-field distribution
+[!param](/TensorComputes/Solve/LBMAllenCahnSource/buffer), normally the post-collision one, after
+the collision has written it:
+
+!equation
+h_i \leftarrow h_i + \left(1 - \frac{1}{2\tau}\right) \frac{w_i\, \mathbf{e}_i \cdot \mathbf{A}}{c_s^2},
+\qquad
+\mathbf{A} = (\phi\mathbf{u})^{n} - (\phi\mathbf{u})^{n-1} + \frac{4 c_s^2\, \phi(1 - \phi)}{D}\,
+\frac{\nabla\phi}{|\nabla\phi|}
+
+with the order parameter $\phi$ ([!param](/TensorComputes/Solve/LBMAllenCahnSource/phi)), the
+velocity $\mathbf{u}$ ([!param](/TensorComputes/Solve/LBMAllenCahnSource/velocity)), the gradient
+$\nabla\phi$ ([!param](/TensorComputes/Solve/LBMAllenCahnSource/grad_phi)), the relaxation time
+$\tau$ of the phase-field collision ([!param](/TensorComputes/Solve/LBMAllenCahnSource/tau)) and
+the interface thickness $D$ in lattice units
+([!param](/TensorComputes/Solve/LBMAllenCahnSource/thickness)). The last term is the
+anti-diffusion that keeps the interface at its thickness. The time derivative of $\phi\mathbf{u}$
+is the difference to its value at the previous run of this compute (zero before the first one).
+`tau` and `thickness` are numbers or names of scalar constants of the [TensorProblem.md].
 
 ## Example Input File Syntax
 

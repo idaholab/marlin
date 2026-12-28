@@ -11,6 +11,11 @@ equilibrium part from the prescribed boundary moment:
 !equation
 f_i = f_i^{eq}(\rho_b, \mathbf{u}) + f_i^{old} - f_i^{eq}
 
+with $f^{old}$ the previous substep's state of
+[!param](/TensorComputes/BCs/LBMDirichletBC/f_old) (normally the post-collision distribution), $f^{eq}$ the
+equilibrium buffer [!param](/TensorComputes/BCs/LBMDirichletBC/feq) and $\mathbf{u}$ the
+[!param](/TensorComputes/BCs/LBMDirichletBC/velocity) of the cell.
+
 One template provides two objects:
 
 - `LBMDirichletBC` fixes the value of a macroscopic moment (like density or temperature) at the
@@ -19,17 +24,18 @@ One template provides two objects:
   [LBMZouHeVelocityBC](LBMZouHeBC.md) for those.
 - `LBMNeumannBC` fixes a gradient at the boundary, $\rho_b = \rho +$
   [!param](/TensorComputes/BCs/LBMNeumannBC/gradient), with $\rho$ the moment in the boundary
-  cell. On a domain face it sets the incoming (missing) directions only. The gradient is that of
-  the distribution functions (a microscopic quantity), not of the macroscopic moment.
+  cell ([!param](/TensorComputes/BCs/LBMNeumannBC/rho)). On a domain face it sets the incoming
+  (missing) directions only.
 
 Both support the domain faces (`left`, `right`, `top`, `bottom`, `front`, `back`), `wall` for the
-solid walls of the binary media and `region` for the cells of the binary media marked with
-[!param](/TensorComputes/BCs/LBMDirichletBC/region_id). On `wall` and `region` they set every
-direction. The `region` boundary lets different walls of the domain carry different values.
+wall layer of the binary media (the fluid cells next to a solid cell) and `region` for the cells of
+the binary media marked with [!param](/TensorComputes/BCs/LBMDirichletBC/region_id). On `wall` and
+`region` they set every direction. The `region` boundary lets different walls of the domain carry
+different values; it needs `region_id` and sets nothing without it.
 
 ## Example Input File Syntax
 
-!listing
+!listing!
 [TensorComputes]
   [BCs]
     [walls]
@@ -56,7 +62,7 @@ direction. The `region` boundary lets different walls of the domain carry differ
     []
   []
 []
-!listing-end
+!listing-end!
 
 !syntax parameters /TensorComputes/BCs/LBMDirichletBC
 

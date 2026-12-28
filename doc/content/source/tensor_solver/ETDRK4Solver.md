@@ -30,6 +30,13 @@ $h$ changes. Each stage evaluates the nonlinear term at its own time, so a time-
 $\hat N$ is integrated to fourth order. The optional
 [!param](/TensorSolver/ETDRK4Solver/substeps) parameter subdivides each transient step.
 
+$\hat u$ is the [!param](/TensorSolver/ETDRK4Solver/reciprocal_buffer), $L$ the
+[!param](/TensorSolver/ETDRK4Solver/linear_reciprocal) (`0` for $L = 0$) and $\hat N$ the
+[!param](/TensorSolver/ETDRK4Solver/nonlinear_reciprocal) of a variable
+[!param](/TensorSolver/ETDRK4Solver/buffer); the root compute writes $\hat u$ and $\hat N$ from
+the variables. Several variables advance together: each stage sets all of them (transformed back
+to real space) before the root compute evaluates their nonlinear terms.
+
 ## Example Input File Syntax
 
 !listing test/tests/solvers/etdrk4_diffusion.i block=TensorSolver

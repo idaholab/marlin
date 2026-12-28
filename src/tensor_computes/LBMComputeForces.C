@@ -22,13 +22,14 @@ LBMComputeForces::validParams()
 
   params.addParam<std::string>("rho0", "1.0", "Reference density");
   params.addParam<std::string>("T0", "1.0", "Reference temperature");
-  params.addParam<std::string>("gravity", "0.001", "Gravitational accelaration");
-  params.addParam<Real>("gravity_direction", 1, "Gravitational accelaration direction");
+  params.addParam<std::string>("gravity", "0.001", "Gravitational acceleration");
+  params.addParam<Real>("gravity_direction", 1, "Gravitational acceleration direction");
 
   params.addParam<bool>("enable_gravity", false, "Whether to consider gravity");
   params.addParam<bool>("enable_buoyancy", false, "Whether to consider buoyancy");
 
-  params.addClassDescription("Compute object for LB forces");
+  params.addClassDescription(
+      "Compute a gravity and/or Boussinesq buoyancy force density along one axis.");
   return params;
 }
 
