@@ -61,10 +61,11 @@ N_{ik} = \frac{1}{\mu_0 q^2}\left(\delta_{ik} - \frac{\lambda_0+\mu_0}{\lambda_0
 \end{equation}
 
 All iterates are compatible by construction, so one tangent application and one FFT pair are
-needed per linear iteration. The nonlinear residual is the energy norm of the equilibrium residual,
-$\sqrt{\langle r, \Gamma^0 r\rangle / N}$ with $r=-P$, which `nl_abs_tol` and `nl_rel_tol` refer
-to, and `l_tol` is the relative reduction of that norm in each linear solve. Newton steps are
-safeguarded by halving the step while it more than doubles the residual norm
+needed per linear iteration. The nonlinear residual is the energy norm of the equilibrium residual
+scaled by the reference shear modulus, $\sqrt{\langle r, \Gamma^0 r\rangle / (N \mu_0)}$ with
+$r=-P$. It is strain like (a stress divided by a modulus), so `nl_abs_tol` does not depend on the
+units of the moduli. `nl_abs_tol` and `nl_rel_tol` refer to this norm, and `l_tol` is the relative
+reduction of that norm in each linear solve. Newton steps are safeguarded by halving the step while it more than doubles the residual norm
 ([!param](/TensorComputes/Solve/FFTMechanics/max_backtracks)). In single precision the residual
 reaches its round-off floor for tolerances below about $10^{-5}$. There, and only there, a residual
 that stops decreasing within two orders of magnitude of the requested tolerance is accepted, and a

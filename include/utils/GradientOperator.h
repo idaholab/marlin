@@ -16,7 +16,9 @@ class DomainAction;
 /**
  * Discrete gradient operators for cell centered fields on the regular grid, expressed through
  * real wave vector fields q. All projection and Green operators built from q are homogeneous of
- * degree zero in q, so common complex phases and scalar prefactors are dropped.
+ * degree zero in q, so the complex phase common to all components, i exp(i k.h/2), is dropped. The
+ * real per component prefactors (2/h_j for the rotated scheme) are kept: they differ between the
+ * components, and q/q^2, which integrates a gradient, is not scale invariant.
  */
 namespace GradientOperator
 {

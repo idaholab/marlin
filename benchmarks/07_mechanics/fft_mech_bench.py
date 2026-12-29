@@ -68,7 +68,11 @@ class Grid:
             for j in range(self.dim):
                 others = [k for k in range(self.dim) if k != j]
                 q[..., j] = 2 / self.h * s[..., j] * c[..., others].prod(-1)
-            q[q.abs() < 1e-12 * (2 / self.h)] = 0.0
+                # cos(xi_k/2) vanishes exactly at the Nyquist mode of direction k (even grids);
+                # select it by index, as GradientOperator.C does
+                if self.n % 2 == 0:
+                    for k in others:
+                        q[..., j][xi[..., k].abs() > math.pi * (1 - 1 / self.n)] = 0.0
         else:
             raise ValueError(scheme)
         return q

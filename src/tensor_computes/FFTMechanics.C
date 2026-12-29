@@ -11,6 +11,7 @@
 #include "MooseError.h"
 #include "MarlinUtils.h"
 #include "GradientOperator.h"
+#include "Conversion.h"
 #include <ATen/TensorIndexing.h>
 #include <ATen/core/TensorBody.h>
 #include <ATen/ops/unsqueeze_ops.h>
@@ -50,8 +51,10 @@ FFTMechanics::validParams()
       preconditioner,
       "REFERENCE_MATERIAL: Newton-PCG on the stress residual, preconditioned with the Green "
       "operator of a homogeneous isotropic reference medium built from the averages of `K` and "
-      "`mu`. Convergence is measured on the energy norm of the equilibrium residual, sqrt(<r, "
-      "Gamma0 r> / N). NONE: projection scheme of de Geus et al. (unpreconditioned CG on the "
+      "`mu`. Convergence is measured on the strain like energy norm of the equilibrium residual, "
+      "sqrt(<r, Gamma0 r> / (N mu0)) with the average shear modulus mu0, which is independent of "
+      "the units of the moduli. NONE: projection scheme of de Geus et al. (unpreconditioned CG on "
+      "the "
       "projected tangent, convergence measured on the norm of the Newton update).");
   params.addParam<MooseEnum>(
       "gradient_operator",
@@ -161,11 +164,17 @@ FFTMechanics::solveReferencePCG()
   auto z = applyGreen(r);
   auto rz = dot(r, z);
 
-  const Real n_cells = _domain.getNumberOfCells();
-  const auto rho0 = std::sqrt(std::max(rz, 0.0) / n_cells);
+  // Residual norm sqrt(<r, Gamma0 r> / (N mu0)). <r, Gamma0 r> is an energy density (stress
+  // squared over modulus); dividing by the reference shear modulus makes the norm strain like, so
+  // that the absolute tolerance does not depend on the units of the moduli.
+  const Real norm_scale = _domain.getNumberOfCells() * mu0;
+  const auto rho0 = std::sqrt(std::max(rz, 0.0) / norm_scale);
   unsigned int linear_its = 0;
   unsigned int stalled = 0;
   Real rz_last = 0.0;
+  // step length and linear solve truncation of the previous Newton iteration (for reporting)
+  Real step = 1.0;
+  bool truncated = false;
   const bool single_precision = _tP.scalar_type() == torch::kFloat32;
 
   for (unsigned int iiter = 0;; ++iiter)
@@ -174,11 +183,13 @@ FFTMechanics::solveReferencePCG()
       mooseError("Non-finite residual in the mechanics solve. The constitutive model may have "
                  "rejected the deformation state (e.g. an inverted cell); try a smaller load "
                  "increment.");
-    const auto rho = std::sqrt(std::max(rz, 0.0) / n_cells);
+    const auto rho = std::sqrt(std::max(rz, 0.0) / norm_scale);
 
     if (_verbose)
       _console << iiter << " |R|=" << rho << "\t|R/R0|=" << (rho0 > 0.0 ? rho / rho0 : 0.0)
-               << "\tlinear its=" << linear_its << std::endl;
+               << "\tlinear its=" << linear_its << (step < 1.0 ? "\tstep=" : "")
+               << (step < 1.0 ? Moose::stringify(step) : "")
+               << (truncated ? "\tnegative curvature" : "") << std::endl;
 
     if (rho <= _nl_abs_tol || rho <= _nl_rel_tol * rho0)
       break;
@@ -186,6 +197,8 @@ FFTMechanics::solveReferencePCG()
     // Round-off floor (single precision only, where it is reached well above 1e-8): accept a
     // residual that has stopped decreasing if it is within two orders of magnitude of the
     // requested tolerance. In double precision a stalled iteration is never accepted.
+    // 0.81 = 0.9^2: rz is the squared norm, so an iteration counts as stalled if it reduced the
+    // residual norm by less than 10%
     stalled = (iiter > 0 && rz > 0.81 * rz_last) ? stalled + 1 : 0;
     rz_last = rz;
     if (single_precision && stalled >= 2 &&
@@ -207,6 +220,7 @@ FFTMechanics::solveReferencePCG()
     auto x = torch::zeros_like(r);
     auto p = z;
     const auto rz0 = rz;
+    truncated = false;
     for (unsigned int k = 0; k < _l_max_its; ++k)
     {
       const auto Kp = K_dF(p);
@@ -215,6 +229,7 @@ FFTMechanics::solveReferencePCG()
       if (pKp <= 0.0)
       {
         // negative curvature: truncate (on the first iteration take a reference medium step)
+        truncated = true;
         if (k == 0)
           x = p;
         break;
@@ -235,7 +250,7 @@ FFTMechanics::solveReferencePCG()
     // enforced: for non-convex energies it stalls the iteration in tiny steps. The accepted
     // residual is reused, so a full step costs nothing extra.
     const auto F_old = _u;
-    Real step = 1.0;
+    step = 1.0;
     for (unsigned int bt = 0;; ++bt)
     {
       _u = F_old + step * x;

@@ -38,12 +38,21 @@ waveVector(const DomainAction & domain, const MooseEnum & type)
   const auto & h = domain.getGridSpacing();
   const auto & n = domain.getGridSize();
 
+  // Nyquist mode of direction d (even grids only), |k_d| h_d = pi. The tolerance only has to
+  // separate it from the neighbouring mode, which is 2 pi / n_d away.
+  const auto isNyquist = [&](unsigned int d)
+  {
+    const auto kd = k.select(-1, d);
+    if (n[d] % 2 != 0)
+      return torch::zeros_like(kd, torch::kBool);
+    return torch::abs(kd) * h(d) > libMesh::pi * (1.0 - 1.0 / n[d]);
+  };
+
   if (type == "FOURIER")
   {
     auto nyquist = torch::zeros_like(k.select(-1, 0), torch::kBool);
     for (const auto d : make_range(dim))
-      if (n[d] % 2 == 0)
-        nyquist = nyquist | (torch::abs(k.select(-1, d)) * h(d) > libMesh::pi - 1e-6);
+      nyquist = nyquist | isNyquist(d);
     return torch::where(nyquist.unsqueeze(-1), torch::zeros_like(k), k);
   }
 
@@ -59,9 +68,11 @@ waveVector(const DomainAction & domain, const MooseEnum & type)
     auto qj = s[j] * (2.0 / h(j));
     for (const auto d : make_range(dim))
       if (d != j)
-        qj = qj * c[d];
-    // remove round-off remnants of cos(pi/2) at the Nyquist modes
-    qj = torch::where(torch::abs(qj) < 1e-6 * (2.0 / h(j)), torch::zeros_like(qj), qj);
+      {
+        // cos(k_d h_d/2) vanishes exactly at the Nyquist mode of direction d; select that mode by
+        // its index rather than by magnitude, which would also remove small physical components
+        qj = torch::where(isNyquist(d), torch::zeros_like(qj), qj * c[d]);
+      }
     components.push_back(qj);
   }
   return torch::stack(components, -1);
