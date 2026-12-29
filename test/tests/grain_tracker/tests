@@ -292,6 +292,7 @@
                   'touching grains on different order parameters, the order parameters summing '
                   'to one, and grain ids that seed the grain tracker.'
     max_parallel = 1
+    min_slots = 2 # 200 MB observed in the 'Test parallel' recipe, which allows 200 MB per slot
   []
 
   [polycrystal_voronoi_real_space]
@@ -335,6 +336,7 @@
                   'parameter overlap that marks the grain boundaries, and write them to an XDMF '
                   'file.'
     max_parallel = 1
+    min_slots = 2 # 205 MB observed in the 'Test parallel' recipe, which allows 200 MB per slot
   []
 
   [output_fields_real_space]
