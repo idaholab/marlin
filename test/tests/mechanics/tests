@@ -104,6 +104,7 @@
 
   [mechanics_2d_projection_fourier]
     type = XDMFDiff
+    center = both
     input = mech.i
     xdmfdiff = mech_projection_fourier.xmf
     cli_args = 'TensorOutputs/active=serial TensorOutputs/serial/file_base=mech_projection_fourier TensorComputes/Solve/root/mech/preconditioner=NONE TensorComputes/Solve/root/mech/gradient_operator=FOURIER TensorComputes/Postprocess/displacements/gradient_operator=FOURIER'
