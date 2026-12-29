@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<Xdmf xmlns:xi="http://www.w3.org/2003/XInclude" Version="2.2">
+	<Domain>
+		<Topology TopologyType="3DCoRectMesh" Dimensions="5 5 17" />
+		<Geometry Type="ORIGIN_DXDYDZ">
+			<DataItem Format="XML" Dimensions="3">0 0 0</DataItem>
+			<DataItem Format="XML" Dimensions="3">1.5708 1.5708 0.392699</DataItem>
+		</Geometry>
+		<Grid Name="TimeSeries" GridType="Collection" CollectionType="Temporal">
+			<Grid Name="T0" GridType="Uniform">
+				<Time Value="1" />
+				<xi:include xpointer="xpointer(//Xdmf/Domain/Topology)" />
+				<xi:include xpointer="xpointer(//Xdmf/Domain/Geometry)" />
+				<Attribute Name="c" Center="Cell">
+					<DataItem DataType="Float" Dimensions="4 4 16" Format="HDF">eigenstrain.h5:/c.0</DataItem>
+				</Attribute>
+				<Attribute Name="disp_x" Center="Cell">
+					<DataItem DataType="Float" Dimensions="4 4 16" Format="HDF">eigenstrain.h5:/disp_x.0</DataItem>
+				</Attribute>
+				<Attribute Name="mumech" Center="Cell">
+					<DataItem DataType="Float" Dimensions="4 4 16" Format="HDF">eigenstrain.h5:/mumech.0</DataItem>
+				</Attribute>
+			</Grid>
+		</Grid>
+	</Domain>
+</Xdmf>

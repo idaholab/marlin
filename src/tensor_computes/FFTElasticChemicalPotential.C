@@ -27,8 +27,6 @@ FFTElasticChemicalPotential::validParams()
 
 FFTElasticChemicalPotential::FFTElasticChemicalPotential(const InputParameters & parameters)
   : TensorOperator<>(parameters),
-    _two_pi_i(torch::tensor(c10::complex<double>(0.0, 2.0 * pi),
-                            MooseTensor::complexFloatTensorOptions())),
     _mu(getParam<Real>("mu")),
     _lambda(getParam<Real>("lambda")),
     _e0(getParam<Real>("e0")),
@@ -38,24 +36,27 @@ FFTElasticChemicalPotential::FFTElasticChemicalPotential(const InputParameters &
   for (const auto & name : getParam<std::vector<TensorOutputBufferName>>("displacements"))
     _displacements.push_back(&getInputBufferByName(name));
 
-  if (_domain.getDim() != _displacements.size())
+  if (_domain.getDim() != 3)
+    mooseError("FFTElasticChemicalPotential is only implemented for 3D problems.");
+  if (_displacements.size() != 3)
     paramError("displacements", "Need one displacement variable per mesh dimension");
 }
 
 void
 FFTElasticChemicalPotential::computeBuffer()
 {
-  // wave vector
-  const auto kx = _two_pi_i * _i;
-  const auto ky = _two_pi_i * _j;
-  const auto kz = _two_pi_i * _k;
+  // wave vector (the reciprocal axes are angular wave numbers)
+  const auto kx = _imaginary * _i;
+  const auto ky = _imaginary * _j;
+  const auto kz = _imaginary * _k;
 
   // FFT displacements
   auto ux = _domain.fft(*_displacements[0]);
   auto uy = _domain.fft(*_displacements[1]);
   auto uz = _domain.fft(*_displacements[2]);
 
-  // mu mech bar
-  _u = -_e0 * (_e0 * (9.0 * _lambda * _cbar + _mu * 6.0 * _cbar) -
-               (2.0 * _mu + 3.0 * _lambda) * (kx * ux + ky * uy + kz * uz));
+  // d f_el / d c = -e0 tr(sigma) for the elastic energy density
+  // f_el = 1/2 (eps - e0 c I) : C : (eps - e0 c I)
+  _u = _e0 * (_e0 * (9.0 * _lambda + 6.0 * _mu) * _cbar -
+              (3.0 * _lambda + 2.0 * _mu) * (kx * ux + ky * uy + kz * uz));
 }

@@ -58,9 +58,6 @@
         F = F
         K = K
         mu = mu
-        l_tol = 1e-2
-        nl_rel_tol = 2e-2
-        nl_abs_tol = 2e-2
         constitutive_model = hyper_elasticity
         stress = stress
         applied_macroscopic_strain = applied_strain
@@ -77,6 +74,8 @@
     [vonmises]
       type = ComputeVonMisesStress
       buffer = sV
+      # the constitutive model supplies the first Piola-Kirchhoff stress
+      F = F
     []
   []
 []

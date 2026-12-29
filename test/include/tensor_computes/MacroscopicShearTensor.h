@@ -11,7 +11,7 @@
 #include "TensorOperator.h"
 
 /**
- * DeGeus mechanics test object
+ * Macroscopic load increment for the mechanics tests (simple shear by default)
  */
 class MacroscopicShearTensor : public TensorOperator<>
 {
@@ -24,4 +24,6 @@ public:
 
 protected:
   const torch::Tensor & _tF;
+  /// rate of the macroscopic displacement gradient
+  torch::Tensor _rate;
 };

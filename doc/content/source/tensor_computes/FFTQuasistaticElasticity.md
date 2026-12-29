@@ -10,6 +10,14 @@ provided in reciprocal space. The object solves for displacements `u = (u_x, u_y
 them to the output buffers listed in `displacements` (one per dimension), by assembling and solving
 the spectral linear system `A(\vec k) \hat u = b(\vec k)` and then inverse transforming.
 
+With the eigenstrain $\varepsilon^0 = e_0 c\,\mathbf{I}$ the equilibrium condition is
+
+\begin{equation}
+\mu \nabla^2 \vec u + (\lambda+\mu)\nabla(\nabla\cdot\vec u) = (3\lambda+2\mu)\, e_0 \nabla c .
+\end{equation}
+
+The mean displacement is set to zero. The object is implemented for 3D problems.
+
 ## Example Input File Syntax
 
 !listing

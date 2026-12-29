@@ -11,7 +11,7 @@
 #include "TensorOperator.h"
 
 /**
- * Hyperelastic isotropic material model
+ * St. Venant-Kirchhoff hyperelastic isotropic material model
  */
 class HyperElasticIsotropic : public TensorOperator<>
 {
@@ -35,4 +35,6 @@ protected:
   const torch::Tensor & _tmu;
   const torch::Tensor & _tK;
   torch::Tensor & _tK4;
+  /// out-of-plane normal Cauchy stress (optional, 2D plane strain)
+  torch::Tensor * const _szz;
 };

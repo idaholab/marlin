@@ -27,8 +27,6 @@ FFTQuasistaticElasticity::validParams()
 
 FFTQuasistaticElasticity::FFTQuasistaticElasticity(const InputParameters & parameters)
   : TensorOperatorBase(parameters),
-    _two_pi_i(torch::tensor(c10::complex<double>(0.0, 2.0 * pi),
-                            MooseTensor::complexFloatTensorOptions())),
     _mu(getParam<Real>("mu")),
     _lambda(getParam<Real>("lambda")),
     _e0(getParam<Real>("e0")),
@@ -37,56 +35,39 @@ FFTQuasistaticElasticity::FFTQuasistaticElasticity(const InputParameters & param
   for (const auto & name : getParam<std::vector<TensorOutputBufferName>>("displacements"))
     _displacements.push_back(&getOutputBufferByName(name));
 
-  if (_domain.getDim() != _displacements.size())
+  if (_domain.getDim() != 3)
+    mooseError("FFTQuasistaticElasticity is only implemented for 3D problems.");
+  if (_displacements.size() != 3)
     paramError("displacements", "Need one displacement variable per mesh dimension");
 }
 
 void
 FFTQuasistaticElasticity::computeBuffer()
 {
-  // const auto & ux = *_displacements[0];
-  // const auto & uy = *_displacements[1];
-  // const auto & uz = *_displacements[2];
-
-  // // FFT displacements
-  // auto uxbar = _domain.fft(ux);
-  // auto uybar = _domain.fft(uy);
-  // auto uzbar = _domain.fft(uz);
-
-  // strain tensor (in reciprocal space)
-  // const auto exx = uxbar * _two_pi_i * _i;
-  // const auto eyy = uybar * _two_pi_i * _j;
-  // const auto ezz = uzbar * _two_pi_i * _k;
-  // const auto exy = 0.5 * (uxbar * _two_pi_i * _j + uybar * _two_pi_i * _i);
-  // const auto exz = 0.5 * (uxbar * _two_pi_i * _k + uzbar * _two_pi_i * _i);
-  // const auto eyz = 0.5 * (uybar * _two_pi_i * _k + uzbar * _two_pi_i * _j);
-
-  // precalculate these!
+  // Navier equation with the eigenstrain e0 * c * I,
+  //   mu lap(u) + (lambda + mu) grad(div u) = (3 lambda + 2 mu) e0 grad(c),
+  // solved mode by mode in reciprocal space (the reciprocal axes are angular wave numbers)
   const auto ul = 2.0 * _mu + _lambda;
-  const auto kx = _two_pi_i * _i;
-  const auto ky = _two_pi_i * _j;
-  const auto kz = _two_pi_i * _k;
+  const auto kx = _imaginary * _i;
+  const auto ky = _imaginary * _j;
+  const auto kz = _imaginary * _k;
 
-  // system matrix ()
-  const auto Axx = ul * kx * kx + _mu * ky * ky + _mu * kz * kz;
+  // the mean displacement is undetermined: replace the singular k=0 system by the identity
+  const auto zero = _domain.getKSquare() == 0;
+
+  // system matrix
+  const auto Axx = torch::where(zero, 1.0, ul * kx * kx + _mu * ky * ky + _mu * kz * kz);
   const auto s = Axx.sizes();
   const auto Axy = ((_lambda + _mu) * kx * ky).expand(s);
   const auto Axz = ((_lambda + _mu) * kx * kz).expand(s);
-  const auto Ayy = ul * ky * ky + _mu * kx * kx + _mu * kz * kz;
+  const auto Ayy = torch::where(zero, 1.0, ul * ky * ky + _mu * kx * kx + _mu * kz * kz);
   const auto Ayz = ((_lambda + _mu) * ky * kz).expand(s);
-  const auto Azz = ul * kz * kz + _mu * kx * kx + _mu * ky * ky;
-
-  // override Axx, Ayy, Azz for |k|=0
-  Axx.index({0, 0, 0}) = 1.0;
-  Ayy.index({0, 0, 0}) = 1.0;
-  Azz.index({0, 0, 0}) = 1.0;
+  const auto Azz = torch::where(zero, 1.0, ul * kz * kz + _mu * kx * kx + _mu * ky * ky);
 
   // RHS (eigenstrain)
   using torch::stack;
-  const auto e = 2.0 * _e0 * _cbar * (3.0 * _lambda + _mu);
-  e.index({0, 0, 0}) = 0.0;
-
-  const auto b = stack({kx * e, ky * e, kz * e}, -1);
+  const auto e = (3.0 * _lambda + 2.0 * _mu) * _e0 * _cbar;
+  const auto b = stack({(kx * e).expand(s), (ky * e).expand(s), (kz * e).expand(s)}, -1);
 
   const auto A = stack(
       {stack({Axx, Axy, Axz}, -1), stack({Axy, Ayy, Ayz}, -1), stack({Axz, Ayz, Azz}, -1)}, -1);
@@ -95,10 +76,6 @@ FFTQuasistaticElasticity::computeBuffer()
   const auto x = at::linalg_solve(A, b, true);
 
   // inverse transform the solution
-  using torch::indexing::Slice;
   for (const auto i : make_range(3))
-  {
-    const auto slice = torch::squeeze(x.index({Slice(), Slice(), Slice(), i}), -1);
-    *_displacements[i] = _domain.ifft(slice);
-  }
+    *_displacements[i] = _domain.ifft(x.select(-1, i));
 }

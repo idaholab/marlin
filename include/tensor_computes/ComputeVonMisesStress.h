@@ -24,4 +24,8 @@ public:
 
 protected:
   const torch::Tensor & _stress;
+  /// deformation gradient (optional, converts a first Piola-Kirchhoff stress to Cauchy stress)
+  const torch::Tensor * const _F;
+  /// out-of-plane normal Cauchy stress (optional, 2D only)
+  const torch::Tensor * const _szz;
 };

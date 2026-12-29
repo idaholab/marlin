@@ -18,50 +18,71 @@ InputParameters
 ComputeVonMisesStress::validParams()
 {
   InputParameters params = TensorOperator<>::validParams();
-  params.addClassDescription("Compute vonMises stress.");
+  params.addClassDescription("Compute the von Mises equivalent of the Cauchy stress.");
   params.addParam<TensorInputBufferName>("stress", "stress", "Stress tensor.");
+  params.addParam<TensorInputBufferName>(
+      "F",
+      "Deformation gradient tensor. If supplied, `stress` is taken to be the first "
+      "Piola-Kirchhoff stress and is converted to the Cauchy stress. Otherwise `stress` is taken "
+      "to be the Cauchy stress.");
+  params.addParam<TensorInputBufferName>(
+      "out_of_plane_stress",
+      "Out-of-plane normal Cauchy stress for 2D problems (e.g. plane strain). Zero (plane "
+      "stress) if not supplied.");
   return params;
 }
 
 ComputeVonMisesStress::ComputeVonMisesStress(const InputParameters & parameters)
-  : TensorOperator<>(parameters), _stress(getInputBuffer("stress"))
+  : TensorOperator<>(parameters),
+    _stress(getInputBuffer("stress")),
+    _F(isParamValid("F") ? &getInputBuffer("F") : nullptr),
+    _szz(isParamValid("out_of_plane_stress") ? &getInputBuffer("out_of_plane_stress") : nullptr)
 {
+  if (_dim != 2 && _dim != 3)
+    mooseError("Unsupported problem dimension ", _dim);
+  if (_szz && _dim != 2)
+    paramError("out_of_plane_stress", "Only applicable to 2D problems.");
 }
 
 void
 ComputeVonMisesStress::computeBuffer()
 {
-  using namespace torch::indexing;
-  if (!_stress.defined())
+  using namespace MooseTensor;
+
+  if (!_stress.defined() || (_F && !_F->defined()))
     return;
 
-  if (_dim == 3)
+  // the stress buffer is a scalar field placeholder until the constitutive model has been evaluated
+  if (_stress.dim() == _dim)
   {
-    auto stress_xx = _stress.index({Ellipsis, 0, 0});
-    auto stress_yy = _stress.index({Ellipsis, 1, 1});
-    auto stress_zz = _stress.index({Ellipsis, 2, 2});
-    auto stress_xy = _stress.index({Ellipsis, 0, 1});
-    auto stress_yz = _stress.index({Ellipsis, 1, 2});
-    auto stress_zx = _stress.index({Ellipsis, 2, 0});
-
-    auto term1 = (stress_xx - stress_yy).pow(2);
-    auto term2 = (stress_yy - stress_zz).pow(2);
-    auto term3 = (stress_zz - stress_xx).pow(2);
-    auto term4 = 6 * (stress_xy.pow(2) + stress_yz.pow(2) + stress_zx.pow(2));
-
-    _u = torch::sqrt(0.5 * (term1 + term2 + term3 + term4));
+    _u = torch::zeros_like(_stress);
+    return;
   }
-  else if (_dim == 2)
+  if (_stress.dim() != _dim + 2 || _stress.size(-1) != _dim || _stress.size(-2) != _dim)
+    paramError("stress", "The stress buffer does not hold a rank two tensor field.");
+
+  // Cauchy stress sigma = P F^T / J, symmetrized against round-off
+  auto sigma = _stress;
+  if (_F)
+    sigma = dot22(_stress, trans2(*_F)) / torch::linalg_det(*_F).unsqueeze(-1).unsqueeze(-1);
+  sigma = 0.5 * (sigma + trans2(sigma));
+
+  // sigma_v^2 = 3/2 s:s with the deviator s = sigma - p I. The deviator is formed explicitly:
+  // the equivalent 3/2 sigma:sigma - 1/2 tr(sigma)^2 cancels catastrophically for nearly
+  // hydrostatic stress states. In 2D the out-of-plane normal component (zero if not supplied)
+  // enters the mean stress and contributes its own deviatoric part.
+  auto trace = torch::sum(torch::diagonal(sigma, 0, -2, -1), -1);
+  if (_szz)
+    trace = trace + *_szz;
+  const auto p = trace / 3.0;
+
+  const auto s = sigma - p.unsqueeze(-1).unsqueeze(-1) * torch::eye(_dim, sigma.options());
+  auto s2 = torch::sum(s * s, {-2, -1});
+  if (_dim == 2)
   {
-    auto stress_xx = _stress.index({Ellipsis, 0, 0});
-    auto stress_yy = _stress.index({Ellipsis, 1, 1});
-    auto stress_xy = _stress.index({Ellipsis, 0, 1});
-
-    auto term1 = (stress_xx - stress_yy).pow(2);
-    auto term2 = 6 * stress_xy.pow(2);
-
-    _u = torch::sqrt(0.5 * (term1 + term2));
+    const auto s_zz = _szz ? *_szz - p : -p;
+    s2 = s2 + s_zz * s_zz;
   }
-  else
-    mooseError("Unsupported problem dimension ", _dim);
+
+  _u = torch::sqrt(1.5 * s2);
 }
