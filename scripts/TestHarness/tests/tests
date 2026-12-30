@@ -7,4 +7,10 @@
     capabilities = 'method=opt'
     skip = 'broken env'
   []
+  [xdmfdiff]
+    type = PythonUnitTest
+    input = test_xdmfdiff.py
+    requirement = "The system shall be able to compare cell and node centered XDMF output of serial and parallel runs, and detect inconsistent data on nodes shared between ranks."
+    required_python_packages = 'h5py numpy'
+  []
 []

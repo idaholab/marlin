@@ -29,9 +29,28 @@ The `gradient_operator` must match the one used by [FFTMechanics](FFTMechanics.m
 the rotated finite difference gradient of the nodal displacements reproduces $\mathbf{F}$ to
 round-off; with `FOURIER` it does so to second order in the grid spacing. A mismatch with an
 [FFTMechanics](FFTMechanics.md) object that updates the same deformation gradient is reported as
-an error. Nodal displacements
-are not available on a domain that is decomposed over multiple MPI ranks; the object stops with an
-error in that case.
+an error.
+
+## Decomposed domains
+
+On a domain that is decomposed over multiple MPI ranks (`FFT_SLAB` and `FFT_PENCIL`
+[!param](/Domain/parallel_mode)) every rank holds a block with one more node than local cells in
+every direction. The upper node layer along each axis duplicates the first node layer of the
+neighboring rank (or of the rank itself along axes that are not decomposed), so neighboring blocks
+share their boundary nodes and the rotated finite difference gradient can be evaluated in every
+local cell without further communication.
+
+Along an axis that is not decomposed the upper node layer is the periodic image of the first local
+layer. Along a decomposed axis $d$ it belongs to the neighboring rank and is obtained without a
+halo exchange from the shift theorem: a shift by one cell is the phase factor $e^{i k_d h_d}$ in
+Fourier space, so the last local layer of $\mathcal F^{-1}(e^{i k_d h_d}\, \hat u_{per})$ is the
+first layer of the neighbor. Node layers on edges and corners shared by several decomposed axes
+use the field shifted along all of them. This takes one additional inverse transform per non-empty
+subset of the decomposed axes, i.e. one for a slab decomposition and three for a pencil
+decomposition. No additional transforms are performed in serial.
+
+Nodal displacements are not available with the `REAL_SPACE` parallel mode, which provides no
+Fourier transforms; the object stops with an error in that case.
 
 !syntax parameters /TensorComputes/Postprocess/ComputeDisplacements
 
