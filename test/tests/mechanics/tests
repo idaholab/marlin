@@ -9,7 +9,9 @@
     rel_tol = 1e-4
     abs_tol = 1e-4
     min_slots = 2 # memory heavy
-    compute_devices = 'cpu cuda xpu'
+    # one process per rank on a single GPU exceeds the memory limit of the GPU test recipes
+    compute_devices = 'cpu'
+    min_parallel = 2
   []
   [mechanics_3d_parallel]
     type = XDMFDiff
@@ -20,7 +22,9 @@
     rel_tol = 1e-4
     abs_tol = 1e-4
     min_slots = 2 # memory heavy
-    compute_devices = 'cpu cuda xpu'
+    # one process per rank on a single GPU exceeds the memory limit of the GPU test recipes
+    compute_devices = 'cpu'
+    min_parallel = 2
   []
 
   [mechanics_2d_serial]
@@ -187,6 +191,9 @@
     type = CSVDiff
     input = displacement_gradient.i
     csvdiff = displacement_gradient_2d_serial.csv
+    # the gold value is zero; the floor is above single precision round-off (about 6e-7) and far
+    # below the error of a wrong wrap (about 1e-2)
+    abs_zero = 1e-6
     cli_args = 'Outputs/file_base=displacement_gradient_2d_serial'
     requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell of a 2d domain in serial.'
     design = 'ComputeDisplacements.md'
@@ -198,6 +205,9 @@
     type = CSVDiff
     input = displacement_gradient.i
     csvdiff = displacement_gradient_2d_slab.csv
+    # the gold value is zero; the floor is above single precision round-off (about 6e-7) and far
+    # below the error of a wrong wrap (about 1e-2)
+    abs_zero = 1e-6
     cli_args = 'Outputs/file_base=displacement_gradient_2d_slab Domain/parallel_mode=FFT_SLAB'
     requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell, including the cells next to MPI rank boundaries, of a 2d domain with a slab decomposition.'
     design = 'ComputeDisplacements.md'
@@ -210,6 +220,9 @@
     type = CSVDiff
     input = displacement_gradient3d.i
     csvdiff = displacement_gradient_3d_slab.csv
+    # the gold value is zero; the floor is above single precision round-off (about 6e-7) and far
+    # below the error of a wrong wrap (about 1e-2)
+    abs_zero = 1e-6
     cli_args = 'Outputs/file_base=displacement_gradient_3d_slab Domain/parallel_mode=FFT_SLAB'
     requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell, including the cells next to MPI rank boundaries, of a 3d domain with a slab decomposition.'
     design = 'ComputeDisplacements.md'
@@ -222,6 +235,9 @@
     type = CSVDiff
     input = displacement_gradient3d.i
     csvdiff = displacement_gradient_3d_pencil.csv
+    # the gold value is zero; the floor is above single precision round-off (about 6e-7) and far
+    # below the error of a wrong wrap (about 1e-2)
+    abs_zero = 1e-6
     cli_args = 'Outputs/file_base=displacement_gradient_3d_pencil Domain/parallel_mode=FFT_PENCIL'
     requirement = 'The system shall compute nodal displacements whose rotated finite difference gradient reproduces the deformation gradient in every cell, including the cells next to MPI rank boundaries, of a 3d domain with a pencil decomposition.'
     design = 'ComputeDisplacements.md'

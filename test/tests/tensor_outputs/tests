@@ -1,0 +1,14 @@
+[Tests]
+  design = 'XDMFTensorOutput.md'
+  [parallel_geometry]
+    type = XDMFDiff
+    input = xdmf_parallel_geometry.i
+    xdmfdiff = xdmf_parallel_geometry.xmf
+    requirement = 'The system shall write the origin and grid spacing of the subgrid of every MPI rank with sufficient precision to recover its position in the global grid.'
+    abs_tol = 1e-12
+    rel_tol = 1e-12
+    # one process per rank on a single GPU exceeds the memory limit of the GPU test recipes
+    compute_devices = 'cpu'
+    min_parallel = 2
+  []
+[]
