@@ -42,6 +42,10 @@ dt = '${units 10 s }'
       buffer = u_bar
       input = u
     []
+  []
+
+  # after the solve, at the end time of the step
+  [Postprocess]
     [u_exact]
       type = ParsedCompute
       buffer = u_exact

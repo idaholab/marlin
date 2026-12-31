@@ -15,6 +15,8 @@ InputParameters
 DomainMeshGenerator::validParams()
 {
   InputParameters params = GeneratedMeshGenerator::validParams();
+  params.addClassDescription("Generates the mesh of the `[Domain]` grid (added by the Domain "
+                             "action), without renumbering.");
   return params;
 }
 

@@ -7,7 +7,7 @@
   periodic_directions = 'X Y'
 []
 
-[Stencil]
+[Lattice]
   [d2q9]
     type = LBMD2Q9
   []
@@ -15,48 +15,45 @@
 
 [TensorBuffers]
   [rho]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [u]
-    type=LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [speed]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [f]
-    type=LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [feq]
-    type=LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [f_post_collision]
-    type=LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [binary_media]
-    type = LBMTensorBuffer
+    type = PlainTensorBuffer
     file = binary_media.h5
-    is_integer = true
-    buffer_type = ms
+    dtype = int
   []
 []
 
 [TensorComputes]
   [Initialize]
     [rho]
-      type=LBMConstantTensor
+      type = ConstantTensor
       buffer=rho
-      constants = rho0
+      values = rho0
     []
     [u]
-      type=LBMConstantTensor
+      type = ConstantTensor
       buffer=u
-      constants = 'Ux Uy'
+      values = 'Ux Uy'
     []
     [speed]
       type=LBMComputeVelocityMagnitude
@@ -114,7 +111,7 @@
       velocity = u
     []
   []
-  [Boundary]
+  [BCs]
     [wall]
       type = LBMBounceBack
       buffer = f
@@ -122,7 +119,7 @@
       boundary = wall
     []
     [left]
-      type = LBMFixedFirstOrderBC
+      type = LBMZouHeVelocityBC
       buffer=f
       f=f
       value='Ux'
@@ -138,19 +135,19 @@
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = f
   f_old = f_post_collision
+  steady_state_buffer = speed
+  substeps = 5
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
+  type = TensorProblem
   scalar_constant_names = 'rho0 Ux    Uy tau   dx    D    Cs'
   scalar_constant_values = '1.0 0.01 0.0 0.501 0.001 50 0.15'
-  substeps = 5
   print_debug_output=true
   binary_media = binary_media
-  residual_tensor = speed
 []
 
 [Postprocessors]

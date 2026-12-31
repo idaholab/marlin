@@ -1,6 +1,6 @@
-# FiniteDifferenceDivGrad applied explicitly to a smooth u with a smooth coefficient D, with
+# DivGrad applied explicitly to a smooth u with a smooth coefficient D, with
 # Dirichlet faces at x = 0, 1 and Neumann faces at y = 0, 1.5. The postprocessors of div(D grad u)
-# are compared with an independent NumPy evaluation of the same discretisation (harmonic or
+# are compared with an independent NumPy evaluation of the same discretization (harmonic or
 # arithmetic face mean, the boundary cell's D on a domain face).
 #
 #   u = sin(2x) cos(y) + x y,  D = 1 + x/2 + 0.3 cos(3y)
@@ -49,32 +49,32 @@ face_mean = harmonic
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value_function = u_func
     []
     [right]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value_function = u_func
     []
     [bottom]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = bottom
       flux_function = bottom_flux
     []
     [top]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = top
       flux_function = top_flux
     []
   []
   [Solve]
     [divgrad]
-      type = FiniteDifferenceDivGrad
+      type = CentralDivGrad
       buffer = divgrad
       input = u
       coefficient = D

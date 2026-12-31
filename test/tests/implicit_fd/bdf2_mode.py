@@ -1,5 +1,5 @@
 """Gold of bdf2_mode.i: the variable-step BDF2 amplitude of the periodic mode sin(2 pi x)
-sin(2 pi y) under u_t = D Laplacian(u), on the n x n cell-centred grid of the unit square.
+sin(2 pi y) under u_t = D Laplacian(u), on the n x n cell-centered grid of the unit square.
 
 The mode is an eigenvector of the 3- or 5-point Laplacian with eigenvalue -lambda_h, so its
 amplitude follows the scalar recurrence
@@ -48,8 +48,8 @@ for step in range(1, len(times)):
         a_old = amplitudes[-2]
     amplitudes.append(-(w1 * amplitudes[-1] + w2 * a_old) / (w0 + dt * D * lam))
 
-centres = (np.arange(n) + 0.5) * h
-mode_max = np.max(np.sin(k * centres)) ** 2
+centers = (np.arange(n) + 0.5) * h
+mode_max = np.max(np.sin(k * centers)) ** 2
 
 with open(f"gold/bdf2_mode_{stencil}pt.csv", "w") as f:
     f.write("time,max_u\n")

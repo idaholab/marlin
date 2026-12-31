@@ -1,6 +1,6 @@
 !config navigation breadcrumbs=False scrollspy=False
 
-!media marlin.svg style=display:block;margin-left:auto;margin-right:auto;margin-top:1em;width:30%;
+!media marlin.svg alt=Marlin logo style=display:block;margin-left:auto;margin-right:auto;margin-top:1em;width:30%;
 
 # based on the [MOOSE Finite Element Framework](http://mooseframework.org) class=center style=font-weight:300;font-size:150%
 

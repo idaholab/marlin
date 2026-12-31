@@ -29,7 +29,7 @@ D = 4
   periodic_directions = 'X Y'
 []
 
-[Stencil]
+[Lattice]
   [d2q9]
     type = LBMD2Q9
   []
@@ -38,74 +38,68 @@ D = 4
 [TensorBuffers]
   # Macroscopic phase field variables
   [phi]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [grad_phi]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [laplacian_phi]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [mu]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [forces]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
 
   # Macroscopic hydrodynamic variables
   [velocity]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [pressure]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [rho]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
 
   # LBM phase field variabels
   [h]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [h_post_collision]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [h_eq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [relaxation_tensor]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
 
   # LBM hydrodynamic variables
   [fdummy]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [f]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [f_post_collision]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [f_eq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
 []
 
@@ -117,9 +111,9 @@ D = 4
     max = 0.3433
   []
   [grad_phi_init]
-    type = LBMIsotropicGradient
+    type = IsotropicGradient
     buffer = grad_phi
-    scalar_field = phi
+    input = phi
   []
   [rho_init]
     type = ParsedCompute
@@ -131,9 +125,9 @@ D = 4
     inputs = phi
   []
   [pressure_init]
-    type = LBMConstantTensor
+    type = ConstantTensor
     buffer = pressure
-    constants = 0.3
+    values = 0.3
   []
   # Phase field equilibrium distribution initialization
   [h_eq_init]
@@ -184,14 +178,14 @@ D = 4
     f = h
   []
   [grad_phi]
-    type = LBMIsotropicGradient
+    type = IsotropicGradient
     buffer = grad_phi
-    scalar_field = phi
+    input = phi
   []
   [laplacian_phi]
-    type = LBMIsotropicLaplacian
+    type = IsotropicLaplacian
     buffer = laplacian_phi
-    scalar_field = phi
+    input = phi
   []
   [potential]
     type = LBMComputeChemicalPotential
@@ -299,19 +293,19 @@ D = 4
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = 'h f'
   f_old = 'h_post_collision f_post_collision'
+  check_interval = 100
+  steady_state_buffer = phi
+  substeps = 500
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
-  substeps = 500
+  type = TensorProblem
   print_debug_output = true
   scalar_constant_names = 'tau_h D sigma'
   scalar_constant_values = '${tau_h} ${D} ${sigma}'
-  log_interval = 100
-  residual_tensor = phi
 []
 
 [Executioner]

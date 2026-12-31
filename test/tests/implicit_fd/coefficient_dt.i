@@ -1,4 +1,4 @@
-# a u_t = D Laplacian(u) with a cell-centred coefficient a > 0 in the time derivative
+# a u_t = D Laplacian(u) with a cell-centered coefficient a > 0 in the time derivative
 # (CoefficientTimeDerivativeOperator), periodic, on the step sequence of bdf2_mode.i.
 # - a = 1 is bdf2_mode.i, so the gold of its exact mode recurrence applies.
 # - A varying a is checked against coefficient_dt.py, an independent scipy sparse solve of the
@@ -48,7 +48,7 @@ a_expression = 'ones'
     [ones_ic]
       type = ConstantTensor
       buffer = ones
-      real = 1
+      values = 1
     []
     [a_ic]
       type = ParsedCompute
@@ -67,7 +67,7 @@ a_expression = 'ones'
       order = ${order}
     []
     [lap]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_u
       input = u
       factor = '${fparse -D}'

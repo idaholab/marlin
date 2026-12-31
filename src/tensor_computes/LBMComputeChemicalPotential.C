@@ -14,7 +14,8 @@ InputParameters
 LBMComputeChemicalPotential::validParams()
 {
   InputParameters params = LatticeBoltzmannOperator::validParams();
-  params.addClassDescription("Compute LB checmial potential for pahse field coupling.");
+  params.addClassDescription(
+      "Compute the chemical potential of the double-well free energy for the phase-field LBM.");
   params.addRequiredParam<TensorInputBufferName>("phi", "Phase field order parameter");
   params.addRequiredParam<TensorInputBufferName>("laplacian_phi",
                                                  "Laplacian of phase field order parameter");
@@ -25,10 +26,10 @@ LBMComputeChemicalPotential::validParams()
 
 LBMComputeChemicalPotential::LBMComputeChemicalPotential(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _phi(getInputBuffer("phi", _radius)),
-    _laplacian_phi(getInputBuffer("laplacian_phi", _radius)),
-    _D(_lb_problem.getConstant<Real>(getParam<std::string>("thickness"))),
-    _sigma(_lb_problem.getConstant<Real>(getParam<std::string>("sigma")))
+    _phi(getInputBuffer("phi")),
+    _laplacian_phi(getInputBuffer("laplacian_phi")),
+    _D(_tensor_problem.getConstant<Real>(getParam<std::string>("thickness"))),
+    _sigma(_tensor_problem.getConstant<Real>(getParam<std::string>("sigma")))
 {
 }
 
@@ -50,5 +51,5 @@ LBMComputeChemicalPotential::computeBuffer()
   u_flat.sub_(lap_flat, /*alpha=*/1.5 * _D * _sigma); // u = u - 1.5*D*sigma*laplacian_phi
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

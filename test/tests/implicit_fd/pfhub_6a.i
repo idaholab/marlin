@@ -104,64 +104,64 @@ output_interval = 20
   [BCs]
     [c_left]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = left
     []
     [c_right]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = right
     []
     [c_bottom]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = bottom
     []
     [c_top]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = top
     []
     [B_left]
       type = TensorNeumannBC
-      variable = B
+      buffer = B
       boundary = left
     []
     [B_right]
       type = TensorNeumannBC
-      variable = B
+      buffer = B
       boundary = right
     []
     [B_bottom]
       type = TensorNeumannBC
-      variable = B
+      buffer = B
       boundary = bottom
     []
     [B_top]
       type = TensorNeumannBC
-      variable = B
+      buffer = B
       boundary = top
     []
     [phi_left]
       type = TensorDirichletBC
-      variable = phi
+      buffer = phi
       boundary = left
       value = 0
     []
     [phi_right]
       type = TensorDirichletBC
-      variable = phi
+      buffer = phi
       boundary = right
       value_function = phi_right
     []
     [phi_bottom]
       type = TensorNeumannBC
-      variable = phi
+      buffer = phi
       boundary = bottom
     []
     [phi_top]
       type = TensorNeumannBC
-      variable = phi
+      buffer = phi
       boundary = top
     []
   []
@@ -174,13 +174,13 @@ output_interval = 20
       input = c
     []
     [bih]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = bih_c
       input = c
       factor = 10 # M * kappa
     []
     [lap_phi_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_phi
       input = phi
       factor = -1
@@ -197,7 +197,7 @@ output_interval = 20
         inputs = 'c phi'
       []
       [rhs_c_compute]
-        type = FiniteDifferenceLaplacian
+        type = CentralLaplacian
         buffer = rhs_c
         input = B
         factor = 5 # M
@@ -218,7 +218,7 @@ output_interval = 20
     # (summation by parts, the face differences on the boundary vanish), so the gradient
     # energy (kappa/2)|grad c|^2 integrates to the same total as -(kappa/2) c Laplacian(c).
     [lap_c]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_c
       input = c
     []

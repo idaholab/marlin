@@ -2,14 +2,18 @@
 
 !syntax description /TensorComputes/Solve/LBMPhaseEquilibrium
 
-This object computes equilibrium distribution for phase-field LBM.
-
 ## Overview
 
-Builds equilibrium distributions for a phase field according to the chosen stencil and supplied
-macroscopic fields. Provide the scalar phase field via
-[!param](/TensorComputes/Solve/LBMPhaseEquilibrium/phi) and velocity via
-[!param](/TensorComputes/Solve/LBMPhaseEquilibrium/velocity)
+Computes the equilibrium distribution of a phase field (or of any scalar the velocity advects),
+the first-order equilibrium of the lattice,
+
+!equation
+h_i^{eq} = w_i\, \phi \left(1 + \frac{\mathbf{e}_i \cdot \mathbf{u}}{c_s^2}\right),
+
+with the order parameter $\phi$ ([!param](/TensorComputes/Solve/LBMPhaseEquilibrium/phi)), the
+velocity $\mathbf{u}$ ([!param](/TensorComputes/Solve/LBMPhaseEquilibrium/velocity), of which the
+first `dim` components are used) and the weights $w_i$, velocities $\mathbf{e}_i$ and sound speed
+$c_s^2 = 1/3$ of the [`[Lattice]`](syntax/Lattice/index.md).
 
 ## Example Input File Syntax
 

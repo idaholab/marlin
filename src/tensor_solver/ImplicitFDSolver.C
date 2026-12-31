@@ -15,7 +15,6 @@
 #include "TransientBase.h"
 #include "TensorSolveIterationAdaptiveDT.h"
 #include "TensorRobinBC.h"
-#include "FiniteDifferenceBiharmonic.h"
 
 #include "PetscSupport.h"
 
@@ -357,20 +356,19 @@ ImplicitFDSolver::ImplicitFDSolver(const InputParameters & parameters)
                      "Operator '",
                      op_name,
                      "' is not symmetric positive (semi)definite, which the conjugate gradient "
-                     "solve requires. For -D*Laplacian(u) use FiniteDifferenceLaplacian with "
-                     "factor = -D.");
+                     "solve requires. For -D*Laplacian(u) use CentralLaplacian "
+                     "with factor = -D.");
       }
 
-      // the 5-point biharmonic applies its composed stencil to the ghosts of u directly, without
-      // the face pairs the 3-point one imposes on the intermediate Laplacian
-      // (FiniteDifferenceBiharmonic::setFaceReflections); not supported next to a face yet
-      if (has_boundaries && dynamic_cast<const FiniteDifferenceBiharmonic *>(fd_op) &&
-          PetscFD::stencilWidth(fd_op->stencilAt()) > 2)
+      // e.g. the 5-point biharmonic applies its composed stencil to the ghosts of u directly,
+      // without the face pairs the others impose on the intermediate Laplacian
+      // (BiharmonicOperatorTempl::setFaceReflections); not supported next to a face yet
+      if (has_boundaries && fd_op->faceClosure() == LinearFDOperator::FaceClosure::PERIODIC_ONLY)
         paramError("operators",
                    "Operator '",
                    op_name,
-                   "' is a 5-point FiniteDifferenceBiharmonic, which ImplicitFDSolver supports on "
-                   "periodic domains only. Use stencil_width = 3.");
+                   "' supports periodic domains only in ImplicitFDSolver (a 5-point "
+                   "biharmonic: use stencil_width = 3).");
 
       field._operators.push_back(&op);
       field._fd_operators.push_back(fd_op);
@@ -423,14 +421,14 @@ ImplicitFDSolver::ImplicitFDSolver(const InputParameters & parameters)
       // and the operator is the square of the folded Laplacian. With a Robin face it is not.
       if (a != 0.0 && b != 0.0)
         for (const auto * fd_op : field._fd_operators)
-          if (dynamic_cast<const FiniteDifferenceBiharmonic *>(fd_op))
+          if (fd_op->faceClosure() == LinearFDOperator::FaceClosure::LAPLACIAN_PAIRS)
             paramError("buffer",
                        "Boundary condition '",
                        bc->name(),
                        "' of field '",
                        buffers[i],
                        "' is a Robin condition (a and b nonzero), which ImplicitFDSolver does not "
-                       "support with a FiniteDifferenceBiharmonic. Use Dirichlet or Neumann "
+                       "support with a biharmonic. Use Dirichlet or Neumann "
                        "faces.");
 
       if (a != 0.0 && b != 0.0)
@@ -475,6 +473,14 @@ ImplicitFDSolver::findExplicitComputes()
 }
 
 void
+ImplicitFDSolver::addOwnedBuffers(std::set<std::string> & owned) const
+{
+  for (const auto & field : _fields)
+    for (const auto * op : field._operators)
+      op->writtenBuffers(owned);
+}
+
+void
 ImplicitFDSolver::substep()
 {
   // update the explicit terms (sources); the nonlinear solve evaluates them at its iterates
@@ -483,7 +489,7 @@ ImplicitFDSolver::substep()
   if (!_nonlinear_solve)
   {
     for (auto * cmp : _explicit_computes)
-      cmp->realSpaceComputeBuffer();
+      _tensor_problem.runCompute(*cmp);
     forwardBuffers();
   }
 
@@ -574,16 +580,13 @@ ImplicitFDSolver::fieldRhs(Field & field)
 namespace
 {
 /// the stencil entries of all operators at the given spacing (empty: the domain's)
-std::vector<FDStencilEntry>
+Stencil
 fieldStencil(const std::vector<const LinearFDOperator *> & fd_operators,
              const std::vector<Real> & grid_spacing = {})
 {
-  std::vector<FDStencilEntry> stencil;
+  Stencil stencil;
   for (const auto * fd_op : fd_operators)
-  {
-    const auto entries = grid_spacing.empty() ? fd_op->stencilAt() : fd_op->stencilAt(grid_spacing);
-    stencil.insert(stencil.end(), entries.begin(), entries.end());
-  }
+    stencil += grid_spacing.empty() ? fd_op->stencilAt() : fd_op->stencilAt(grid_spacing);
   return stencil;
 }
 
@@ -602,7 +605,7 @@ faceGhosts(const std::vector<const TensorRobinBC *> & face_bcs)
 ImplicitFDSolver::SolveResult
 ImplicitFDSolver::solveField(Field & field, torch::Tensor & b, torch::Tensor & x)
 {
-  // the operators' stencil for this solve (for a FiniteDifferenceDivGrad, building it exchanges
+  // the operators' stencil for this solve (for a CentralDivGrad, building it exchanges
   // the coefficient's halo), and its Jacobi diagonal, built once and read by the eigenvalue, the
   // inactive cells and the Krylov preconditioners
   field._stencil = fieldStencil(field._fd_operators);
@@ -669,6 +672,7 @@ ImplicitFDSolver::failSubstep(const std::string & failure)
   for (auto & field : _fields)
     field._u = field._u_old;
   _is_converged = false;
+  _failed = true;
 }
 
 torch::Tensor
@@ -679,7 +683,7 @@ ImplicitFDSolver::applyOperator(Field & field, const torch::Tensor & x)
   torch::Tensor y;
   for (const auto i : index_range(field._operators))
   {
-    _tensor_problem.runComputeWithGhosts(*field._operators[i]);
+    _tensor_problem.runCompute(*field._operators[i]);
     const auto output = field._operator_outputs[i]->ownedView();
     y = y.defined() ? y + output : output.clone();
   }
@@ -737,7 +741,7 @@ ImplicitFDSolver::findInactiveCells(Field & field,
     mooseError("The operator of field '",
                field._name,
                "' has a zero diagonal in some cells where the right-hand side is nonzero, so the "
-               "equations there have no solution (e.g. a FiniteDifferenceDivGrad coefficient "
+               "equations there have no solution (e.g. a CentralDivGrad coefficient "
                "that is zero on every face of a cell, without a time derivative, and a nonzero "
                "source).");
   // the operator is symmetric, so the inactive rows are zero if their columns are: A applied to
@@ -750,7 +754,7 @@ ImplicitFDSolver::findInactiveCells(Field & field,
                "makes it indefinite there.");
 
   // the identity rows get the smallest active diagonal: a coarse correction interpolated into
-  // an inactive cell then leaves a residual no larger than in its active neighbours
+  // an inactive cell then leaves a residual no larger than in its active neighbors
   field._inactive = inactive;
   field._inactive_scale = diag.masked_fill(inactive, std::numeric_limits<double>::infinity())
                               .min()
@@ -860,21 +864,6 @@ ImplicitFDSolver::PetscSolve::~PetscSolve()
 
 namespace
 {
-bool
-sameStencil(const std::vector<FDStencilEntry> & a, const std::vector<FDStencilEntry> & b)
-{
-  if (a.size() != b.size())
-    return false;
-  for (const auto i : index_range(a))
-  {
-    if (a[i].offset != b[i].offset || a[i].coefficient != b[i].coefficient ||
-        a[i].field.defined() != b[i].field.defined())
-      return false;
-    if (a[i].field.defined() && !torch::equal(a[i].field, b[i].field))
-      return false;
-  }
-  return true;
-}
 
 #if MARLIN_PETSC_CUDA
 /// makes torch enqueue on PETSc's current CUDA stream while a shell callback runs
@@ -990,7 +979,7 @@ ImplicitFDSolver::setupPetsc(Field & field)
   if (field._singular)
     PetscCallAbort(comm, MatNullSpaceCreate(comm, PETSC_TRUE, 0, nullptr, &ps.nullspace));
 
-  // coarse levels: rediscretised and assembled, with the fine stencil's offsets
+  // coarse levels: rediscretized and assembled, with the fine stencil's offsets
   ps.coarse.resize(levels - 1);
   for (const auto l : index_range(ps.coarse))
     ps.coarse[l] = PetscFD::createStencilMatrix(hierarchy.dms[l + 1], stencil);
@@ -1108,7 +1097,7 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
   const auto & stencil = field._stencil;
   // a per-cell field compares on the owned cells only, so every rank must reassemble when any
   // rank's stencil changed (the assembly is collective)
-  int same = sameStencil(stencil, ps.assembled_stencil);
+  int same = stencil == ps.assembled_stencil;
   PetscCallMPIAbort(comm, MPI_Allreduce(MPI_IN_PLACE, &same, 1, MPI_INT, MPI_MIN, comm));
   if (same)
     return;
@@ -1124,8 +1113,8 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
   PetscCallAbort(comm, PetscObjectTypeCompare((PetscObject)pc, PCMG, &is_mg));
   const bool set_weights = is_mg && _damped_jacobi;
 
-  // a variable coefficient (e.g. FiniteDifferenceDivGrad's D) on hierarchy level k > 0 is its
-  // mean over the 2^dim children on level k - 1, and the coarse operator is rediscretised from it
+  // a variable coefficient (e.g. CentralDivGrad's D) on hierarchy level k > 0 is its
+  // mean over the 2^dim children on level k - 1, and the coarse operator is rediscretized from it
   std::vector<std::vector<Vec>> coefficients(field._fd_operators.size());
   for (const auto i : index_range(field._fd_operators))
     if (const auto owned = field._fd_operators[i]->ownedCoefficient(); owned.defined())
@@ -1153,8 +1142,8 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
     for (const auto d : make_range(_dim))
       spacing[d] = grid_spacing(d) * Real(1 << k);
     // the fine level's stencil is the field's (stencilAt() is stencilAt at the fine spacing),
-    // so it is not rebuilt (for a FiniteDifferenceDivGrad: no second halo exchange)
-    std::vector<FDStencilEntry> level_stencil;
+    // so it is not rebuilt (for a CentralDivGrad: no second halo exchange)
+    Stencil level_stencil;
     if (k == 0)
       level_stencil = stencil;
     else
@@ -1163,18 +1152,17 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
         const auto * fd_op = field._fd_operators[i];
         // the coarse coefficient with one halo layer: D_0 outside a domain face, as on the fine
         // level
-        const auto entries =
+        level_stencil +=
             !coefficients[i].empty()
                 ? fd_op->stencilFromCoefficient(
                       PetscFD::ownedWithHalo(ps.hierarchy->dms[k], coefficients[i][k]), spacing)
                 : fd_op->stencilAt(spacing);
-        level_stencil.insert(level_stencil.end(), entries.begin(), entries.end());
       }
 
     if (k > 0)
     {
       // PCMG restricts with P^T, whose column sums are 2^dim per level, so the
-      // rediscretised operator is scaled by 2^(dim k) to match P^T A P on smooth fields.
+      // rediscretized operator is scaled by 2^(dim k) to match P^T A P on smooth fields.
       // This scales only the preconditioner.
       const PetscReal scale = std::pow(2.0, Real(_dim * k));
       auto & B = ps.coarse[k - 1];
@@ -1229,7 +1217,7 @@ ImplicitFDSolver::assembleCoarseLevels(Field & field)
       PetscCallAbort(comm, VecDestroy(&v));
 
   // the shell's action changed too; bump its state and reset the KSP operators so
-  // that PCMG sets up again (the fine smoother, the coarse factorisation)
+  // that PCMG sets up again (the fine smoother, the coarse factorization)
   PetscCallAbort(comm, PetscObjectStateIncrease((PetscObject)ps.fine));
   PetscCallAbort(comm, KSPSetOperators(ps.ksp, ps.fine, ps.fine));
   ps.assembled_stencil = stencil;
@@ -1430,11 +1418,11 @@ ImplicitFDSolver::nonlinearRhs(const std::vector<torch::Tensor> & U)
 {
   // every field holds its iterate before any explicit compute runs (Jacobi, D11), so b(U) does
   // not depend on the field order. No ghost exchange here: every compute reading a field's ghosts
-  // exchanges them itself (runComputeWithGhosts)
+  // exchanges them itself (runCompute)
   for (const auto i : index_range(_fields))
     applyOperator(_fields[i], U[i]);
   for (auto * cmp : _explicit_computes)
-    cmp->realSpaceComputeBuffer();
+    _tensor_problem.runCompute(*cmp);
   forwardBuffers();
   // the buffer-valued boundary data from the explicit terms at U
   _tensor_problem.beginFixedBoundaryData(0.0);

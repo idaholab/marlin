@@ -19,8 +19,17 @@ strains.
 
 Inputs:
 - [!param](/TensorComputes/Solve/HyperElasticIsotropic/F): deformation gradient tensor $\mathbf{F}$ (rank\-2).
-- [!param](/TensorComputes/Solve/HyperElasticIsotropic/mu): shear modulus $\mu$.
-- [!param](/TensorComputes/Solve/HyperElasticIsotropic/K): bulk modulus $K$.
+- [!param](/TensorComputes/Solve/HyperElasticIsotropic/mu): shear modulus $\mu$ (scalar buffer).
+- [!param](/TensorComputes/Solve/HyperElasticIsotropic/K): bulk modulus $K$ (scalar buffer).
+
+From the Green-Lagrange strain $\mathbf E = \tfrac12 (\mathbf F^T \mathbf F - \mathbf I)$ and the
+isotropic stiffness
+
+!equation
+\mathbb C = K\, \mathbf I \otimes \mathbf I + 2 \mu \left( \mathbb I_s - \tfrac13 \mathbf I \otimes \mathbf I \right),
+
+with $\mathbb I_s$ the symmetric rank\-4 identity, it forms the second Piola\-Kirchhoff stress
+$\mathbf S = \mathbb C : \mathbf E$.
 
 Outputs:
 - Primary output: first Piola\-Kirchhoff stress $\mathbf{P}$.

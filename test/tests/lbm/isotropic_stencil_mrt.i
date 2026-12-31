@@ -8,7 +8,7 @@
   periodic_directions = 'X Y Z'
 []
 
-[Stencil]
+[Lattice]
   [d3q27]
     type = LBMD3Q27
   []
@@ -16,42 +16,40 @@
 
 [TensorBuffers]
   [f]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [feq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [fpc]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [velocity]
-    type=LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [density]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [speed]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
 []
 
 [TensorComputes]
   [Initialize]
     [initial_density]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = density
-      constants = 1.0
+      values = 1.0
     []
     [initial_velocity]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = velocity
-      constants = '0.0 0.0 0.0'
+      values = '0.0 0.0 0.0'
     []
     [initial_equilibrium]
       type = LBMEquilibrium
@@ -105,7 +103,7 @@
       velocity = velocity
     []
   []
-  [Boundary]
+  [BCs]
     [top]
       type = LBMBounceBack
       buffer = f
@@ -122,15 +120,15 @@
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = f
   f_old = fpc
+  steady_state_buffer = speed
+  substeps = 11
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
-  substeps = 11
-  residual_tensor = speed
+  type = TensorProblem
 []
 
 [Postprocessors]

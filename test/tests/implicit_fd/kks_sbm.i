@@ -164,7 +164,7 @@ order = 2
       order = ${order}
     []
     [divgrad_c_op]
-      type = FiniteDifferenceDivGrad
+      type = CentralDivGrad
       buffer = divgrad_c
       input = c
       coefficient = psi_M_c
@@ -179,7 +179,7 @@ order = 2
       order = ${order}
     []
     [divgrad_eta_op]
-      type = FiniteDifferenceDivGrad
+      type = CentralDivGrad
       buffer = divgrad_eta
       input = eta
       coefficient = psi_L_kappa
@@ -203,7 +203,7 @@ order = 2
         inputs = 'mu c'
       []
       [rhs_c_compute]
-        type = FiniteDifferenceDivGrad
+        type = CentralDivGrad
         buffer = rhs_c
         input = g
         coefficient = psi_M
@@ -235,7 +235,7 @@ order = 2
     # on the periodic grid sum psi_face |grad eta|^2 = -sum eta div(psi grad eta) (summation by
     # parts)
     [divgrad_eta_pp]
-      type = FiniteDifferenceDivGrad
+      type = CentralDivGrad
       buffer = divgrad_eta_pp
       input = eta
       coefficient = psi

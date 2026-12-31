@@ -41,7 +41,7 @@ class Expr {
 - **`Constant`**: Numeric literals (e.g., `3.14`, `1.5e-3`)
 - **`Variable`**: Input variables from buffers or tensors
 - **`ConstantTensor`**: Named constants (e.g., `pi`, `e`, `i`)
-- **`BinaryOp`**: Binary operations (`+`, `-`, `*`, `/`, `^`)
+- **`BinaryOp`**: Binary operations (`+`, `-`, `*`, `/`, `%`, `^`)
 - **`UnaryOp`**: Unary operations (`-`, `!`)
 - **`Comparison`**: Comparisons (`<`, `>`, `<=`, `>=`, `==`, `!=`)
 - **`LogicalOp`**: Logical operations (`&`, `|`)
@@ -57,24 +57,38 @@ EXPRESSION  <- STATEMENTS
 STATEMENTS  <- (ASSIGNMENT ';')* LOGICAL
 ASSIGNMENT  <- IDENTIFIER ':=' LOGICAL
 LOGICAL     <- COMPARISON (LOGICAL_OP COMPARISON)*
+LOGICAL_OP  <- '|' / '&'
 COMPARISON  <- ADDITIVE (COMP_OP ADDITIVE)?
+COMP_OP     <- '<=' / '>=' / '==' / '!=' / '<' / '>'
 ADDITIVE    <- MULTITIVE (ADD_OP MULTITIVE)*
+ADD_OP      <- '+' / '-'
 MULTITIVE   <- UNARY (MUL_OP UNARY)*
+MUL_OP      <- '*' / '/' / '%'
 UNARY       <- (UNARY_OP UNARY) / POWER
+UNARY_OP    <- '-' / '!'
 POWER       <- PRIMARY ('^' POWER)?
 PRIMARY     <- FUNCTION / NUMBER / VARIABLE / '(' LOGICAL ')'
+FUNCTION    <- IDENTIFIER '(' ARGS? ')'
+ARGS        <- LOGICAL (',' LOGICAL)*
+NUMBER      <- < [0-9]+ ('.' [0-9]+)? ([eE] [+-]? [0-9]+)? >
+IDENTIFIER  <- < [a-zA-Z_][a-zA-Z0-9_]* >
+VARIABLE    <- IDENTIFIER !('(' / ':')
 ```
 
 **Operator Precedence** (highest to lowest):
 1. Function calls, parentheses
 2. Power (`^`) - right-associative
 3. Unary operators (`-`, `!`)
-4. Multiplication, division (`*`, `/`)
+4. Multiplication, division, modulo (`*`, `/`, `%`)
 5. Addition, subtraction (`+`, `-`)
 6. Comparisons (`<`, `>`, `<=`, `>=`, `==`, `!=`)
-7. Logical AND (`&`)
-8. Logical OR (`|`)
-9. Local assignments (`:=`)
+7. Logical AND and OR (`&`, `|`), one level, evaluated left to right
+8. Local assignments (`:=`)
+
+Consequences of the grammar: `-x^2` is `-(x^2)`; an exponent cannot start with a unary minus
+(write `x^(-2)`, not `x^-2`); comparisons do not chain (`a < b < c` is a syntax error); `a | b & c`
+is `(a | b) & c`; and a number needs digits before and after its decimal point (`0.5`, not `.5`
+or `5.`).
 
 ## Features
 
@@ -82,7 +96,7 @@ PRIMARY     <- FUNCTION / NUMBER / VARIABLE / '(' LOGICAL ')'
 
 #### Binary Operators
 
-- **Arithmetic**: `+`, `-`, `*`, `/`, `^` (power)
+- **Arithmetic**: `+`, `-`, `*`, `/`, `%` (modulo, `torch::remainder`), `^` (power)
 - **Comparison**: `<`, `>`, `<=`, `>=`, `==`, `!=`
 - **Logical**: `&` (and), `|` (or)
 
@@ -95,10 +109,10 @@ PRIMARY     <- FUNCTION / NUMBER / VARIABLE / '(' LOGICAL ')'
 
 - **Trigonometric**: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`
 - **Hyperbolic**: `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`
-- **Exponential/Logarithmic**: `exp`, `log`, `log10`, `log2`
-- **Power/Root**: `pow`, `sqrt`, `cbrt`
+- **Exponential/Logarithmic**: `exp`, `exp2`, `log`, `log10`, `log2`
+- **Power/Root**: `pow`, `sqrt`, `rsqrt` (reciprocal square root)
 - **Rounding**: `floor`, `ceil`, `round`, `trunc`
-- **Other**: `abs`, `min`, `max`, `erf`, `erfc`, `if`
+- **Other**: `abs`, `min`, `max`, `hypot`, `erf`, `erfc`, `if`
 
 #### Special Functions
 
@@ -117,7 +131,6 @@ tanh(r - r0)
 **Features:**
 - Variables are evaluated in order (left-to-right)
 - Later assignments can reference earlier ones
-- Variables are immutable (functional style)
 - Full differentiation support via chain rule
 - Local scope (don't pollute outer environment)
 
@@ -202,15 +215,21 @@ Evaluate constant expressions at compile time:
 ```cpp
 2 + 3 → 5
 sin(0) → 0
-2 * pi → 6.283...
+1 < 2 → 1
 ```
+
+Arithmetic, comparisons, logical operations, and the built-in functions (except `exp2` and `rsqrt`)
+are folded when all their arguments are numeric literals. Named constants (such as `pi`, `e`, `i`,
+and user constants) are graph inputs, not literals, so `2 * pi` is not folded on the AST.
 
 #### Algebraic Identities
 
-**Addition:**
+**Addition and subtraction:**
 ```cpp
 x + 0 → x
 0 + x → x
+x - 0 → x
+0 - x → -x
 ```
 
 **Multiplication:**
@@ -219,6 +238,8 @@ x * 0 → 0
 0 * x → 0
 x * 1 → x
 1 * x → x
+x * (-1) → -x
+(-1) * x → -x
 ```
 
 **Division:**
@@ -231,13 +252,18 @@ x / 1 → x
 ```cpp
 x ^ 0 → 1
 x ^ 1 → x
+1 ^ x → 1
 ```
 
-**Negation:**
+**Logical:**
 ```cpp
--(-x) → x
--(0) → 0
+x & 0 → 0
+0 & x → 0
+x | c → 1    // c a nonzero literal
+c | x → 1
 ```
+
+Negation and logical not are only folded for literal operands (`-(2) → -2`); `-(-x)` is kept.
 
 ### JIT Compilation
 
@@ -267,10 +293,12 @@ torch::jit::Value * BinaryOp::buildGraph(
 
 After graph construction, multiple torch JIT optimization passes are applied:
 
-1. **EliminateDeadCode**: Remove unused computations
-2. **ConstantPropagation**: Fold constants in the graph
-3. **EliminateCommonSubexpression**: Deduplicate identical subgraphs
-4. **FuseGraph**: Fuse element-wise operations into single kernels
+1. **ConstantPropagation**: Fold constants in the graph
+2. **PeepholeOptimize**: Local graph simplifications
+3. **EliminateDeadCode**: Remove unused computations
+4. **EliminateCommonSubexpression**: Deduplicate identical subgraphs
+5. **Canonicalize**: Renumber the graph into canonical form
+6. **FuseGraph**: Fuse element-wise operations into single kernels
 
 #### Execution
 
@@ -348,20 +376,24 @@ parser.differentiate("x");  // Chain rule applied automatically
   type = ParsedCompute
   buffer = result
   expression = 'r0:=10; r:=sqrt(x^2+y^2); tanh(r-r0)'
-  derivatives = 'x y'  # Optional: compute derivatives
-  inputs = ''           # Optional: buffer inputs
   extra_symbols = true  # Enable x,y,z,t,pi,e,i symbols
 []
 ```
+
+Derivatives are taken with respect to input buffers. The test below differentiates an expression
+with a local variable with respect to its input `a`:
+
+!listing test/tests/parsed_tensor/local_vars_derivative.i block=TensorComputes/Solve/auto_derivative
 
 ### Parameters
 
 - **`expression`**: Mathematical expression string
 - **`inputs`**: List of input buffer names (become variables)
-- **`derivatives`**: List of variables to differentiate with respect to
+- **`derivatives`**: List of input buffers to differentiate with respect to (each must be listed in
+  `inputs`)
 - **`extra_symbols`**: Add spatial coordinates (x,y,z), wavenumbers (kx,ky,kz), k², time (t), and constants (pi, e, i)
 - **`constant_names`**: User-defined constant names
-- **`constant_expressions`**: Expressions for user-defined constants
+- **`constant_expressions`**: Expressions for user-defined constants (evaluated once, with FParser)
 
 ## Performance Considerations
 
@@ -375,9 +407,9 @@ This two-stage approach provides:
 - Better optimization opportunities for torch JIT
 - Cleaner intermediate representations
 
-### Compilation vs. Interpretation
+### Compilation
 
-Always call `compile()` before repeated evaluations:
+The graph is compiled once and reused by every later `eval()`:
 
 ```cpp
 parser.parse(expr, vars);
@@ -388,7 +420,9 @@ for (int i = 0; i < 1000; i++)
   auto result = parser.eval(params);
 ```
 
-Without `compile()`, the parser builds a new graph on each `eval()`, which is significantly slower.
+`eval()` compiles the expression itself if `compile()` was not called. `parse()` and
+`differentiate()` discard the compiled graph, so the next `eval()` compiles again. Evaluation runs
+without autograd (`torch::NoGradGuard`).
 
 ### Memory Management
 
@@ -398,7 +432,7 @@ Without `compile()`, the parser builds a new graph on each `eval()`, which is si
 
 ## Testing
 
-See [test/tests/parsed_tensor/local_vars_derivative.i](/test/tests/parsed_tensor/local_vars_derivative.i) for a comprehensive test that verifies:
+See `test/tests/parsed_tensor/local_vars_derivative.i` for a test that verifies:
 
 - Local variable assignment
 - Symbolic differentiation with local variables
@@ -424,7 +458,7 @@ Potential improvements:
    - Optimization effectiveness reporting
 
 4. **Better error messages**:
-   - Syntax error location and context
+   - Syntax error context (the location is reported already)
    - Type mismatch detection
    - Undefined variable warnings
 
@@ -433,4 +467,4 @@ Potential improvements:
 - [cpp-peglib](https://github.com/yhirose/cpp-peglib): PEG parser library
 - [PyTorch JIT](https://pytorch.org/docs/stable/jit.html): Just-in-time compilation
 - [ParsedCompute](ParsedCompute.md): User-facing tensor compute object
-- [ParsedJITTensor](../../include/utils/ParsedJITTensor.h): Parser implementation
+- `include/utils/ParsedJITTensor.h`, `include/utils/MarlinExpressionParser.h`: Parser implementation

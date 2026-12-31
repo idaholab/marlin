@@ -15,8 +15,10 @@ InputParameters
 ComputeReynoldsNumber::validParams()
 {
   InputParameters params = TensorPostprocessor::validParams();
-  params.addRequiredParam<std::string>("tau", "Fluid viscosity");
-  params.addRequiredParam<std::string>("diameter", "Characteristic diamaeter");
+  params.addRequiredParam<std::string>(
+      "tau", "Relaxation time (a number or the name of a scalar constant)");
+  params.addRequiredParam<std::string>(
+      "diameter", "Characteristic length D (a number or the name of a scalar constant)");
   params.addClassDescription("Compute Reynolds number.");
   return params;
 }

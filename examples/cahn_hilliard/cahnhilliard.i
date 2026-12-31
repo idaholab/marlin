@@ -63,7 +63,7 @@
     [mu_init]
       type = ConstantTensor
       buffer = mu
-      real = 0
+      values = 0
     []
   []
 

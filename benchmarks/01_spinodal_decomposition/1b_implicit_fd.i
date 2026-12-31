@@ -64,42 +64,42 @@ output_interval = 1000
   [BCs]
     [c_left]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = left
     []
     [c_right]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = right
     []
     [c_bottom]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = bottom
     []
     [c_top]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = top
     []
     [mu_left]
       type = TensorNeumannBC
-      variable = mu
+      buffer = mu
       boundary = left
     []
     [mu_right]
       type = TensorNeumannBC
-      variable = mu
+      buffer = mu
       boundary = right
     []
     [mu_bottom]
       type = TensorNeumannBC
-      variable = mu
+      buffer = mu
       boundary = bottom
     []
     [mu_top]
       type = TensorNeumannBC
-      variable = mu
+      buffer = mu
       boundary = top
     []
   []
@@ -112,7 +112,7 @@ output_interval = 1000
       input = c
     []
     [bih]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = bih_c
       input = c
       factor = 10 # M * kappa
@@ -130,7 +130,7 @@ output_interval = 1000
         inputs = c
       []
       [rhs]
-        type = FiniteDifferenceLaplacian
+        type = CentralLaplacian
         buffer = rhs
         input = mu
         factor = 5 # M
@@ -143,7 +143,7 @@ output_interval = 1000
     # (summation by parts, the face differences on the boundary vanish), so the gradient
     # energy (kappa/2)|grad c|^2 integrates to the same total as -(kappa/2) c Laplacian(c).
     [lap_c]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_c
       input = c
     []

@@ -16,13 +16,13 @@
     [A]
       type = ConstantTensor
       buffer = A
-      real = 2
+      values = 2
 
     []
     [B]
       type = ConstantTensor
       buffer = B
-      real = 3
+      values = 3
     []
     [C]
       type = NEML2TensorCompute

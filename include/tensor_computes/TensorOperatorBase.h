@@ -14,6 +14,7 @@
 #include "DependencyResolverInterface.h"
 #include "MarlinConstantInterface.h"
 #include "TraceableUtils.h"
+#include "GridHelpers.h"
 
 #include <map>
 #include <torch/torch.h>
@@ -39,11 +40,16 @@ public:
   /// Helper to recursively update dependencies for grouped operators
   virtual void updateDependencies() {}
 
-  /// perform the computation
-  virtual void computeBuffer() = 0;
+  /// insert every buffer this compute writes (a group: every buffer any of its computes writes,
+  /// also those it reads back, which getSuppliedItems() leaves out)
+  virtual void writtenBuffers(std::set<std::string> & written) const
+  {
+    written.insert(_supplied_buffers.begin(), _supplied_buffers.end());
+  }
 
-  /// perform the computation in real space
-  virtual void realSpaceComputeBuffer();
+  /// perform the computation (run it through TensorProblem::runCompute, which first exchanges
+  /// the ghost layers it requested)
+  virtual void computeBuffer() = 0;
 
   /// called  after all objects have been constructed (before dependency resolution)
   virtual void init() {}
@@ -104,6 +110,18 @@ public:
   const std::map<std::string, unsigned int> & getInputGhostLayers() const
   {
     return _input_buffer_ghost_layers;
+  }
+
+  /// the inputs read with ghost layers whose ghosts this compute fills itself on the closed
+  /// faces of a lattice Boltzmann grid (the isotropic stencils' edge padding), so they need no
+  /// boundary condition there
+  virtual std::set<std::string> selfPaddedInputs() const { return {}; }
+
+  /// the owned block of a buffer padded with the problem's ghost layers, shifted by shift cells
+  /// along axis (see ownedView)
+  torch::Tensor ownedBlock(const torch::Tensor & t, unsigned int axis = 0, int64_t shift = 0) const
+  {
+    return ownedView(t, _dim, _tensor_problem.getMaxGhostLayer(), axis, shift);
   }
 
   std::set<std::string> _requested_buffers;

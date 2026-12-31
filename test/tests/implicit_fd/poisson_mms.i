@@ -51,7 +51,7 @@ n = 32
   []
   [Solve]
     [lap]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_u
       input = u
       factor = '${fparse -D}'

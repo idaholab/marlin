@@ -26,10 +26,13 @@ public:
 
   virtual void init() override;
 
+  /// run the grouped computes (each through TensorProblem::runCompute)
   virtual void computeBuffer() override;
-  virtual void realSpaceComputeBuffer() override;
 
   virtual void updateDependencies() override;
+
+  /// a parent's trace can replay this group only if none of its computes exchanges ghost layers
+  virtual bool supportsJIT() const override;
 
   /// Called when grid changes - invalidates JIT caches
   virtual void gridChanged() override;
@@ -39,9 +42,13 @@ public:
   /// the grouped computes, in execution order
   const std::vector<std::shared_ptr<TensorOperatorBase>> & getComputes() const { return _computes; }
 
-protected:
-  void computeBufferInternal(bool ghost_exchange);
+  virtual void writtenBuffers(std::set<std::string> & written) const override
+  {
+    for (const auto & cmp : _computes)
+      cmp->writtenBuffers(written);
+  }
 
+protected:
   /// nested tensor computes
   std::vector<std::shared_ptr<TensorOperatorBase>> _computes;
 

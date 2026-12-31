@@ -101,13 +101,13 @@ r = '${fparse (1 / dt) / (1 / dt + D * lambda - k * s / lambda)}'
       input = c
     []
     [lap_c_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_c
       input = c
       factor = '${fparse -D}'
     []
     [lap_phi_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_phi
       input = phi
       factor = -1

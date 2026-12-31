@@ -4,11 +4,48 @@
     input = channel2D.i
     csvdiff = channel2D.csv
     requirement = 'The system shall be able to solve a 2D channel flow problem.'
-    design = 'LBMStream.md'
+    design = 'LBMSolver.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
     min_slots = 2 # memory heavy
+  []
+  [non_periodic_axis]
+    requirement = 'The system shall solve lattice Boltzmann problems on an axis that is not periodic, closed by population boundary conditions, with the result of the same problem on a periodic axis closed by the same boundary conditions,'
+    design = 'LBMSolver.md TensorProblem.md'
+    [channel_walls]
+      type = CSVDiff
+      input = channel2D.i
+      # bounce-back on top and bottom closes the y axis; the gold is a copy of channel2D.csv
+      cli_args = 'Domain/periodic_directions=X Outputs/file_base=channel2D_walls'
+      csvdiff = channel2D_walls.csv
+      compute_devices = 'cpu cuda mps xpu'
+      min_parallel = 1
+      max_parallel = 4
+      min_slots = 2 # memory heavy
+      detail = 'for a 2D channel between bounce-back walls, and'
+    []
+    [box_walls]
+      type = CSVDiff
+      input = nee_3d_box_first.i
+      # non-equilibrium extrapolation closes all six faces; the gold is a copy of
+      # nee_3d_box_first.csv
+      cli_args = "Domain/periodic_directions='' Outputs/file_base=nee_3d_box_first_walls"
+      csvdiff = nee_3d_box_first_walls.csv
+      compute_devices = 'cpu cuda mps xpu'
+      min_parallel = 1
+      max_parallel = 4
+      min_slots = 2 # memory heavy
+      detail = 'for a 3D box without any periodic axis.'
+    []
+  []
+  [open_face]
+    type = RunException
+    input = channel2D.i
+    cli_args = "Domain/periodic_directions=X TensorComputes/BCs/active=''"
+    expect_err = 'The bottom face of the lattice Boltzmann grid is neither periodic nor closed'
+    requirement = 'The system shall report an error when a face of a lattice Boltzmann grid is neither periodic nor closed by a population boundary condition.'
+    design = 'TensorProblem.md'
   []
   [channel_flow_3d]
     type = CSVDiff
@@ -37,7 +74,7 @@
     input = obstacle.i
     csvdiff = obstacle.csv
     requirement = 'The system shall be able to load tensor from h5 file and run LBMIterations.'
-    design = 'LBMTensorBuffer.md'
+    design = 'PlainTensorBuffer.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -48,7 +85,7 @@
     input = two_fluid.i
     csvdiff = two_fluid.csv
     requirement = 'The system shall be able to confine several fluids sharing one binary media to their own regions by resetting buffers at multiple binary media values.'
-    design = 'LatticeBoltzmannProblem.md'
+    design = 'TensorProblem.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -59,11 +96,33 @@
     input = phase.i
     csvdiff = phase.csv
     requirement = 'The system shall be able to solve 2D conservative Allen-Cahn equation for phase evolution from initial condition using LBM.'
-    design = 'LBMIsotropicGradient.md'
+    design = 'GradientOperator.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
     min_slots = 2 # memory heavy
+  []
+  [isotropic_gradient_d3q19]
+    requirement = 'The system shall compute the isotropic gradient of the D3Q19 lattice on a periodic lattice Boltzmann grid to second order in the grid spacing (the max error matches the exact discrete error to 1e-12 and falls by 3.50 and 3.87 from n = 16 to 64),'
+    design = 'GradientOperator.md'
+    [n16]
+      type = CSVDiff
+      input = isotropic_gradient_mms.i
+      csvdiff = isotropic_gradient_mms_16.csv
+      cli_args = 'Outputs/file_base=isotropic_gradient_mms_16'
+      compute_devices = 'cpu cuda'
+      max_parallel = 4
+      detail = 'on the 16^3 grid, and'
+    []
+    [n32]
+      type = CSVDiff
+      input = isotropic_gradient_mms.i
+      csvdiff = isotropic_gradient_mms_32.csv
+      cli_args = 'n=32 Outputs/file_base=isotropic_gradient_mms_32'
+      compute_devices = 'cpu cuda'
+      max_parallel = 4
+      detail = 'on the 32^3 grid.'
+    []
   []
   [phase-field-3D]
     type = CSVDiff
@@ -80,7 +139,7 @@
     input = dirichlet_box.i
     csvdiff = dirichlet_box.csv
     requirement = 'The system shall be able to apply Dirichlet boundary conditions.'
-    design = 'LBMDirichletBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -91,7 +150,7 @@
     input = dirichlet_wall.i
     csvdiff = dirichlet_wall.csv
     requirement = 'The system shall be able to apply Dirichlet boundary conditions on the walls.'
-    design = 'LBMDirichletBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -102,7 +161,7 @@
     input = dirichlet_regional.i
     csvdiff = dirichlet_regional.csv
     requirement = 'The system shall be able to apply Dirichlet boundary conditions on the walls defined by region id.'
-    design = 'LBMDirichletBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -113,7 +172,7 @@
     input = neumann_box.i
     csvdiff = neumann_box.csv
     requirement = 'The system shall be able to apply Neumann boundary conditions.'
-    design = 'LBMNeumannBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -124,7 +183,7 @@
     input = neumann_wall.i
     csvdiff = neumann_wall.csv
     requirement = 'The system shall be able to apply Neumann boundary conditions on the walls.'
-    design = 'LBMNeumannBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -135,7 +194,7 @@
     input = neumann_regional.i
     csvdiff = neumann_regional.csv
     requirement = 'The system shall be able to apply Neumann boundary conditions on the walls defined by region id.'
-    design = 'LBMNeumannBC.md'
+    design = 'LBMEquilibriumBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -146,7 +205,7 @@
     input = stacking.i
     csvdiff = stacking.csv
     requirement = 'The system shall be able to stack tensors to create vectorial tensors.'
-    design = 'LBMStackTensors.md'
+    design = 'StackTensors.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 1
@@ -157,7 +216,7 @@
     input = vertical_density_bcs.i
     csvdiff = vertical_density_bcs.csv
     requirement = 'The system shall be able to apply microscopic density BC at every face.'
-    design = 'LBMFixedZerothOrderBC.md'
+    design = 'LBMZouHeBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -168,7 +227,7 @@
     input = vertical_velocity_bcs.i
     csvdiff = vertical_velocity_bcs.csv
     requirement = 'The system shall be able to apply microscopic velocity BC at every face.'
-    design = 'LBMFixedFirstOrderBC.md'
+    design = 'LBMZouHeBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -179,7 +238,7 @@
     input = horizontal_mixed_bcs_d2q9.i
     csvdiff = horizontal_mixed_bcs_d2q9.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and velocity BC.'
-    design = 'LBMFixedFirstOrderBC.md LBMFixedZerothOrderBC.md'
+    design = 'LBMZouHeBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -190,7 +249,7 @@
     input = horizontal_mixed_bcs_d2q9_reverse.i
     csvdiff = horizontal_mixed_bcs_d2q9_reverse.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and zero gradient BC.'
-    design = 'LBMFixedZerothOrderBC.md LBMMicroscopicZeroGradientBC'
+    design = 'LBMZouHeBC.md LBMMicroscopicZeroGradientBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -201,7 +260,7 @@
     input = mixed_bcs_d3q19.i
     csvdiff = mixed_bcs_d3q19.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and velocity BC for D3Q19 stencil.'
-    design = 'LBMFixedFirstOrderBC.md LBMFixedZerothOrderBC.md LBMD3Q19.md'
+    design = 'LBMZouHeBC.md LBMD3Q19.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -212,7 +271,7 @@
     input = mixed_bcs_d3q19_reverse.i
     csvdiff = mixed_bcs_d3q19_reverse.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and velocity BC for D3Q19 stencil.'
-    design = 'LBMFixedFirstOrderBC.md LBMFixedZerothOrderBC.md LBMD3Q19.md'
+    design = 'LBMZouHeBC.md LBMD3Q19.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -223,7 +282,7 @@
     input = mixed_bcs_d3q27.i
     csvdiff = mixed_bcs_d3q27.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and velocity BC for D3Q27 stencil.'
-    design = 'LBMFixedFirstOrderBC.md LBMFixedZerothOrderBC.md LBMD3Q27.md'
+    design = 'LBMZouHeBC.md LBMD3Q27.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -234,11 +293,22 @@
     input = mixed_bcs_d3q27_reverse.i
     csvdiff = mixed_bcs_d3q27_reverse.csv
     requirement = 'The system shall be able to apply mixture of microscopic density and velocity BC for D3Q27 stencil.'
-    design = 'LBMFixedFirstOrderBC.md LBMFixedZerothOrderBC.md LBMD3Q27.md'
+    design = 'LBMZouHeBC.md LBMD3Q27.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
     min_slots = 3 # 356 MB per slot observed during https://civet.inl.gov/job/4323122/ during step Test cuda. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
+  []
+  [zou_he_rest_d3q19]
+    type = CSVDiff
+    input = zou_he_rest_d3q19.i
+    csvdiff = zou_he_rest_d3q19.csv
+    requirement = 'The system shall keep a D3Q19 fluid at rest with Zou-He density and velocity boundary conditions on the bottom, top, front and back faces.'
+    design = 'LBMZouHeBC.md LBMD3Q19.md'
+    compute_devices = 'cpu cuda mps xpu'
+    min_parallel = 1
+    max_parallel = 4
+    min_slots = 3
   []
   [smagorinsky_mrt]
     type = CSVDiff
@@ -422,7 +492,7 @@
     input = rarefied_gas.i
     csvdiff = rarefied_gas.csv
     requirement = 'The system shall be able to solve high Knudsen number gas transport in nano channels.'
-    design = 'LBMSpecularReflectionBoundary.md'
+    design = 'LBMSpecularReflectionBC.md'
     compute_devices = 'cpu cuda mps xpu'
     min_parallel = 1
     max_parallel = 4
@@ -438,6 +508,19 @@
 
     requirement = 'The system shall abort transient simulation when lattice Boltzmann solve diverges.'
     issues = '#149'
-    design = 'LatticeBoltzmannProblem.md'
+    design = 'LBMSolver.md'
+  []
+  [stop_at_steady_state]
+    type = RunApp
+    input = channel2D.i
+    # the changes of substeps 1, 2 and 3 are 0.48, 0.31 and 0.23: the substeps stop after 3
+    cli_args = 'TensorSolver/steady_state_tolerance=0.3 Executioner/num_steps=2'
+    # time step 2 is converged at its first check (the log lines carry color codes)
+    expect_out = 'Time Step 1,.*Substep 3, Residual 0\.23\d*.*Time Step 2,.*Substep 0, Residual 0\.18\d*'
+    absent_out = 'Substep [1-9]\d*, Residual 0\.1[0-7]|Substep [4-9]'
+    compute_devices = 'cpu cuda mps xpu'
+    min_slots = 3 # as abort_on_nan
+    requirement = 'The system shall stop the lattice Boltzmann substeps of a time step once the change of the monitored buffer is below the steady-state tolerance.'
+    design = 'LBMSolver.md'
   []
 []

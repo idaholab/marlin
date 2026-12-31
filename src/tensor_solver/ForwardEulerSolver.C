@@ -16,7 +16,7 @@ InputParameters
 ForwardEulerSolver::validParams()
 {
   InputParameters params = ExplicitSolverBase::validParams();
-  params.addClassDescription("Semi-implicit time integration solver.");
+  params.addClassDescription("Explicit forward Euler time integration in reciprocal space.");
   return params;
 }
 
@@ -29,7 +29,7 @@ void
 ForwardEulerSolver::substep()
 {
   // re-evaluate the solve compute
-  _compute->computeBuffer();
+  _tensor_problem.runCompute(*_compute);
   forwardBuffers();
 
   // integrate all variables

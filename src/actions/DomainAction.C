@@ -46,7 +46,7 @@ DomainAction::validParams()
   parmode.addDocumentation(
       "FFT_PENCIL",
       "Pencil decomposition (3D only). Three 1D FFTs in pencil arrays along the X, Y, and lastly Z "
-      "direction. Thie requires two many-to-many communications per FFT.");
+      "direction. This requires two many-to-many communications per FFT.");
 
   params.addParam<MooseEnum>("parallel_mode", parmode, "Parallelization mode.");
   MultiMooseEnum periodic_enum("X=0 Y=1 Z=2");
@@ -1641,6 +1641,14 @@ DomainAction::getKSquare() const
     updateKSquare();
 
   return _k_square;
+}
+
+bool
+DomainAction::ownsFace(DomainFace face) const
+{
+  const auto d = faceAxis(face);
+  const auto rank = comm().rank();
+  return isUpperFace(face) ? _local_end[d][rank] == _n_global[d] : _local_begin[d][rank] == 0;
 }
 
 void

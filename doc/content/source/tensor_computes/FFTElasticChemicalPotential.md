@@ -22,21 +22,10 @@ The object is implemented for 3D problems.
 
 ## Example Input File Syntax
 
-!listing
-[TensorComputes]
-  [Solve]
-    [elastic_mu]
-      type = FFTElasticChemicalPotential
-      buffer = mubar_elastic
-      displacements = 'ux uy uz'
-      cbar = cbar
-      mu = 1.0
-      lambda = 2.0
-      e0 = 1e-3
-    []
-  []
-[]
-!listing-end
+The displacements come from [FFTQuasistaticElasticity.md] (`qsmech`), and the elastic chemical
+potential `mumechbar` is added to the chemical one in reciprocal space:
+
+!listing test/tests/tensor_compute/coupled_pf_mech_secant.i block=TensorComputes/Solve
 
 See also: [FFTQuasistaticElasticity](FFTQuasistaticElasticity.md), [ForwardFFT](PerformFFT.md).
 

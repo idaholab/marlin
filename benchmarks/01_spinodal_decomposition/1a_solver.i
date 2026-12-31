@@ -115,7 +115,6 @@
   type = AdamsBashforthMoulton
   buffer = c
   substeps = 1000
-  history_size = 1
   reciprocal_buffer = cbar
   linear_reciprocal = kappabarbar
   nonlinear_reciprocal = Mbarmubar
@@ -157,7 +156,6 @@
 
 [Problem]
   type = TensorProblem
-  spectral_solve_substeps = 1000
 []
 
 [Executioner]

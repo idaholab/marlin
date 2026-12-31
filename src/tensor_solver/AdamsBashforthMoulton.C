@@ -38,7 +38,7 @@ AdamsBashforthMoulton::validParams()
   params.addParam<std::size_t>(
       "corrector_steps",
       0,
-      "Number the Adams-Moulton corrector steps to take (one is usually sufficient).");
+      "Number of the Adams-Moulton corrector steps to take (one is usually sufficient).");
   return params;
 }
 
@@ -60,16 +60,16 @@ void
 AdamsBashforthMoulton::substep()
 {
   // re-evaluate the solve compute
-  _compute->computeBuffer();
+  _tensor_problem.runCompute(*_compute);
   forwardBuffers();
 
   // Adams–Bashforth coefficients (zero-padded)
   constexpr std::array<std::array<double, max_order>, max_order> beta = {{
-      {1.0, 0.0, 0.0, 0.0, 0.0},                                                        // AB1
-      {3.0 / 2.0, -1.0 / 2.0, 0.0, 0.0, 0.0},                                           // AB2
-      {23.0 / 12.0, -16.0 / 12.0, 5.0 / 12.0, 0.0, 0.0},                                // AB3
-      {55.0 / 24.0, -59.0 / 24.0, 37.0 / 24.0, -9.0 / 24.0, 0.0},                       // AB4
-      {190.0 / 720.0, -2774.0 / 720.0, 2616.0 / 720.0, -1274.0 / 720.0, 251.0 / 720.0}, // AB5
+      {1.0, 0.0, 0.0, 0.0, 0.0},                                                         // AB1
+      {3.0 / 2.0, -1.0 / 2.0, 0.0, 0.0, 0.0},                                            // AB2
+      {23.0 / 12.0, -16.0 / 12.0, 5.0 / 12.0, 0.0, 0.0},                                 // AB3
+      {55.0 / 24.0, -59.0 / 24.0, 37.0 / 24.0, -9.0 / 24.0, 0.0},                        // AB4
+      {1901.0 / 720.0, -2774.0 / 720.0, 2616.0 / 720.0, -1274.0 / 720.0, 251.0 / 720.0}, // AB5
   }};
 
   const bool dt_changed = (_dt != _dt_old);
@@ -139,7 +139,7 @@ AdamsBashforthMoulton::substep()
     for (std::size_t j = 0; j < _corrector_steps; ++j)
     {
       // re-evaluate the solve compute with the predicted variable values
-      _compute->computeBuffer();
+      _tensor_problem.runCompute(*_compute);
       forwardBuffers();
 
       for (const auto k : index_range(_variables))

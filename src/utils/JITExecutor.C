@@ -29,7 +29,13 @@ JITExecutor::buildExecutionPlan(
 
   for (const auto & compute : sorted_computes)
   {
-    if (compute->supportsJIT())
+    // the ghost exchange before a compute that reads neighbors is MPI and a host-side halo copy,
+    // which a trace would not replay: such a compute runs on its own, after the exchange
+    bool reads_ghosts = false;
+    for (const auto & [buffer_name, ghost_layers] : compute->getInputGhostLayers())
+      reads_ghosts = reads_ghosts || ghost_layers > 0;
+
+    if (compute->supportsJIT() && !reads_ghosts)
     {
       // JITable compute - add to current sequence
       if (!current_sequence)
@@ -78,7 +84,7 @@ JITExecutor::execute()
     {
       try
       {
-        compute->computeBuffer();
+        _problem.runCompute(*compute);
       }
       catch (const std::exception & e)
       {
@@ -103,7 +109,7 @@ JITExecutor::execute()
       case ExecutionSegment::Type::NON_JITABLE_COMPUTE:
         try
         {
-          segment.non_jitable_compute->computeBuffer();
+          _problem.runCompute(*segment.non_jitable_compute);
         }
         catch (const std::exception & e)
         {

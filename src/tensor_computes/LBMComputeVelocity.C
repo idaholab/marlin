@@ -7,8 +7,7 @@
 /**********************************************************************/
 
 #include "LBMComputeVelocity.h"
-#include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 using namespace torch::indexing;
 
@@ -21,8 +20,11 @@ LBMComputeVelocity::validParams()
   params.addRequiredParam<TensorInputBufferName>("f", "Distribution function");
   params.addRequiredParam<TensorInputBufferName>("rho", "Density");
   params.addParam<TensorInputBufferName>("forces", "forces", "Force tensor");
-  params.addParam<bool>("enable_forces", false, "Whether to enable forces or no");
-  params.addParam<bool>("add_body_force", false, "Whether to enable forces or no");
+  params.addParam<bool>("enable_forces", false, "Whether to enable forces or not");
+  params.addParam<bool>("add_body_force",
+                        false,
+                        "Whether to add the constant body force body_force_x/y/z (as F/(2 rho)) to "
+                        "the velocity");
   params.addParam<MarlinConstantName>("body_force_x", "0.0", "Body force to be added in x-dir");
   params.addParam<MarlinConstantName>("body_force_y", "0.0", "Body force to be added in y-dir");
   params.addParam<MarlinConstantName>("body_force_z", "0.0", "Body force to be added in z-dir");
@@ -32,15 +34,15 @@ LBMComputeVelocity::validParams()
 
 LBMComputeVelocity::LBMComputeVelocity(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _f(getInputBuffer("f", _radius)),
-    _rho(getInputBuffer("rho", _radius)),
-    _force_tensor(getInputBuffer("forces", _radius)),
+    _f(getInputBuffer("f")),
+    _rho(getInputBuffer("rho")),
+    _force_tensor(getInputBuffer("forces")),
     _body_force_constant_x(
-        _lb_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_x"))),
+        _tensor_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_x"))),
     _body_force_constant_y(
-        _lb_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_y"))),
+        _tensor_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_y"))),
     _body_force_constant_z(
-        _lb_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_z"))),
+        _tensor_problem.getConstant<Real>(getParam<MarlinConstantName>("body_force_z"))),
     _enable_forces(getParam<bool>("enable_forces")),
     _add_body_force(getParam<bool>("add_body_force"))
 {
@@ -64,8 +66,8 @@ LBMComputeVelocity::computeBuffer()
   auto f_flat = _f.view({N, Q});
   auto rho_flat = _rho.view({N, 1});
 
-  // u = f @ e_mat
-  torch::mm_out(u_flat, f_flat, _e_mat);
+  // u = f @ E
+  torch::mm_out(u_flat, f_flat, _lattice.velocities());
   u_flat.div_(rho_flat);
 
   if (_enable_forces)
@@ -79,5 +81,5 @@ LBMComputeVelocity::computeBuffer()
   }
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

@@ -64,7 +64,7 @@ output_interval = 1000
       input = c
     []
     [bih]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = bih_c
       input = c
       factor = 10 # M * kappa
@@ -82,7 +82,7 @@ output_interval = 1000
         inputs = c
       []
       [rhs]
-        type = FiniteDifferenceLaplacian
+        type = CentralLaplacian
         buffer = rhs
         input = mu
         factor = 5 # M
@@ -95,7 +95,7 @@ output_interval = 1000
     # Laplacian, so the gradient energy (kappa/2)|grad c|^2 integrates to the same
     # total as -(kappa/2) c Laplacian(c).
     [lap_c]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_c
       input = c
     []

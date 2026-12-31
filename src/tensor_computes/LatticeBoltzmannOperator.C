@@ -7,8 +7,7 @@
 /**********************************************************************/
 
 #include "LatticeBoltzmannOperator.h"
-#include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 InputParameters
 LatticeBoltzmannOperator::validParams()
@@ -26,44 +25,41 @@ LatticeBoltzmannOperator::validParams()
 
 LatticeBoltzmannOperator::LatticeBoltzmannOperator(const InputParameters & parameters)
   : TensorOperator(parameters),
-    _lb_problem(dynamic_cast<LatticeBoltzmannProblem &>(_tensor_problem)),
-    _stencil(_lb_problem.getStencil()),
-    _ex(_stencil._ex.clone().reshape({1, 1, 1, _stencil._q})),
-    _ey(_stencil._ey.clone().reshape({1, 1, 1, _stencil._q})),
-    _ez(_stencil._ez.clone().reshape({1, 1, 1, _stencil._q})),
-    _w(_stencil._weights.clone().reshape({1, 1, 1, _stencil._q})),
-    _shape(_lb_problem.getExtendedShape()),
-    _shape_q(_lb_problem.getExtendedShapeQ()),
-    _radius(_lb_problem.getGhostRadius()),
+    _lattice(_tensor_problem.getLattice()),
+    _ex(_lattice._ex.clone().reshape({1, 1, 1, _lattice._q})),
+    _ey(_lattice._ey.clone().reshape({1, 1, 1, _lattice._q})),
+    _ez(_lattice._ez.clone().reshape({1, 1, 1, _lattice._q})),
+    _w(_lattice._weights.clone().reshape({1, 1, 1, _lattice._q})),
+    _shape(_tensor_problem.getOwnedShape()),
+    _shape_q(_tensor_problem.getOwnedShapeQ()),
+    _radius(_tensor_problem.getLatticeGhostRadius()),
     _solid_values(getParam<std::vector<int>>("solid_values"))
 {
   if (std::find(_solid_values.begin(), _solid_values.end(), 0) == _solid_values.end())
     paramError("solid_values", "Must contain 0, the value of solid cells.");
-  std::vector<torch::Tensor> e_vec;
-  e_vec.push_back(_stencil._ex);
-  if (_dim > 1)
-    e_vec.push_back(_stencil._ey);
-  if (_dim > 2)
-    e_vec.push_back(_stencil._ez);
 
-  _e_mat = torch::stack(e_vec, /*dim=*/1);
-  _e_mat = _e_mat.to(MooseTensor::floatTensorOptions());
+  // the solid cells are filled from the media (SolidMask): whatever writes it, e.g. an initial
+  // condition, runs first
+  if (!_tensor_problem.mediaName().empty())
+    _requested_buffers.insert(_tensor_problem.mediaName());
+  if (_lattice.dim() != _dim)
+    mooseError("The ",
+               _lattice.dim(),
+               "D lattice '",
+               _lattice.name(),
+               "' does not match the ",
+               _dim,
+               "D domain.");
 }
 
 torch::Tensor
-LatticeBoltzmannOperator::ownedView(const torch::Tensor & t)
+LatticeBoltzmannOperator::zView(const torch::Tensor & t) const
 {
-  torch::Tensor t_owned = t;
-  for (unsigned int d = 0; d < _dim; d++)
-    t_owned = t_owned.narrow(d, _radius, _shape[d]);
-  return t_owned;
+  return _dim == 2 ? t.unsqueeze(2) : t;
 }
 
-void
-LatticeBoltzmannOperator::realSpaceComputeBuffer()
+torch::Tensor
+LatticeBoltzmannOperator::ownedView(const torch::Tensor & t) const
 {
-  _u_owned = _u;
-  for (unsigned int d = 0; d < _dim; d++)
-    _u_owned = _u_owned.narrow(d, _radius, _shape[d]);
-  _lb_problem.runComputeWithGhosts(*this);
+  return zView(::ownedView(t, _dim, _radius));
 }

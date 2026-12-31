@@ -55,22 +55,22 @@
       expression = 'cos(z)'
     []
     [gradx_sin]
-      type = FFTGradient
+      type = SpectralGradient
       buffer = gradx_s
       input = s
-      direction = x
+      component = x
     []
     [grady_sin]
-      type = FFTGradient
+      type = SpectralGradient
       buffer = grady_s
       input = s
-      direction = y
+      component = y
     []
     [gradz_sin]
-      type = FFTGradient
+      type = SpectralGradient
       buffer = gradz_s
       input = s
-      direction = z
+      component = z
     []
     [diff]
       type = ParsedCompute

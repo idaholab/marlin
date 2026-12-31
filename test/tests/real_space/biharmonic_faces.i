@@ -41,39 +41,39 @@
   [BCs]
     [l]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value_function = hf
     []
     [r]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value_function = hf
     []
     [b]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = bottom
       value_function = hf
     []
     [t]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = top
       value_function = hf
     []
   []
   [Solve]
     [bs]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = b1
       input = u
     []
   []
   [Postprocess]
     [bp]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = b2
       input = u
     []

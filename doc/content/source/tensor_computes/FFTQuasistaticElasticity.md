@@ -4,11 +4,27 @@
 
 ## Overview
 
-Solves a homogeneous, linear, quasi-static elasticity system in Fourier space using Lam\'e
-parameters `mu` and `lambda` and an eigenstrain amplitude `e0` driven by a scalar field `cbar`
-provided in reciprocal space. The object solves for displacements `u = (u_x, u_y, u_z)` and writes
-them to the output buffers listed in `displacements` (one per dimension), by assembling and solving
-the spectral linear system `A(\vec k) \hat u = b(\vec k)` and then inverse transforming.
+Solves a homogeneous, linear, quasi-static elasticity system in Fourier space using the Lam\'e
+parameters $\mu$ ([!param](/TensorComputes/Solve/FFTQuasistaticElasticity/mu)) and $\lambda$
+([!param](/TensorComputes/Solve/FFTQuasistaticElasticity/lambda)) and an eigenstrain amplitude
+$e_0$ ([!param](/TensorComputes/Solve/FFTQuasistaticElasticity/e0)) driven by a scalar field
+$\hat c$ provided in reciprocal space ([!param](/TensorComputes/Solve/FFTQuasistaticElasticity/cbar)).
+For every wave vector it solves the $3 \times 3$ system
+
+!equation
+\left[ \mu\, (\mathbf K \cdot \mathbf K)\, \delta_{ij} + (\lambda + \mu)\, K_i K_j \right] \hat u_j
+= 2 e_0 (3 \lambda + \mu)\, K_i\, \hat c,
+\qquad
+K_j = 2 \pi i\, k_j,
+
+with $\hat{\mathbf u} = 0$ at $\mathbf k = 0$, and writes the inverse transforms of
+$\hat u_x, \hat u_y, \hat u_z$ to the real-space buffers listed in
+[!param](/TensorComputes/Solve/FFTQuasistaticElasticity/displacements). The wave vector
+$\mathbf k$ of the domain already contains the factor $2\pi$; [FFTElasticChemicalPotential.md],
+which reads these displacements, uses the same $K_j$.
+
+The object needs a 3D domain, with one displacement buffer per axis. It has no `buffer`
+parameter: its outputs are the displacement buffers.
 
 With the eigenstrain $\varepsilon^0 = e_0 c\,\mathbf{I}$ the equilibrium condition is
 
@@ -20,22 +36,7 @@ The mean displacement is set to zero. The object is implemented for 3D problems.
 
 ## Example Input File Syntax
 
-!listing
-[TensorComputes]
-  [Solve]
-    [u_quasi]
-      type = FFTQuasistaticElasticity
-      # outputs: one buffer per dimension
-      displacements = 'ux uy uz'
-      # inputs
-      cbar = cbar
-      mu = 1.0
-      lambda = 2.0
-      e0 = 1e-3
-    []
-  []
-[]
-!listing-end
+!listing test/tests/tensor_compute/coupled_pf_mech_secant.i block=TensorComputes/Solve/qsmech
 
 See also: [ForwardFFT](PerformFFT.md), [InverseFFT](PerformFFT.md),
 [FFTElasticChemicalPotential](FFTElasticChemicalPotential.md).

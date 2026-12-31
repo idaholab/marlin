@@ -11,7 +11,8 @@
 #include "TensorSolver.h"
 
 /**
- * TensorTimeIntegrator object (this is mostly a compute object)
+ * Base class of the solvers that integrate a reciprocal buffer with a linear reciprocal
+ * prefactor and a nonlinear reciprocal term
  */
 class SplitOperatorBase : public TensorSolver
 {

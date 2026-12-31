@@ -12,7 +12,7 @@
   floating_precision=SINGLE
 []
 
-[Stencil]
+[Lattice]
   [d3q19]
     type = LBMD3Q19
   []
@@ -21,79 +21,75 @@
 [TensorBuffers]
   # Simulation binary media
   [binary_media]
-    type = LBMTensorBuffer
+    type = PlainTensorBuffer
     file = binary_media.h5
-    buffer_type = ms
-    is_integer = true
+    dtype = int
   []
 
   # Density distribution functions
   [f]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [feq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [fpc]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   # Temperature distribution functions
   [g]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [geq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [gpc]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   # Fluid macroscopic variables: density and velocity
   [density]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [velocity]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [speed]
-    type=LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   # Temperature macroscpic variables: temperature and 'velocity'
   [T]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   # Forces
   [F]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
 []
 
 [TensorComputes]
   [Initialize]
     [density]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = density
-      constants = 'rho0'
+      values = 'rho0'
     []
     [velocity]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = velocity
-      constants = '0.0 0.0 0.0'
+      values = '0.0 0.0 0.0'
     []
     [temperature]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = T
-      constants = T_C
+      values = T_C
     []
     [equilibrium_fluid]
       type = LBMEquilibrium
@@ -213,7 +209,7 @@
   []
 
   #### Boundary ####
-  [Boundary]
+  [BCs]
     ##### for fluid
     [wall]
       type = LBMBounceBack
@@ -231,7 +227,7 @@
       rho = T
       gradient = 0.001
       region_id = 3
-      boundary = regional
+      boundary = region
     []
     [walls]
       type = LBMDirichletBC
@@ -242,25 +238,25 @@
       rho = T
       value = 1.0
       region_id = 2
-      boundary = regional
+      boundary = region
     []
   []
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = 'f g'
   f_old = 'fpc gpc'
+  steady_state_buffer = speed
+  substeps = 100
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
+  type = TensorProblem
   binary_media = binary_media
   scalar_constant_names = 'rho0 T_C T_H tau_f tau_T g'
   scalar_constant_values = '1.0 1.0 1.05 0.55 0.55 0.01'
-  substeps = 100
   print_debug_output = true
-  residual_tensor = speed
 []
 
 [Executioner]

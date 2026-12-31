@@ -24,7 +24,7 @@
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value = 1
     []
@@ -32,14 +32,14 @@
       # Far boundary, approximating the semi-infinite medium's x -> infinity
       # condition; diffusion has not reached here by the comparison time.
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value = 0
     []
   []
   [Solve]
     [dt]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       input = u
       buffer = dudt
       factor = 1

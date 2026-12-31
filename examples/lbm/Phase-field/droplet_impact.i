@@ -31,7 +31,7 @@ D = 5
   periodic_directions = 'X Y'
 []
 
-[Stencil]
+[Lattice]
   [d2q9]
     type = LBMD2Q9
   []
@@ -39,94 +39,85 @@ D = 5
 
 [TensorBuffers]
   [phi]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
     file = phi.h5
   []
   [ux]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
     file = ux.h5
   []
   [uy]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
     file = uy.h5
   []
   [velocity]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
 
   [grad_phi]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [laplacian_phi]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [mu]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [forces]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [speed]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [pressure]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [rho]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [h]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [h_post_collision]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [h_eq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [relaxation_tensor]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
   [f]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [f_post_collision]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [f_eq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
 []
 
 [TensorComputes/Initialize]
   [u_stack]
-    type = LBMStackTensors
+    type = StackTensors
     buffer = velocity
     inputs = 'ux uy'
   []
 
   [grad_phi_init]
-    type = LBMIsotropicGradient
+    type = IsotropicGradient
     buffer = grad_phi
-    scalar_field = phi
+    input = phi
   []
   [rho_init]
     type = ParsedCompute
@@ -137,9 +128,9 @@ D = 5
     inputs = phi
   []
   [pressure_init]
-    type = LBMConstantTensor
+    type = ConstantTensor
     buffer = pressure
-    constants = 0.3
+    values = 0.3
   []
 
   # Equilibrium
@@ -189,14 +180,14 @@ D = 5
     f = h
   []
   [grad_phi]
-    type = LBMIsotropicGradient
+    type = IsotropicGradient
     buffer = grad_phi
-    scalar_field = phi
+    input = phi
   []
   [laplacian_phi]
-    type = LBMIsotropicLaplacian
+    type = IsotropicLaplacian
     buffer = laplacian_phi
-    scalar_field = phi
+    input = phi
   []
   [potential]
     type = LBMComputeChemicalPotential
@@ -298,7 +289,7 @@ D = 5
   []
 []
 
-[TensorComputes/Boundary]
+[TensorComputes/BCs]
   # Bounce back on both top and bottom
   [top_fluid]
     type = LBMBounceBack
@@ -327,18 +318,18 @@ D = 5
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = 'h f'
   f_old = 'h_post_collision f_post_collision'
+  steady_state_buffer = speed
+  substeps = 200
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
-  substeps = 200
+  type = TensorProblem
   print_debug_output = true
   scalar_constant_names = 'tau_h D sigma'
   scalar_constant_values = '${tau_h} ${D} ${sigma}'
-  residual_tensor = speed
 []
 
 [Executioner]

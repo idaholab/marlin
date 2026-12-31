@@ -4,7 +4,7 @@ Marlin supports Just-In-Time (JIT) compilation of tensor compute sequences using
 
 ## Overview
 
-When JIT tracing is enabled, sequences of tensor computations within a `ComputeGroup` are captured into a PyTorch JIT graph during the first execution. Subsequent executions use the optimized, compiled graph rather than executing individual compute operations. This approach:
+When JIT tracing is enabled for a `ComputeGroup`, sequences of tensor computations within it are captured into a PyTorch JIT graph during the first execution. Subsequent executions use the optimized, compiled graph rather than executing individual compute operations. This approach:
 
 - **Reduces memory allocations**: Intermediate tensors can be eliminated or reused
 - **Enables fusion**: Multiple operations can be fused into single GPU kernels
@@ -69,7 +69,8 @@ JITExecutor::execute()
     └─► For each non-JITable compute:
             │
             ▼
-          Direct execution via computeBuffer()
+          Direct execution via TensorProblem::runCompute()
+          (ghost layer exchange, then computeBuffer())
 ```
 
 ## Segment Splitting
@@ -87,11 +88,17 @@ Execution Plan:
   5. TracedComputeSequence([G])     ← traced alone
 ```
 
+A compute that requests ghost layers on an input (a finite difference or an isotropic stencil
+operator, in parallel and in serial runs) also runs as its own segment. The
+halo exchange before it is MPI communication or a host-side copy, which a traced graph would not
+repeat when it is replayed. A nested `ComputeGroup` with such a compute is not traced by its parent.
+Pointwise computes request no ghost layers and are traced as usual.
+
 ## Configuration
 
 ### Enabling/Disabling JIT
 
-JIT tracing is **enabled by default** for all `ComputeGroup` objects. To disable:
+JIT tracing is **off by default**. Enable it per `ComputeGroup` with `enable_jit`:
 
 ```
 [TensorComputes]
@@ -99,11 +106,14 @@ JIT tracing is **enabled by default** for all `ComputeGroup` objects. To disable
     [my_group]
       type = ComputeGroup
       computes = 'compute1 compute2 compute3'
-      enable_jit = false
+      enable_jit = true
     []
   []
 []
 ```
+
+The groups that are not declared with `enable_jit = true`, among them the root compute a solver
+generates when it has no `root_compute`, run their computes one by one.
 
 ### Per-Compute JIT Support
 
@@ -120,15 +130,21 @@ public:
 
 ## Non-JITable Operations
 
-The following compute types have `supportsJIT() = false` by default:
+The following compute types have `supportsJIT() = false`:
 
 | Class | Reason |
 |-------|--------|
 | `RandomTensor` | Random number generation is non-deterministic |
 | `NEML2TensorCompute` | Has its own internal JIT infrastructure |
 | `MooseFunctionTensor` | Calls external MOOSE functions not visible to tracer |
-| `TensorSolver` (and subclasses) | Iterative algorithms with data-dependent control flow |
+| `ParsedCompute` | The time is not updated in a traced graph |
+| `TensorSolver` (and subclasses), `SolverSequence` | Iterative algorithms with data-dependent control flow |
 | `FFTMechanics` | Contains iterative solving with data-dependent convergence |
+| `UpwindAdvection` | The halo exchange of the velocity is an MPI call |
+
+`ForwardFFT`, `InverseFFT`, `SpectralGradient` and the other FFT computes that check
+`usesParallelFFT()` opt out in a parallel FFT mode (`FFT_SLAB`, `FFT_PENCIL`), where the
+transform is MPI communication.
 
 ### When to Mark a Compute as Non-JITable
 
@@ -188,7 +204,7 @@ TraceableTensorShape shape = getTraceableShape(tensor);
 std::vector<int64_t> dims = shape.concrete();  // Get all concrete values
 ```
 
-These are available via `TraceableUtils.h` and as protected methods on `TensorOperatorBase`.
+These are available via `TraceableUtils.h` and as methods of `TensorOperatorBase`.
 
 ## Graph Optimizations
 
@@ -201,21 +217,22 @@ Traced graphs automatically receive the following optimizations:
 
 ## Cache Invalidation
 
-Traced graphs are automatically invalidated when:
+Traced graphs are cached per `TraceSchema`:
 
-- **Grid changes**: `TensorProblem::gridChanged()` triggers cache clear
-- **Schema changes**: Different tensor shapes create new cached graphs
+- **Schema changes**: inputs with a different number of dimensions create new cached graphs
 - **Device changes**: CPU/GPU switches require new traces
 
-Manual invalidation:
+`ComputeGroup::gridChanged()` clears the caches of its JIT executor:
 
 ```cpp
-// In ComputeGroup, JIT caches are cleared on gridChanged()
 void ComputeGroup::gridChanged() {
   if (_jit_executor)
     _jit_executor->invalidateAllCaches();
+  TensorOperatorBase::gridChanged();
 }
 ```
+
+`TensorProblem::gridChanged()` does not call it; the grid does not change during a run.
 
 ## Thread Safety
 
@@ -233,7 +250,7 @@ Execution of already-traced graphs is thread-safe.
 
 ### Checking JIT Status
 
-Enable debug output in the `Domain` block to see JIT executor statistics:
+Enable debug output in the `Domain` block to see the statistics of every JIT executor (of each `ComputeGroup` with `enable_jit = true`):
 
 ```
 [Domain]
@@ -257,7 +274,7 @@ If you suspect JIT-related issues, disable it to compare behavior:
     [group]
       type = ComputeGroup
       computes = '...'
-      enable_jit = false  # Disable for debugging
+      enable_jit = false  # the default
     []
   []
 []
@@ -287,7 +304,7 @@ If you suspect JIT-related issues, disable it to compare behavior:
 
 ### Memory vs. Speed Tradeoff
 
-JIT tracing caches graphs for each unique `TraceSchema`. If your simulation uses many different tensor shapes, this can increase memory usage. Consider disabling JIT for such cases.
+JIT tracing caches graphs for each unique `TraceSchema`. If your simulation uses inputs with many different numbers of dimensions, this can increase memory usage. Consider disabling JIT for such cases.
 
 ## Implementation Files
 

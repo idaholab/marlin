@@ -17,6 +17,7 @@
 
 // list tensor buffer includes here
 #include "PlainTensorBuffer.h"
+#include "SolidMask.h"
 
 #include "AuxiliarySystem.h"
 #include "libmesh/petsc_vector.h"
@@ -32,9 +33,9 @@
 
 class UniformTensorMesh;
 class TensorOperatorBase;
-class TensorBoundaryCondition;
-template <typename T = torch::Tensor>
-class TensorTimeIntegrator;
+class GhostBC;
+class PopulationBC;
+class Lattice;
 class TensorOutput;
 class TensorSolver;
 class CreateTensorSolverAction;
@@ -56,7 +57,7 @@ struct Constant : public ConstantBase
 }
 
 /**
- * Problem for solving eigenvalue problems
+ * Problem that holds and runs the tensor buffers, computes, solver, outputs and lattice
  */
 class TensorProblem : public FEProblem, public DomainInterface
 {
@@ -74,6 +75,22 @@ public:
 
   // move tensors in time
   void advanceState() override;
+
+  /// push every buffer's current state into its history (no MOOSE state, no first-step guard)
+  void advanceBufferStates();
+  /// the same, for the given buffers only: a solver that keeps its own substep history, such as
+  /// lattice Boltzmann streaming, moves the history of the buffers it owns
+  /// (TensorSolver::ownedBuffers()), leaving those of the other solvers alone
+  void advanceBufferStates(const std::set<std::string> & buffers);
+
+  /// keep the state and history of the given buffers, and the substep count, which
+  /// restoreBufferStates() returns to: MOOSE retries a failed time step from where it started, but
+  /// restores no buffer itself
+  void saveBufferStates(const std::set<std::string> & buffers);
+  /// return the given buffers, and the substep count, to what saveBufferStates() kept
+  void restoreBufferStates(const std::set<std::string> & buffers);
+  /// drop the copies saveBufferStates() kept
+  void clearSavedBufferStates(const std::set<std::string> & buffers);
 
   // recompute quantities on grid size change
   virtual void gridChanged();
@@ -136,6 +153,25 @@ public:
   /// get the domain shape (to build tensors from scratch) TODO: make sure this is local
   const torch::IntArrayRef & getShape() { return _shape; }
   unsigned int getMaxGhostLayer() const { return _max_ghost_layers; }
+
+  /// true when the grid carries lattice Boltzmann populations (a buffer with value dimension Q);
+  /// a [Lattice] alone may only provide the isotropic stencils of an FD problem
+  bool latticeGrid() const { return _lattice_grid; }
+  /// the halo every buffer carries once a [Lattice] is declared, at which the lattice Boltzmann
+  /// computes address their owned cells (1, in serial too)
+  const unsigned int & getLatticeGhostRadius() const { return _lattice_ghost_radius; }
+  /// owned cells along x, y, z (1 along z in 2D)
+  const std::vector<int64_t> & getOwnedShape() const { return _owned_shape; }
+  /// getOwnedShape() with the lattice size Q appended (once a lattice is added)
+  const std::vector<int64_t> & getOwnedShapeQ() const { return _owned_shape_q; }
+  /// the number of solver substeps taken so far, over all time steps
+  const int & getTotalSteps() const { return _t_total; }
+  /// count one more solver substep (see getTotalSteps())
+  void countSubstep() { ++_t_total; }
+
+  /// run the population boundary conditions (lattice Boltzmann), in input order
+  void applyPopulationBCs();
+
   /// the deepest ghost layer any compute reads of buffer_name (0 if none reads its ghosts)
   unsigned int getBufferGhostLayers(const std::string & buffer_name) const;
   std::vector<int64_t> getLocalTensorShape(const std::vector<int64_t> & extra_dims) const;
@@ -155,30 +191,61 @@ public:
   template <typename T>
   void declareConstant(const std::string & name, const T & value);
 
-  /// The CreateTensorSolverAction calls this to set the active solver
-  void setSolver(std::shared_ptr<TensorSolver> solver,
+  /// The CreateTensorSolverAction calls this to set the active solver (a TensorSolver, or a
+  /// SolverSequence of them)
+  void setSolver(std::shared_ptr<TensorOperatorBase> solver,
                  const MooseTensor::Key<CreateTensorSolverAction> &);
 
   /// get a reference to the current solver
   template <typename T>
   T & getSolver() const;
+  /// the current solver (nullptr before the CreateTensorSolverAction sets it)
+  TensorOperatorBase * solver() const { return _solver.get(); }
 
   static TensorProblem & cast(MooseObject * moose_object, Problem & problem);
 
-  void runComputeWithGhosts(TensorOperatorBase & compute);
+  /**
+   * The one way to run a compute: exchange the ghost layers it requested on each input buffer,
+   * then computeBuffer(). A compute that requests no ghosts (every compute in an FFT mode, and
+   * the pointwise ones in REAL_SPACE) runs directly.
+   */
+  void runCompute(TensorOperatorBase & compute);
+
+  /// exchange the ghost layers compute requested on each input buffer (the first half of
+  /// runCompute); the solver calls it before each of its substeps
+  void exchangeInputGhostLayers(const TensorOperatorBase & compute);
+
+  /// the lattice Boltzmann boundary conditions, in input order
+  const std::vector<std::shared_ptr<PopulationBC>> & populationBCs() const
+  {
+    return _population_bcs;
+  }
+
+  /// add the lattice (velocity set); at most one per problem
+  void addLattice(const std::string & lattice_type,
+                  const std::string & name,
+                  InputParameters & parameters);
+  /// true if a [Lattice] is declared
+  bool hasLattice() const { return _lattice != nullptr; }
+  /// the lattice (an error if none is declared)
+  const Lattice & getLattice() const;
+
+  /// the solid cells of the media buffer (`binary_media`); inactive if there is none
+  const SolidMask & solidMask() const { return _solid_mask; }
+  /// the name of the media buffer (empty if there is none)
+  const TensorInputBufferName & mediaName() const { return _media_name; }
 
   /// the boundary condition of buffer_name on a face (null if none)
-  const TensorBoundaryCondition * getBoundaryCondition(const std::string & buffer_name,
-                                                       unsigned int face) const
+  const GhostBC * getBoundaryCondition(const std::string & buffer_name, unsigned int face) const
   {
     const auto it = _bcs.find({buffer_name, face});
     return it == _bcs.end() ? nullptr : it->second.get();
   }
 
-  /// fill the ghost layers of buffer_name from the neighbouring ranks, periodic images and the
+  /// fill the ghost layers of buffer_name from the neighboring ranks, periodic images and the
   /// boundary conditions. With face_axis >= 0, buffer_name is face data (a boundary condition's
   /// c along a face normal to face_axis) and only its halo along the other axes is filled: from
-  /// the neighbouring ranks and periodic images, and with the nearest owned value on a
+  /// the neighboring ranks and periodic images, and with the nearest owned value on a
   /// non-periodic boundary
   void exchangeGhostLayers(const std::string & buffer_name,
                            unsigned int ghost_layers,
@@ -217,6 +284,12 @@ protected:
   /// execute initial conditionobjects
   void executeTensorInitialConditions();
 
+  /// fetch the media buffer (with the problem's ghost layers), exchange its ghosts and attach it
+  /// to the solid mask; call once all ghost requests are registered
+  void attachSolidMask();
+  /// cache the solid cells; call after the initial conditions
+  void buildSolidMask();
+
   /// perform output tasks
   void executeTensorOutputs(const ExecFlagType & exec_type);
 
@@ -228,8 +301,13 @@ protected:
   /// non-periodic face, and that every boundary condition acts on such a buffer
   void checkBoundaryConditions() const;
 
+  /// true on a lattice Boltzmann grid when buffer_name has no ghost-cell boundary condition on
+  /// face: the population boundary conditions close the face, and its ghost cells stay unfilled
+  bool populationFace(const std::string & buffer_name, unsigned int face) const;
+
   /// fill ghost cells for buffer_name on a non-periodic physical domain face
-  /// (direction d, lower or upper side) from its boundary condition
+  /// (direction d, lower or upper side) from its boundary condition (nothing on a population
+  /// face)
   void fillBoundaryGhosts(const std::string & buffer_name,
                           torch::Tensor & tensor,
                           unsigned int d,
@@ -241,11 +319,15 @@ protected:
   /// tensor options
   const torch::TensorOptions _options;
 
+  /// the lattice (velocity set), if a [Lattice] is declared
+  std::shared_ptr<Lattice> _lattice;
+
+  /// media buffer name (empty if none), and its solid cells
+  const TensorInputBufferName _media_name;
+  SolidMask _solid_mask;
+
   /// show debug ouput
   const bool _debug;
-
-  /// solver substeps
-  const unsigned int _substeps;
 
   /// substepping timestep (the solver updates this!)
   Real _sub_dt;
@@ -288,19 +370,13 @@ protected:
   /// postprocessing objects
   TensorComputeList _pps;
 
-  /// on demand objects that are explicitly triggered by other objects
-  TensorComputeList _on_demand;
-
   /// boundary conditions on non-periodic real-space domain faces, by (buffer, face)
-  std::map<std::pair<std::string, unsigned int>, std::shared_ptr<TensorBoundaryCondition>> _bcs;
+  std::map<std::pair<std::string, unsigned int>, std::shared_ptr<GhostBC>> _bcs;
 
-  ///  time integrator objects
-  std::vector<std::shared_ptr<TensorTimeIntegrator<>>> _time_integrators;
+  /// lattice Boltzmann boundary conditions, in input order (run after streaming)
+  std::vector<std::shared_ptr<PopulationBC>> _population_bcs;
 
   std::vector<std::shared_ptr<TensorOutput>> _outputs;
-
-  /// map from buffer name to variable name
-  std::map<std::string, AuxVariableName> _buffer_to_var_name;
 
   /// buffers to solution vector indices
   std::map<std::string, std::tuple<const MooseVariableFieldBase *, std::vector<std::size_t>, bool>>
@@ -309,7 +385,7 @@ protected:
       _var_to_buffer;
 
   /// The [TensorSolver]
-  std::shared_ptr<TensorSolver> _solver;
+  std::shared_ptr<TensorOperatorBase> _solver;
 
   /// parameters
   std::map<std::string, std::unique_ptr<Marlin::ConstantBase>> _constants;
@@ -319,6 +395,21 @@ protected:
   unsigned int _max_ghost_layers = 0;
   std::map<std::string, unsigned int> _buffer_ghost_layers;
   std::array<int64_t, 3> _local_tensor_shape{{0, 0, 0}};
+
+  /// see latticeGrid() and getLatticeGhostRadius()
+  bool _lattice_grid = false;
+  /// the buffers of lattice Boltzmann populations (value dimension Q)
+  std::set<std::string> _population_buffers;
+  unsigned int _lattice_ghost_radius = 0;
+
+  /// see getOwnedShape() and getOwnedShapeQ()
+  std::vector<int64_t> _owned_shape;
+  std::vector<int64_t> _owned_shape_q;
+
+  /// see getTotalSteps()
+  int _t_total = 0;
+  /// the substep count saveBufferStates() kept
+  int _saved_t_total = 0;
 
 private:
   std::list<InputParameters> _buffer_params;

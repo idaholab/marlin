@@ -27,8 +27,8 @@ LBMComputeSurfaceForces::validParams()
 
 LBMComputeSurfaceForces::LBMComputeSurfaceForces(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _chemical_potential(getInputBuffer("chemical_potential", _radius)),
-    _grad_phi(getInputBuffer("grad_phi", _radius))
+    _chemical_potential(getInputBuffer("chemical_potential")),
+    _grad_phi(getInputBuffer("grad_phi"))
 {
 }
 
@@ -38,5 +38,5 @@ LBMComputeSurfaceForces::computeBuffer()
   // F_surface = mu * grad_phi
   torch::mul_out(_u, _chemical_potential.unsqueeze(-1), _grad_phi);
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

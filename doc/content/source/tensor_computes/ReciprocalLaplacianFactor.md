@@ -12,7 +12,7 @@ where $\mathbf{k}$ is the k-vector. This is the Fourier transform of the Laplaci
 
 ## Example Input File Syntax
 
-!listing benchmarks/01_spinodal_decomposition/1a.i block=TensorComputes/Initialize/kappabarbar
+!listing test/tests/cahnhilliard/cahnhilliard.i block=TensorComputes/Initialize/Mbar
 
 !syntax parameters /TensorComputes/Solve/ReciprocalLaplacianFactor
 

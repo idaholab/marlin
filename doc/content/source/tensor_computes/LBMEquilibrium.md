@@ -2,18 +2,25 @@
 
 !syntax description /TensorComputes/Solve/LBMEquilibrium
 
-Compute LBM equilibrium distribution functions. The equilibrium uses a second-order Hermite
-expansion of the Maxwell-Boltzmann distribution.
-
 ## Overview
 
-Given bulk scalar `bulk` (e.g., density or temperature) and velocity vector field `velocity`, this
-object computes `f_eq` on all lattice directions using the stencil weights and the lattice sound
-speed `c_s` defined by the `LatticeBoltzmannProblem`.
+Computes the equilibrium distribution of the lattice Boltzmann method, the second-order Hermite
+expansion of the Maxwell-Boltzmann distribution,
+
+!equation
+f_i^{eq} = w_i \rho \left(1 + \frac{\mathbf{e}_i \cdot \mathbf{u}}{c_s^2}
++ \frac{(\mathbf{e}_i \cdot \mathbf{u})^2}{2 c_s^4} - \frac{\mathbf{u} \cdot \mathbf{u}}{2 c_s^2}\right),
+
+with the weights $w_i$, the velocities $\mathbf{e}_i$ and the sound speed $c_s^2 = 1/3$ of the
+[`[Lattice]`](syntax/Lattice/index.md). $\rho$ is the scalar buffer
+[!param](/TensorComputes/Solve/LBMEquilibrium/bulk), e.g. a density or a temperature, and
+$\mathbf{u}$ the vector buffer [!param](/TensorComputes/Solve/LBMEquilibrium/velocity), of which
+the first `dim` components are used. The output buffer has `value_dimensions = Q`. The same
+object initializes the distributions in the `[TensorComputes/Initialize]` block.
 
 ## Example Input File Syntax
 
-!listing
+!listing!
 [TensorComputes]
   [Solve]
     [feq]
@@ -24,7 +31,7 @@ speed `c_s` defined by the `LatticeBoltzmannProblem`.
     []
   []
 []
-!listing-end
+!listing-end!
 
 !syntax parameters /TensorComputes/Solve/LBMEquilibrium
 

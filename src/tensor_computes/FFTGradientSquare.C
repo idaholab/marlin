@@ -15,7 +15,7 @@ InputParameters
 FFTGradientSquare::validParams()
 {
   InputParameters params = TensorOperator<>::validParams();
-  params.addClassDescription("Tensor gradient.");
+  params.addClassDescription("Squared gradient magnitude of the input, from spectral derivatives.");
   params.addRequiredParam<TensorInputBufferName>("input", "Input buffer name");
   params.addParam<bool>(
       "input_is_reciprocal", false, "Input buffer is already in reciprocal space");

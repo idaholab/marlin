@@ -8,7 +8,7 @@
   periodic_directions = 'X Y Z'
 []
 
-[Stencil]
+[Lattice]
   [d3q19]
     type = LBMD3Q19
   []
@@ -16,38 +16,37 @@
 
 [TensorBuffers]
   [f]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [feq]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [fpc]
-    type = LBMTensorBuffer
-    buffer_type = df
+    type = PlainTensorBuffer
+    value_dimensions = Q
   []
   [velocity]
-    type = LBMTensorBuffer
-    buffer_type = mv
+    type = PlainTensorBuffer
+    value_dimensions = dim
   []
   [density]
-    type = LBMTensorBuffer
-    buffer_type = ms
+    type = PlainTensorBuffer
   []
 []
 
 [TensorComputes]
   [Initialize]
     [initial_density]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = density
-      constants = 1.0
+      values = 1.0
     []
     [initial_velocity]
-      type = LBMConstantTensor
+      type = ConstantTensor
       buffer = velocity
-      constants = '0.0 0.0 0.0'
+      values = '0.0 0.0 0.0'
     []
     [initial_feq]
       type = LBMEquilibrium
@@ -94,7 +93,7 @@
       rho = density
     []
   []
-  [Boundary]
+  [BCs]
     [right]
       type = LBMNonEquilibriumExtrapolation
       buffer = f
@@ -140,16 +139,16 @@
 []
 
 [TensorSolver]
-  type = LBMStream
+  type = LBMSolver
   buffer = f
   f_old = fpc
+  substeps = 1
 []
 
 [Problem]
-  type = LatticeBoltzmannProblem
+  type = TensorProblem
   scalar_constant_names = 'Uc'
   scalar_constant_values = '0.005'
-  substeps = 1
 []
 
 [Postprocessors]

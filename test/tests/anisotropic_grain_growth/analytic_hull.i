@@ -38,7 +38,8 @@ g_eta_expr = '(eta^2*(1-eta^2)^2)'
   []
   [Solve]
     [grad_eta_vector]
-      type = GradientVector
+      type = SpectralGradient
+      components = 3
       buffer = grad_eta
       input = eta
     []

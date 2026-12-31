@@ -11,7 +11,7 @@
 #include "TimeDerivativeOperator.h"
 
 /**
- * Time derivative term a du/dt with a cell-centred coefficient a >= 0 (e.g. the domain parameter
+ * Time derivative term a du/dt with a cell-centered coefficient a >= 0 (e.g. the domain parameter
  * psi of the smoothed boundary method), backward Euler or variable-step BDF2 as
  * TimeDerivativeOperator. The action is a w0 u/dt and the right-hand side contribution is
  * -a (w1 u^n + w2 u^{n-1})/dt, with a the coefficient when the step's right-hand side is formed.
@@ -26,8 +26,7 @@ public:
   virtual void computeBuffer() override;
 
   using TimeDerivativeOperator::stencilAt;
-  virtual std::vector<FDStencilEntry>
-  stencilAt(const std::vector<Real> & grid_spacing) const override;
+  virtual Stencil stencilAt(const std::vector<Real> & grid_spacing) const override;
   virtual std::vector<std::vector<int>> stencilOffsets() const override;
 
   /// -a (w1 u^n + w2 u^{n-1})/dt on the owned cells (see TimeDerivativeOperator)
@@ -36,10 +35,9 @@ public:
   /// a on this rank's owned block
   virtual torch::Tensor ownedCoefficient() const override;
 
-  /// the centre entry a w0/dt from a with one halo layer
-  virtual std::vector<FDStencilEntry>
-  stencilFromCoefficient(const torch::Tensor & coefficient,
-                         const std::vector<Real> & grid_spacing) const override;
+  /// the center entry a w0/dt from a with one halo layer
+  virtual Stencil stencilFromCoefficient(const torch::Tensor & coefficient,
+                                         const std::vector<Real> & grid_spacing) const override;
 
 protected:
   /// a on the owned cells, checked to be nonnegative

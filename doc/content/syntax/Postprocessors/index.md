@@ -1,10 +1,15 @@
 # Postprocessors System
 
-Tensor solvers perform time integration of the [Solve](Solve/index.md) operators in the simulation.
+Marlin adds postprocessors that reduce a tensor buffer (named by `buffer`) to a number, e.g. its
+average ([TensorAveragePostprocessor.md]), integral ([TensorIntegralPostprocessor.md]), extreme
+value ([TensorExtremeValuePostprocessor.md]) or the integral of its absolute change since its
+previous state ([TensorIntegralChangePostprocessor.md]). They run like any MOOSE postprocessor;
+at the end of a time step they see the buffers after the `[TensorComputes/Postprocess]` computes
+of that step.
 
 ## Example Input File Syntax
 
-!! Describe and include an example of how to use the Postprocessors system.
+!listing examples/swift_hohenberg/swifthohenberg.i block=Postprocessors
 
 !syntax list /Postprocessors objects=True actions=False subsystems=False
 

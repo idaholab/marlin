@@ -7,7 +7,7 @@
 /**********************************************************************/
 #pragma once
 
-#include "LinearFDOperator.h"
+#include "Stencil.h"
 #include "MooseTypes.h"
 
 #include <petscdmda.h>
@@ -21,7 +21,7 @@ class DomainAction;
 /**
  * PETSc pieces of the implicit finite-difference solver's multigrid hierarchy:
  * a fine DMDA on Marlin's real space partition, its coarsened levels, the
- * rediscretised coarse level operators and the cell-centred interpolation.
+ * rediscretized coarse level operators and the cell-centered interpolation.
  *
  * Axis convention: Marlin tensors are row-major [n_0, n_1, n_2] with the last
  * axis contiguous, DMDA numbers x fastest. DMDA axis a is therefore Marlin axis
@@ -70,8 +70,8 @@ Partition gatherPartition(const DomainAction & domain);
 MPI_Comm dmdaComm(const Partition & partition);
 
 /// stencil width for the DMDA: max |offset|, at least 1
-PetscInt stencilWidth(const std::vector<FDStencilEntry> & stencil);
-bool needsBoxStencil(const std::vector<FDStencilEntry> & stencil);
+PetscInt stencilWidth(const Stencil & stencil);
+bool needsBoxStencil(const Stencil & stencil);
 
 /**
  * Number of multigrid levels (fine level included). A level is coarsened while
@@ -101,7 +101,7 @@ struct Hierarchy
 /**
  * Build the hierarchy on comm (from dmdaComm). The fine DMDA is periodic on the
  * partition's periodic axes and must own exactly this rank's Marlin block, which is
- * checked. The coarse levels are cell-centred (n -> n/2) on every axis. The interpolations
+ * checked. The coarse levels are cell-centered (n -> n/2) on every axis. The interpolations
  * use the faces' homogeneous ghost factors at the coarse spacing.
  */
 void buildHierarchy(const Partition & partition,
@@ -121,7 +121,7 @@ void buildHierarchy(const Partition & partition,
  * condition, at the level's spacing h per Marlin axis).
  */
 void assembleStencilOperator(DM da,
-                             const std::vector<FDStencilEntry> & stencil,
+                             const Stencil & stencil,
                              PetscReal scale,
                              const FaceGhosts & faces,
                              const std::vector<Real> & h,
@@ -138,7 +138,7 @@ void addIdentityOnZeroRows(Mat B);
  * columns of the stencil, which assembleStencilOperator then fills. Any stencil with
  * the same offsets can be assembled into it.
  */
-Mat createStencilMatrix(DM da, const std::vector<FDStencilEntry> & stencil);
+Mat createStencilMatrix(DM da, const Stencil & stencil);
 
 /**
  * Gershgorin bound on the spectrum of D^-1 A for the operator assembleStencilOperator
@@ -151,7 +151,7 @@ Mat createStencilMatrix(DM da, const std::vector<FDStencilEntry> & stencil);
  * periodic grid are counted separately (which still gives an upper bound).
  */
 Real jacobiSpectrumBound(DM da,
-                         const std::vector<FDStencilEntry> & stencil,
+                         const Stencil & stencil,
                          const FaceGhosts & faces,
                          const std::vector<Real> & h);
 
@@ -163,7 +163,7 @@ Real jacobiSpectrumBound(DM da,
  * the lower face, mirrored onto cell i (likewise at the upper face). Box stencils fold on
  * several axes at once, so corner rows get the product of the faces' factors.
  */
-torch::Tensor foldedDiagonal(const std::vector<FDStencilEntry> & stencil,
+torch::Tensor foldedDiagonal(const Stencil & stencil,
                              unsigned int dim,
                              const std::array<int64_t, 3> & n,
                              const std::array<bool, 3> & periodic,
@@ -182,23 +182,23 @@ void restrictCellMean(Hierarchy & hierarchy, std::size_t k, Vec fine_values, Vec
 
 /**
  * The owned block of the global vector v on da with one halo layer, as a host float64
- * tensor in Marlin axis order: the halo holds the neighbouring ranks' cells and the periodic
+ * tensor in Marlin axis order: the halo holds the neighboring ranks' cells and the periodic
  * images, and outside a domain face the nearest owned cell (as for face data). The halo
  * corners are not set.
  */
 torch::Tensor ownedWithHalo(DM da, Vec v);
 
 /**
- * Cell-centred multilinear interpolation from the coarse to the fine DMDA (each
- * axis: 3/4 the coarse parent, 1/4 the coarse neighbour on the fine cell's side),
- * assembled as AIJ. Next to a boundary face the neighbour is the coarse ghost,
+ * Cell-centered multilinear interpolation from the coarse to the fine DMDA (each
+ * axis: 3/4 the coarse parent, 1/4 the coarse neighbor on the fine cell's side),
+ * assembled as AIJ. Next to a boundary face the neighbor is the coarse ghost,
  * factor * parent (factor of the first ghost layer at the coarse spacing h_coarse per
  * Marlin axis), so the parent gets 3/4 + factor/4. Columns are global coarse indices
  * from the coarse ownership ranges, since DMCoarsen chooses the coarse partition.
  */
-Mat cellCentredInterpolation(DM coarse,
-                             DM fine,
-                             const FaceGhosts & faces,
-                             const std::vector<Real> & h_coarse);
+Mat cellCenteredInterpolation(DM coarse,
+                              DM fine,
+                              const FaceGhosts & faces,
+                              const std::vector<Real> & h_coarse);
 
 } // namespace PetscFD

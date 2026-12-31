@@ -33,20 +33,20 @@
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value = 0
     []
     [right]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value = 0
     []
   []
   [Solve]
     [dt]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       input = u
       buffer = dudt
       factor = 1

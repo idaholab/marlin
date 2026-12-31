@@ -1,5 +1,5 @@
 # Backward Euler diffusion u_t = D Laplacian(u) of a single periodic Fourier
-# mode. On the periodic cell-centred grid the mode is an eigenvector of the
+# mode. On the periodic cell-centered grid the mode is an eigenvector of the
 # discrete Laplacian with eigenvalue -lambda_h, so every implicit step must
 # multiply it by exactly g = 1 / (1 + dt D lambda_h), up to the linear solver
 # tolerance.
@@ -60,7 +60,7 @@ lambda = '${fparse dim * if(stencil = 3, lambda3, lambda5)}'
       input = u
     []
     [lap]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_u
       input = u
       factor = '${fparse -D}'

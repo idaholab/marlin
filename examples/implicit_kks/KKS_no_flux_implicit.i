@@ -89,32 +89,32 @@ ny = 100
   [BCs]
     [c_left]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = left
     []
     [c_right]
       type = TensorNeumannBC
-      variable = c
+      buffer = c
       boundary = right
     []
     [g_left]
       type = TensorNeumannBC
-      variable = g
+      buffer = g
       boundary = left
     []
     [g_right]
       type = TensorNeumannBC
-      variable = g
+      buffer = g
       boundary = right
     []
     [eta_left]
       type = TensorNeumannBC
-      variable = eta
+      buffer = eta
       boundary = left
     []
     [eta_right]
       type = TensorNeumannBC
-      variable = eta
+      buffer = eta
       boundary = right
     []
   []
@@ -127,7 +127,7 @@ ny = 100
       input = c
     []
     [lap_c_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_c
       input = c
       factor = '${fparse -M * 2 * rho_sq}'
@@ -138,7 +138,7 @@ ny = 100
       input = eta
     []
     [lap_eta_op]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_eta
       input = eta
       factor = '${fparse -L * kappa_eta}'
@@ -160,7 +160,7 @@ ny = 100
         inputs = 'mu c'
       []
       [rhs_c_compute]
-        type = FiniteDifferenceLaplacian
+        type = CentralLaplacian
         buffer = rhs_c
         input = g
         factor = ${M}
@@ -178,7 +178,7 @@ ny = 100
   [Postprocess]
     # with zero-flux faces sum |grad eta|^2 = -sum eta Laplacian(eta) (summation by parts)
     [lap_eta_pp]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_eta_pp
       input = eta
     []

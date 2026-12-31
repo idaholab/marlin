@@ -36,7 +36,7 @@
     [eta2]
       type = ConstantTensor
       buffer = eta2
-      real = 1
+      values = 1
     []
     [zero]
       type = ConstantReciprocalTensor

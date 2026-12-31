@@ -24,6 +24,10 @@ public:
   virtual std::size_t advanceState() override;
   virtual void clearStates() override;
 
+  virtual void saveState() override;
+  virtual void restoreState() override;
+  virtual void clearSavedState() override;
+
   T & getTensor();
   const std::vector<T> & getOldTensor(std::size_t states_requested);
 
@@ -43,6 +47,10 @@ protected:
   /// old states of the tensor
   std::vector<T> _u_old;
   std::size_t _max_states;
+
+  /// the state and history saveState() kept
+  T _saved_u;
+  std::vector<T> _saved_u_old;
 };
 
 template <typename T>
@@ -83,6 +91,35 @@ void
 TensorBuffer<T>::clearStates()
 {
   _u_old.clear();
+}
+
+template <typename T>
+void
+TensorBuffer<T>::saveState()
+{
+  // copies, as a substep may write the current state in place, and an old state can be the same
+  // tensor as the current one (advanceState() shifts handles)
+  clearSavedState();
+  _saved_u = _u.clone();
+  for (const auto & u_old : _u_old)
+    _saved_u_old.push_back(u_old.clone());
+}
+
+template <typename T>
+void
+TensorBuffer<T>::restoreState()
+{
+  _u = _saved_u;
+  _u_old = _saved_u_old;
+  clearSavedState();
+}
+
+template <typename T>
+void
+TensorBuffer<T>::clearSavedState()
+{
+  _saved_u = T();
+  _saved_u_old.clear();
 }
 
 template <typename T>

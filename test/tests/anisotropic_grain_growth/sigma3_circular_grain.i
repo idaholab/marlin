@@ -70,13 +70,15 @@ f0 = '((gr0^4/4 - gr0^2/2) + (gr1^4/4 - gr1^2/2) + gamma_01*gr0^2*gr1^2 + 0.25)'
 
     # Gradients
     [grad_gr0]
-      type = GradientVector
+      type = SpectralGradient
+      components = 3
       buffer = grad_gr0
       input = gr0_bar
       input_is_reciprocal = true
     []
     [grad_gr1]
-      type = GradientVector
+      type = SpectralGradient
+      components = 3
       buffer = grad_gr1
       input = gr1_bar
       input_is_reciprocal = true

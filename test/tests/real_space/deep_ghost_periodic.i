@@ -35,7 +35,7 @@ u_ic = 'exp(cos(pi*x/16))*sin(2*pi*y/8)'
   []
   [Postprocess]
     [bih]
-      type = FiniteDifferenceBiharmonic
+      type = CentralBiharmonic
       buffer = bih
       input = u
       stencil_width = 5

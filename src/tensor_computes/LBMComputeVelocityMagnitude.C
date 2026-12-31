@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMComputeVelocityMagnitude.h"
-#include "LatticeBoltzmannProblem.h"
 
 registerMooseObject("MarlinApp", LBMComputeVelocityMagnitude);
 
@@ -15,22 +14,22 @@ InputParameters
 LBMComputeVelocityMagnitude::validParams()
 {
   InputParameters params = LatticeBoltzmannOperator::validParams();
-  params.addClassDescription("LBMComputeVelocityMagnitude object.");
+  params.addClassDescription("Compute the magnitude of a velocity buffer.");
   params.addRequiredParam<TensorInputBufferName>("velocity", "LBM velocity");
   return params;
 }
 
 LBMComputeVelocityMagnitude::LBMComputeVelocityMagnitude(const InputParameters & parameters)
-  : LatticeBoltzmannOperator(parameters), _velocity(getInputBuffer("velocity", _radius))
+  : LatticeBoltzmannOperator(parameters), _velocity(getInputBuffer("velocity"))
 {
 }
 
 void
 LBMComputeVelocityMagnitude::computeBuffer()
 {
-  auto active_velocity = _velocity.narrow(3, 0, _domain.getDim());
-  torch::norm_out(_u, active_velocity, /*p=*/2, /*dim=*/{3});
+  auto active_velocity = _velocity.narrow(-1, 0, _domain.getDim());
+  torch::norm_out(_u, active_velocity, /*p=*/2, /*dim=*/{-1});
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

@@ -84,9 +84,3 @@ MooseFunctionTensor::computeBuffer()
     owned = owned.narrow(d, ghost, n[d]);
   owned.copy_(buffer);
 }
-
-void
-MooseFunctionTensor::realSpaceComputeBuffer()
-{
-  computeBuffer();
-}

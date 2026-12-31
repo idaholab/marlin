@@ -47,7 +47,7 @@ ComputeGroup::init()
 }
 
 void
-ComputeGroup::computeBufferInternal(bool ghost_exchange)
+ComputeGroup::computeBuffer()
 {
   // Use JIT executor if enabled and available
   if (_jit_enabled && _jit_executor)
@@ -72,10 +72,7 @@ ComputeGroup::computeBufferInternal(bool ghost_exchange)
     const auto & cmp = _computes[i];
     try
     {
-      if (ghost_exchange)
-        cmp->realSpaceComputeBuffer();
-      else
-        cmp->computeBuffer();
+      _tensor_problem.runCompute(*cmp);
     }
     catch (const std::exception & e)
     {
@@ -84,18 +81,6 @@ ComputeGroup::computeBufferInternal(bool ghost_exchange)
   }
 
   _compute_count++;
-}
-
-void
-ComputeGroup::computeBuffer()
-{
-  computeBufferInternal(/* ghost_exchange = */ false);
-}
-
-void
-ComputeGroup::realSpaceComputeBuffer()
-{
-  computeBufferInternal(/* ghost_exchange = */ true);
 }
 
 void
@@ -155,6 +140,20 @@ ComputeGroup::updateDependencies()
                         _jit_executor->getNonJITableCount(),
                         " non-JITable computes");
   }
+}
+
+bool
+ComputeGroup::supportsJIT() const
+{
+  for (const auto & cmp : _computes)
+  {
+    if (!cmp->supportsJIT())
+      return false;
+    for (const auto & [buffer_name, ghost_layers] : cmp->getInputGhostLayers())
+      if (ghost_layers > 0)
+        return false;
+  }
+  return true;
 }
 
 void

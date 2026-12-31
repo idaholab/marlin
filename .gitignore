@@ -278,6 +278,9 @@ share/
 .vscode/*
 *.code-workspace
 
+# Ingore Claude generated files
+.claude/*
+
 # App Resource file (including modules/)
 /test/moose_test.yaml
 /modules/functional_expansion_tools/functional_expansion_tools.yaml

@@ -18,7 +18,8 @@ TensorNeumannBC::validParams()
   params.set<Real>("b") = 1;
   params.suppressParameter<Real>("a");
   params.suppressParameter<Real>("b");
-  params.renameParam("c", "flux", "Prescribed outward normal flux on this face (du/dn = flux).");
+  params.renameParam(
+      "c", "flux", "Prescribed outward normal derivative on this face (du/dn = flux).");
   params.renameParam("c_function",
                      "flux_function",
                      "Function giving the outward normal flux along the face, evaluated at the "
@@ -27,7 +28,7 @@ TensorNeumannBC::validParams()
                      "flux_buffer",
                      "Buffer whose first owned cell layer next to the face holds the outward "
                      "normal flux along the face. The compute that writes it must evaluate it at "
-                     "the face position, not at the cell centres.");
+                     "the face position, not at the cell centers.");
   params.addClassDescription(
       "Neumann boundary condition (du/dn = flux) on a non-periodic domain face.");
   return params;

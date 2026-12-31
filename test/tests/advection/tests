@@ -1,0 +1,124 @@
+[Tests]
+  design = 'AdvectionOperator.md'
+  issues = '#200'
+  [shift]
+    type = CSVDiff
+    input = shift.i
+    csvdiff = shift_out.csv
+    # error_max is round-off, up to 2.4e-14
+    abs_zero = 1e-12
+    requirement = 'The system shall advect a field by a uniform velocity with first-order upwind fluxes as the explicit source of an implicit solve, moving it exactly one cell per step at a Courant number of one and conserving its integral.'
+    compute_devices = 'cpu cuda'
+  []
+  [closed_box]
+    type = CSVDiff
+    input = closed_box.i
+    csvdiff = closed_box_out.csv
+    requirement = 'The system shall advect a field with no flux through the walls of a closed domain and the faces of solid cells, conserving its integral exactly and leaving it unchanged in the solid cells, even where the velocity there is nonzero.'
+    compute_devices = 'cpu cuda'
+  []
+  [open_faces]
+    requirement = 'The system shall advect a field through open domain faces, carrying the boundary value in at an inflow face and the cell value out at an outflow face,'
+    [positive]
+      type = CSVDiff
+      input = open_faces.i
+      csvdiff = open_faces_out.csv
+      detail = 'for a flow in the positive direction and'
+      compute_devices = 'cpu cuda'
+    []
+    [negative]
+      type = CSVDiff
+      input = open_faces.i
+      cli_args = 'velocity=-1 inflow=right outflow=left Outputs/file_base=open_faces_negative'
+      # the same profile, mirrored
+      csvdiff = open_faces_negative.csv
+      detail = 'for a flow in the negative direction.'
+      compute_devices = 'cpu cuda'
+    []
+  []
+  [limited]
+    requirement = 'The system shall advect a field with second-order limited (MUSCL) upwind face values, conserving its integral,'
+    [smooth]
+      type = CSVDiff
+      input = limited.i
+      csvdiff = limited_out.csv
+      detail = 'with a third of the error of first-order upwinding for a smooth profile carried once across a periodic grid by a diagonal velocity (van Leer limiter),'
+      compute_devices = 'cpu cuda'
+    []
+    [first_order]
+      type = CSVDiff
+      input = limited.i
+      cli_args = 'limiter=none Outputs/file_base=limited_first_order'
+      csvdiff = limited_first_order.csv
+      detail = 'compared to the first-order upwinding of the same profile,'
+      compute_devices = 'cpu cuda'
+    []
+    [pulse]
+      type = CSVDiff
+      input = limited.i
+      cli_args = 'step=1 limiter=mc Outputs/file_base=limited_pulse'
+      csvdiff = limited_pulse.csv
+      # T_min is round-off, -2e-13
+      abs_zero = 1e-11
+      detail = 'keeping a square pulse within its initial bounds (monotonized central limiter),'
+      compute_devices = 'cpu cuda'
+    []
+    [closed_box]
+      type = CSVDiff
+      input = closed_box.i
+      cli_args = 'TensorComputes/Solve/adv_compute/limiter=van_leer Outputs/file_base=closed_box_limited'
+      csvdiff = closed_box_limited.csv
+      detail = 'with no flux through walls and solid faces, leaving the solid cells unchanged, and'
+      compute_devices = 'cpu cuda'
+    []
+    [open_faces]
+      type = CSVDiff
+      input = open_faces.i
+      cli_args = 'TensorComputes/Solve/adv_compute/limiter=mc Outputs/file_base=open_faces_limited'
+      # a step has zero slopes, so it marches in exactly as with first-order upwinding
+      csvdiff = open_faces_limited.csv
+      detail = 'through open inflow and outflow faces.'
+      compute_devices = 'cpu cuda'
+    []
+  []
+  [graetz]
+    type = CSVDiff
+    input = graetz.i
+    csvdiff = graetz_out.csv
+    requirement = 'The system shall solve the steady Graetz problem of a parabolic channel flow heated through its inlet, with implicit diffusion and explicit upwind advection, reproducing the bulk temperature decay rate of the exact steady discrete solution, which lies within 1.5 percent of the Graetz eigenvalue.'
+    compute_devices = 'cpu cuda'
+    min_parallel = 1
+    max_parallel = 4
+  []
+  [errors]
+    requirement = 'The system shall report an error'
+    [periodic_open_face]
+      type = RunException
+      input = shift.i
+      cli_args = 'TensorComputes/Solve/adv_compute/open_boundaries=left'
+      expect_err = 'The left face is periodic; list only non-periodic faces as open'
+      detail = 'when an open face of the advection is periodic,'
+    []
+    [face_not_in_domain]
+      type = RunException
+      input = shift.i
+      cli_args = 'TensorComputes/Solve/adv_compute/open_boundaries=front'
+      expect_err = 'The front face is not a face of this 2D domain'
+      detail = 'when an open face is not a face of the domain,'
+    []
+    [scalar_velocity]
+      type = RunException
+      input = shift.i
+      cli_args = 'TensorComputes/Solve/adv_compute/velocity=T'
+      expect_err = "The velocity 'T' needs a trailing component axis with at least 2 entries"
+      detail = 'when the velocity has no component axis, and'
+    []
+    [not_real_space]
+      type = RunException
+      input = shift.i
+      cli_args = 'Domain/parallel_mode=FFT_SLAB'
+      expect_err = 'UpwindAdvection requires parallel_mode = REAL_SPACE'
+      detail = 'when the domain is not in real-space parallel mode.'
+    []
+  []
+[]

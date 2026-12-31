@@ -105,7 +105,7 @@
   type = SecantSolver
   substeps = 5
   max_iterations = 50
-  tolerance = 1e-7
+  relative_tolerance = 1e-7
   dt_epsilon = 1e-5
   buffer = c
   reciprocal_buffer = cbar

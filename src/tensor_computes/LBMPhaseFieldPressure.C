@@ -30,12 +30,12 @@ LBMPhaseFieldPressure::validParams()
 
 LBMPhaseFieldPressure::LBMPhaseFieldPressure(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _f(getInputBuffer("f", _radius)),
-    _velocity(getInputBuffer("velocity", _radius)),
-    _grad_phi(getInputBuffer("grad_phi", _radius)),
-    _rho(getInputBuffer("rho", _radius)),
-    _rho_l(_lb_problem.getConstant<Real>(getParam<std::string>("rho_l"))),
-    _rho_g(_lb_problem.getConstant<Real>(getParam<std::string>("rho_g")))
+    _f(getInputBuffer("f")),
+    _velocity(getInputBuffer("velocity")),
+    _grad_phi(getInputBuffer("grad_phi")),
+    _rho(getInputBuffer("rho")),
+    _rho_l(_tensor_problem.getConstant<Real>(getParam<std::string>("rho_l"))),
+    _rho_g(_tensor_problem.getConstant<Real>(getParam<std::string>("rho_g")))
 {
 }
 
@@ -55,15 +55,15 @@ LBMPhaseFieldPressure::computeBuffer()
   auto u_dot_grad_phi = torch::sum(vel_flat * grad_phi_flat, -1);
   auto usqr = vel_flat.square().sum(-1);
 
-  auto w0 = _stencil.host().weights[0];
+  auto w0 = _lattice.host().weights[0];
 
   // assembly
   u_flat.copy_(f_nonzero_sum);
   u_flat.add_(u_dot_grad_phi, /*alpha=*/0.5 * (_rho_l - _rho_g));
   usqr.mul_(rho_flat); // [N] * [N] -> [N]
-  u_flat.add_(usqr, /*alpha=*/-0.5 * w0 / _lb_problem._cs2);
-  u_flat.mul_(_lb_problem._cs2 / (1.0 - w0));
+  u_flat.add_(usqr, /*alpha=*/-0.5 * w0 / _lattice.cs2());
+  u_flat.mul_(_lattice.cs2() / (1.0 - w0));
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

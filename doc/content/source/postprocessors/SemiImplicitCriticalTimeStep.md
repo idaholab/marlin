@@ -2,13 +2,18 @@
 
 !syntax description /UserObjects/SemiImplicitCriticalTimeStep
 
-Compute the critical time step for teh semi implicit time integration, based on the
-
 ## Overview
 
-Estimates a stable time step for semi\-implicit integration based on a linearized operator in
-reciprocal space. Provide the reciprocal buffer via
-[!param](/Postprocessors/SemiImplicitCriticalTimeStep/buffer).
+Estimates a critical time step for semi-implicit integration from the reciprocal-space
+representation $\hat L(\vec k)$ of a linear operator, provided in the buffer
+[!param](/Postprocessors/SemiImplicitCriticalTimeStep/buffer):
+
+!equation
+\Delta t_c = \frac{1}{\max_{\vec k} |\hat L(\vec k)|}
+
+The maximum is taken over all entries of the buffer and over the MPI ranks. If the operator is zero
+everywhere, the result is $10^{30}$. The [!param](/Postprocessors/SemiImplicitCriticalTimeStep/c)
+parameter is currently not used in the computation.
 
 ## Example Input File Syntax
 

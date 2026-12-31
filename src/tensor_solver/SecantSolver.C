@@ -61,7 +61,7 @@ SecantSolver::substep()
     _console << "Substep " << _substep << '\n';
 
   // initial guess computed using semi-implicit Euler
-  _compute->computeBuffer();
+  _tensor_problem.runCompute(*_compute);
   forwardBuffers();
 
   for (const auto i : make_range(n))
@@ -96,9 +96,6 @@ SecantSolver::substep()
       _console << "|R0|=" << R0norm[i] << std::endl;
   }
 
-  // forward predict (on solver outputs)
-  applyPredictors();
-
   // Jacobian
   torch::Tensor J;
   // Residual
@@ -109,7 +106,7 @@ SecantSolver::substep()
   for (_iterations = 0; _iterations < _max_iterations; ++_iterations)
   {
     // re-evaluate the solve compute
-    _compute->computeBuffer();
+    _tensor_problem.runCompute(*_compute);
     forwardBuffers();
 
     all_converged = true;
@@ -154,7 +151,7 @@ SecantSolver::substep()
       {
         all_converged = false;
         _iterations = _max_iterations;
-        _console << "NaN detected, aborting solve.\n";
+        _console << "NaN detected, aborting solve." << std::endl;
         break;
       }
 
@@ -174,12 +171,14 @@ SecantSolver::substep()
 
   if (!all_converged)
   {
-    _console << "Solve not converged.\n";
+    _console << "Solve not converged." << std::endl;
 
-    // restore old solution (TODO: fix time, etc)
+    // restore the solution at the start of the substep, and fail the step: MOOSE retries it with
+    // a smaller dt
     for (const auto i : make_range(n))
       _variables[i]._buffer = _domain.ifft(u_old[i]);
 
     _is_converged = false;
+    failStep();
   }
 }

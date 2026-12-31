@@ -3,7 +3,7 @@ the cuts x = 50 and y = 50 at the last output time.
 
 Usage: python cut_planes.py <file_base>   (reads <file_base>.csv and <file_base>.h5)
 
-The fields are cell centred on an n x n grid of [0, 100]^2, so x = 50 is a cell face for even n;
+The fields are cell centered on an n x n grid of [0, 100]^2, so x = 50 is a cell face for even n;
 the cut takes the mean of the two cells next to it.
 """
 
@@ -44,13 +44,13 @@ with h5py.File(base + ".h5", "r") as f:
 
 n = c.shape[0]
 h = L / n
-centres = (np.arange(n) + 0.5) * h
+centers = (np.arange(n) + 0.5) * h
 
 # axis order of the stored arrays: phi = sin(y / 7) on the plate x = L, so the x axis is the one
 # along which the last layer matches it
 mismatch = [
-    np.abs(phi[-1, :] - np.sin(centres / 7)).max(),
-    np.abs(phi[:, -1] - np.sin(centres / 7)).max(),
+    np.abs(phi[-1, :] - np.sin(centers / 7)).max(),
+    np.abs(phi[:, -1] - np.sin(centers / 7)).max(),
 ]
 x_axis = 0 if mismatch[0] < mismatch[1] else 1
 # the outermost cell is half a cell from the plate, so its mismatch is small, the other's O(1)
@@ -74,7 +74,7 @@ def cut(field, at, axis):
 for name, axis, along in (("x_cut_plane", 0, "y"), ("y_cut_plane", 1, "x")):
     np.savetxt(
         f"{base}_{name}.csv",
-        np.column_stack([centres, cut(c, 50.0, axis), cut(phi, 50.0, axis)]),
+        np.column_stack([centers, cut(c, 50.0, axis), cut(phi, 50.0, axis)]),
         delimiter=",",
         header=f"{along},concentration,potential",
         comments="",

@@ -29,13 +29,13 @@ LBMComputeEffectiveRelaxation::validParams()
 
 LBMComputeEffectiveRelaxation::LBMComputeEffectiveRelaxation(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _local_pore_size(getInputBuffer("local_pore_size", _radius)),
-    _local_Knudsen_number(getInputBuffer("local_Knudsen_number", _radius)),
-    _mfp(_lb_problem.getConstant<Real>(getParam<std::string>("mfp"))),
-    _dx(_lb_problem.getConstant<Real>(getParam<std::string>("dx"))),
-    _A2(_lb_problem.getConstant<Real>(getParam<std::string>("A2")))
+    _local_pore_size(getInputBuffer("local_pore_size")),
+    _local_Knudsen_number(getInputBuffer("local_Knudsen_number")),
+    _mfp(_tensor_problem.getConstant<Real>(getParam<std::string>("mfp"))),
+    _dx(_tensor_problem.getConstant<Real>(getParam<std::string>("dx"))),
+    _A2(_tensor_problem.getConstant<Real>(getParam<std::string>("A2")))
 {
-  if (_stencil._q != 9)
+  if (_lattice._q != 9)
     mooseError("LBMComputeEffectiveRelaxation currently only supports D2Q9 stencils.");
 
   // static scalar coefficients
@@ -55,8 +55,8 @@ LBMComputeEffectiveRelaxation::computeBuffer()
       unchanged(_u, _last_u, _last_versions[2]))
     return;
 
-  const int64_t N = _u.numel() / _stencil._q;
-  const int Q = _stencil._q;
+  const int64_t N = _u.numel() / _lattice._q;
+  const int Q = _lattice._q;
 
   auto u_flat = _u.view({N, Q});
   auto pore_flat = _local_pore_size.view({N, 1});
@@ -85,7 +85,7 @@ LBMComputeEffectiveRelaxation::computeBuffer()
   u_flat.select(1, 8).copy_(inv_tau_s.squeeze(-1));
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 
   _last_pore_size = _local_pore_size;
   _last_knudsen = _local_Knudsen_number;

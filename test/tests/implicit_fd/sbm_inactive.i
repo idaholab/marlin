@@ -38,8 +38,8 @@ source_expression = '0'
     type = ParsedFunction
     expression = '${source_expression}'
   []
-  # the inactive cells: psi = 0 on the cell and on its neighbours, |x - 1/2| - h > 0.3 (the cell
-  # centres are at |x - 1/2| = (k + 1/2) h, h = 1/32, so no centre is near the cut)
+  # the inactive cells: psi = 0 on the cell and on its neighbors, |x - 1/2| - h > 0.3 (the cell
+  # centers are at |x - 1/2| = (k + 1/2) h, h = 1/32, so no center is near the cut)
   [inactive_func]
     type = ParsedFunction
     expression = 'if(abs(x - 0.5) - 1 / ${n} > 0.3, 1, 0)'
@@ -115,7 +115,7 @@ source_expression = '0'
       order = ${order}
     []
     [divgrad]
-      type = FiniteDifferenceDivGrad
+      type = CentralDivGrad
       buffer = divgrad_u
       input = u
       coefficient = psi_D

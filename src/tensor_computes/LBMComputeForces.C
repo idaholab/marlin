@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMComputeForces.h"
-#include "LatticeBoltzmannProblem.h"
 
 using namespace torch::indexing;
 
@@ -23,26 +22,27 @@ LBMComputeForces::validParams()
 
   params.addParam<std::string>("rho0", "1.0", "Reference density");
   params.addParam<std::string>("T0", "1.0", "Reference temperature");
-  params.addParam<std::string>("gravity", "0.001", "Gravitational accelaration");
-  params.addParam<Real>("gravity_direction", 1, "Gravitational accelaration direction");
+  params.addParam<std::string>("gravity", "0.001", "Gravitational acceleration");
+  params.addParam<Real>("gravity_direction", 1, "Gravitational acceleration direction");
 
   params.addParam<bool>("enable_gravity", false, "Whether to consider gravity");
   params.addParam<bool>("enable_buoyancy", false, "Whether to consider buoyancy");
 
-  params.addClassDescription("Compute object for LB forces");
+  params.addClassDescription(
+      "Compute a gravity and/or Boussinesq buoyancy force density along one axis.");
   return params;
 }
 
 LBMComputeForces::LBMComputeForces(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _reference_density((_lb_problem.getConstant<Real>(getParam<std::string>("rho0")))),
-    _reference_temperature((_lb_problem.getConstant<Real>(getParam<std::string>("T0")))),
+    _reference_density((_tensor_problem.getConstant<Real>(getParam<std::string>("rho0")))),
+    _reference_temperature((_tensor_problem.getConstant<Real>(getParam<std::string>("T0")))),
     _enable_gravity(getParam<bool>("enable_gravity")),
     _enable_buoyancy(getParam<bool>("enable_buoyancy")),
-    _g(_lb_problem.getConstant<Real>(getParam<std::string>("gravity"))),
+    _g(_tensor_problem.getConstant<Real>(getParam<std::string>("gravity"))),
     _gravity_direction(static_cast<int64_t>(getParam<Real>("gravity_direction"))),
-    _density_tensor(getInputBufferByName(getParam<TensorInputBufferName>("rho"), _radius)),
-    _temperature(getInputBufferByName(getParam<TensorInputBufferName>("temperature"), _radius))
+    _density_tensor(getInputBufferByName(getParam<TensorInputBufferName>("rho"))),
+    _temperature(getInputBufferByName(getParam<TensorInputBufferName>("temperature")))
 {
   _buoyancy_const = _g * _reference_density;
   _buoyancy_offset = _buoyancy_const * _reference_temperature;
@@ -80,5 +80,5 @@ LBMComputeForces::computeBuffer()
     computeBuoyancy();
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

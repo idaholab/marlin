@@ -1,0 +1,72 @@
+/**********************************************************************/
+/*                     DO NOT MODIFY THIS HEADER                      */
+/*            Marlin, a Fourier spectral solver for MOOSE             */
+/*                                                                    */
+/*            Copyright 2024 Battelle Energy Alliance, LLC            */
+/*                        ALL RIGHTS RESERVED                         */
+/**********************************************************************/
+
+#pragma once
+
+#include "TensorOperatorBase.h"
+#include "TensorBC.h"
+
+/**
+ * Base class for the ghost-cell boundary conditions on a real-space TensorBuffer field at a
+ * non-periodic physical edge of the domain. Unlike a normal TensorOperator, a
+ * boundary condition is not run by the ordinary compute list -- it is looked
+ * up by TensorProblem::exchangeGhostLayers() for the specific (buffer, face)
+ * it acts on and invoked on demand to fill ghost cells.
+ */
+class GhostBC : public TensorOperatorBase, public TensorBC
+{
+public:
+  static InputParameters validParams();
+
+  GhostBC(const InputParameters & parameters);
+
+  /// which face of the domain this BC instance is attached to
+  using Face = DomainFace;
+
+  Face getFace() const { return _face; }
+
+  /// spatial dimension index (0=X, 1=Y, 2=Z) that _face lies along
+  unsigned int faceDim() const { return faceAxis(_face); }
+
+  /// true if _face is the upper (+) side of faceDim(), false if lower (-)
+  bool isUpperFace() const { return ::isUpperFace(_face); }
+
+  /// name of the buffer this BC applies to
+  const TensorInputBufferName & getBufferName() const { return _buffer_name; }
+
+  /**
+   * Fill the ghost layer(s) for this BC's buffer on this rank's side of
+   * its face, in-place in the padded tensor `buffer`, using `ghost_layers`
+   * ghost cells, halo padding `halo`, local owned extent `owned_extent`
+   * along faceDim(), and grid spacing `dx` along faceDim(). This is the
+   * explicit / matrix-free path consumed by
+   * TensorProblem::exchangeGhostLayers().
+   */
+  virtual void fillGhostCells(torch::Tensor & buffer,
+                              unsigned int ghost_layers,
+                              int64_t halo,
+                              int64_t owned_extent,
+                              Real dx) const = 0;
+
+  /// update data the ghost fill reads on the face (e.g. exchange a buffer's halo); called on
+  /// every rank before the buffer's ghost exchange
+  virtual void prepareFaceData() {}
+
+  /// error at setup if fillGhostCells() cannot fill ghost_layers layers at the spacing dx
+  virtual void checkGhostLayers(unsigned int /*ghost_layers*/, Real /*dx*/) const {}
+
+  /// Boundary conditions are not driven by the normal compute list.
+  virtual void computeBuffer() override {}
+
+protected:
+  /// the face this BC instance is attached to
+  const Face _face;
+
+  /// the buffer this BC targets
+  const TensorInputBufferName _buffer_name;
+};

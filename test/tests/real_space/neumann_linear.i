@@ -35,20 +35,20 @@
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value = 1
     []
     [right]
       type = TensorNeumannBC
-      variable = u
+      buffer = u
       boundary = right
       flux = 2
     []
   []
   [Solve]
     [dt]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       input = u
       buffer = dudt
     []

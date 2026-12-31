@@ -113,31 +113,24 @@ MarlinApp::registerAll(Factory & f, ActionFactory & af, Syntax & syntax)
   // ComputeDevice Action
   registerSyntax("DomainAction", "Domain");
 
-  // LBM Stencil Actions
-  registerSyntaxTask("AddLBMStencilAction", "Stencil/*", "add_stencil");
-  syntax.registerSyntaxType("Stencil/*", "StencilName");
-  registerMooseObjectTask("add_stencil", LBStencil, false);
-  addTaskDependency("add_stencil", "add_aux_variable");
+  // LBM Lattice Actions
+  registerSyntaxTask("AddLatticeAction", "Lattice/*", "add_lattice");
+  syntax.registerSyntaxType("Lattice/*", "LatticeName");
+  registerMooseObjectTask("add_lattice", Lattice, false);
+  addTaskDependency("add_lattice", "add_aux_variable");
 
   // TensorBuffer Actions
   registerSyntaxTask("AddTensorBufferAction", "TensorBuffers/*", "add_tensor_buffer");
   syntax.registerSyntaxType("TensorBuffers/*", "TensorInputBufferName");
   syntax.registerSyntaxType("TensorBuffers/*", "TensorOutputBufferName");
   registerMooseObjectTask("add_tensor_buffer", TensorBuffer, false);
-  addTaskDependency("add_tensor_buffer", "add_stencil");
+  addTaskDependency("add_tensor_buffer", "add_lattice");
 
   // TensorComputes/Initial Actions
   registerDeep("TensorComputes/Initialize", "add_tensor_ic");
   addTaskDependency("add_tensor_ic", "add_tensor_buffer");
 
-  // TensorComputes/Boundary Actions (LBM-specific lattice boundary conditions)
-  registerSyntaxTask("AddLBMBCAction", "TensorComputes/Boundary/*", "add_tensor_bc");
-  syntax.registerSyntaxType("TensorComputes/Boundary/*", "TensorComputeName");
-  registerMooseObjectTask("add_tensor_bc", TensorOperator, false);
-  addTaskDependency("add_tensor_bc", "add_tensor_buffer");
-
-  // TensorComputes/BCs Actions (generic, non-LBM boundary conditions for the real-space FD
-  // path; distinct from the LBM-only TensorComputes/Boundary block above)
+  // TensorComputes/BCs Actions (the ghost-cell and the lattice Boltzmann boundary conditions)
   registerSyntaxTask("AddTensorBCAction", "TensorComputes/BCs/*", "add_tensor_boundary_condition");
   syntax.registerSyntaxType("TensorComputes/BCs/*", "TensorComputeName");
   registerMooseObjectTask("add_tensor_boundary_condition", TensorOperator, false);
@@ -163,21 +156,17 @@ MarlinApp::registerAll(Factory & f, ActionFactory & af, Syntax & syntax)
 
   // Create TensorSolver
   registerSyntaxTask("CreateTensorSolverAction", "TensorSolver", "create_tensor_solver");
+  // the child solvers of a SolverSequence (created after it, in input order)
+  registerSyntaxTask("EmptyAction", "TensorSolver/Solvers", "no_action");
+  registerSyntaxTask("CreateTensorSolverAction", "TensorSolver/Solvers/*", "create_tensor_solver");
   registerMooseObjectTask("create_tensor_solver", TensorSolver, false);
   addTaskDependency("create_tensor_solver", "add_tensor_output");
-
-  // Add predictors to the solver
-  registerSyntaxTask(
-      "AddTensorPredictorAction", "TensorSolver/Predictors/*", "add_tensor_predictor");
-  syntax.registerSyntaxType("TensorSolver/Predictors/*", "TensorPredictorName");
-  registerMooseObjectTask("add_tensor_predictor", TensorPredictor, false);
-  addTaskDependency("add_tensor_predictor", "create_tensor_solver");
 
   // Register data file path
   registerAppDataFilePath("marlin");
 
   // make sure all this gets run before `add_mortar_variable`
-  addTaskDependency("add_mortar_variable", "add_tensor_predictor");
+  addTaskDependency("add_mortar_variable", "create_tensor_solver");
 }
 
 void

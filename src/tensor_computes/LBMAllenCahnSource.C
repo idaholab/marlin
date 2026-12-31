@@ -7,8 +7,7 @@
 /**********************************************************************/
 
 #include "LBMAllenCahnSource.h"
-#include "LatticeBoltzmannProblem.h"
-#include "LatticeBoltzmannStencilBase.h"
+#include "Lattice.h"
 
 using namespace torch::indexing;
 
@@ -31,30 +30,14 @@ LBMAllenCahnSource::validParams()
 
 LBMAllenCahnSource::LBMAllenCahnSource(const InputParameters & parameters)
   : LatticeBoltzmannOperator(parameters),
-    _phi(getInputBuffer("phi", _radius)),
-    _velocity(getInputBuffer("velocity", _radius)),
-    _grad_phi(getInputBuffer("grad_phi", _radius)),
-    _tau(_lb_problem.getConstant<Real>(getParam<std::string>("tau"))),
-    _D(_lb_problem.getConstant<Real>(getParam<std::string>("thickness")))
+    _phi(getInputBuffer("phi")),
+    _velocity(getInputBuffer("velocity")),
+    _grad_phi(getInputBuffer("grad_phi")),
+    _tau(_tensor_problem.getConstant<Real>(getParam<std::string>("tau"))),
+    _D(_tensor_problem.getConstant<Real>(getParam<std::string>("thickness")))
 {
-  std::vector<int64_t> shape_q_with_ghost = _shape_q;
-  shape_q_with_ghost[0] += 2 * _radius;
-  shape_q_with_ghost[1] += 2 * _radius;
-  if (_dim == 3)
-    shape_q_with_ghost[2] += 2 * _radius;
-
-  _source_term = torch::zeros(shape_q_with_ghost, MooseTensor::floatTensorOptions());
-
-  // Precompute the projection matrix: _P_mat = (weights / cs2) * E
-  std::vector<torch::Tensor> e_vec = {_stencil._ex, _stencil._ey};
-  if (_dim == 3)
-    e_vec.push_back(_stencil._ez);
-
-  torch::Tensor E_mat =
-      torch::stack(e_vec, /*dim=*/0).to(MooseTensor::floatTensorOptions()); // [dim, Q]
-  auto w_flat = _stencil._weights.unsqueeze(0);                             // [1, Q]
-
-  _P_mat = (E_mat * (w_flat / _lb_problem._cs2)).clone();
+  _source_term = torch::zeros(_tensor_problem.getLocalTensorShape({_lattice._q}),
+                              MooseTensor::floatTensorOptions());
 }
 
 void
@@ -62,7 +45,7 @@ LBMAllenCahnSource::computeSourceTerm()
 {
   const unsigned int dim = _domain.getDim();
   const int64_t N = _velocity.numel() / _velocity.size(-1);
-  const int Q = _stencil._q;
+  const int Q = _lattice._q;
 
   auto phi_flat = _phi.view({N, 1});
   auto vel_flat = _velocity.slice(-1, 0, dim).reshape({N, dim});
@@ -81,11 +64,11 @@ LBMAllenCahnSource::computeSourceTerm()
 
   auto lambda_factor = 1.0 - phi_flat;
   lambda_factor.mul_(phi_flat);
-  lambda_factor.mul_(_lb_problem._cs2 * 4.0 / _D);
+  lambda_factor.mul_(_lattice.cs2() * 4.0 / _D);
   lambda_factor.div_(mag + 1.0e-16);
 
   A.addcmul_(lambda_factor, grad_flat);
-  torch::mm_out(source_flat, A, _P_mat);
+  torch::mm_out(source_flat, A, _lattice.forceProjection());
 
   phi_u_old_flat.copy_(phi_u);
 }
@@ -95,12 +78,12 @@ LBMAllenCahnSource::computeBuffer()
 {
   computeSourceTerm();
 
-  const int64_t N = _u.numel() / _stencil._q;
-  auto u_flat = _u.view({N, _stencil._q});
-  auto source_flat = _source_term.view({N, _stencil._q});
+  const int64_t N = _u.numel() / _lattice._q;
+  auto u_flat = _u.view({N, _lattice._q});
+  auto source_flat = _source_term.view({N, _lattice._q});
 
   u_flat.add_(source_flat, /*alpha=*/1.0 - 1.0 / (2.0 * _tau));
 
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

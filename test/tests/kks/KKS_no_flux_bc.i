@@ -78,17 +78,17 @@ F = '${h_eta}*(${rho_sq}*((c - (1-${h_eta})*(${c0_b} - ${c0_a}))-${c0_a})^2) + (
     [M]
       type = ConstantTensor
       buffer = M
-      real = ${M}
+      values = ${M}
     []
     [L]
       type = ConstantTensor
       buffer = L
-      real = ${L}
+      values = ${L}
     []
     [L_kappa]
       type = ConstantTensor
       buffer = L_kappa
-      real = ${fparse  ${L} * ${kappa_eta} }
+      values = ${fparse  ${L} * ${kappa_eta} }
     []
   []
   [Solve]

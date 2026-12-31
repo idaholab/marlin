@@ -30,20 +30,20 @@
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value = 1
     []
     [right]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value = 3
     []
   []
   [Solve]
     [lap_compute]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       input = u
       buffer = lap
     []

@@ -7,7 +7,6 @@
 /**********************************************************************/
 
 #include "LBMComputeDensity.h"
-#include "LatticeBoltzmannProblem.h"
 
 registerMooseObject("MarlinApp", LBMComputeDensity);
 
@@ -21,7 +20,7 @@ LBMComputeDensity::validParams()
 }
 
 LBMComputeDensity::LBMComputeDensity(const InputParameters & parameters)
-  : LatticeBoltzmannOperator(parameters), _f(getInputBuffer("f", _radius))
+  : LatticeBoltzmannOperator(parameters), _f(getInputBuffer("f"))
 {
 }
 
@@ -32,5 +31,5 @@ LBMComputeDensity::computeBuffer()
   const int Q = _f.size(-1);
   _u.view({N}).copy_(_f.view({N, Q}).sum(-1));
   _u_owned = ownedView(_u);
-  _lb_problem.maskedFillSolids(_u_owned, _solid_values);
+  _tensor_problem.solidMask().fill(_u_owned, _solid_values);
 }

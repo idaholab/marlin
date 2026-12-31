@@ -12,7 +12,7 @@
 
 /**
  * Gradient energy density 0.5 * kappa * sum_i |grad eta_i|^2 from a set of
- * gradient vector buffers (e.g. as produced by GradientVector).
+ * gradient vector buffers (e.g. as produced by SpectralGradient).
  */
 class GradientEnergyDensity : public TensorOperator<>
 {

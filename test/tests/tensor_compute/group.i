@@ -222,7 +222,6 @@
 
 [Problem]
   type = TensorProblem
-  spectral_solve_substeps = 1000
   print_debug_output = true
 []
 

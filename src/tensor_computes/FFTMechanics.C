@@ -28,19 +28,18 @@ FFTMechanics::validParams()
                              "gradient field). Updates the coupled buffer holding the "
                              "deformation gradient tensor.");
   params.addRequiredParam<TensorInputBufferName>("K", "Bulk modulus");
-  params.addParam<TensorInputBufferName>(
-      "mu", "Shear modulus (required for `preconditioner = REFERENCE_MATERIAL`)");
+  params.addParam<TensorInputBufferName>("mu", "Shear modulus");
   params.addParam<Real>("l_tol", 1e-2, "Linear congugate gradient solve tolerance");
   params.addParam<unsigned int>("l_max_its",
                                 "Maximum number of congugate gradient solve iterations");
-  params.addParam<Real>("nl_rel_tol", 1e-5, "Nonlinear solve relative tolerance");
-  params.addParam<Real>("nl_abs_tol", 1e-8, "Nonlinear solve absolute tolerance");
+  params.addParam<Real>("nl_rel_tol", 1e-5, "Nonlinear solve absolute tolerance");
+  params.addParam<Real>("nl_abs_tol", 1e-8, "Nonlinear solve relative tolerance");
   params.addParam<unsigned int>("nl_max_its", 100, "Maximum number of nonlinear solve iterations");
   params.addParam<TensorInputBufferName>("stress", "stress", "Computed stress");
   params.addParam<TensorInputBufferName>("tangent_operator", "dstressdstrain", "Tangent operator");
   params.addRequiredParam<TensorComputeName>("constitutive_model",
                                              "Tensor compute for the constitutive model (computes "
-                                             "stress from displacement gradeint tensor)");
+                                             "stress from deformation gradient tensor)");
   params.addParam<TensorInputBufferName>("applied_macroscopic_strain",
                                          "Applied macroscopic strain");
   params.addParam<TensorInputBufferName>("F", "F", "Deformation gradient tensor.");
@@ -282,17 +281,13 @@ FFTMechanics::solveProjection()
 
   // stress and tangent at the start of the step
   _u = _tF;
-  _constitutive_model.computeBuffer();
+  _tensor_problem.runCompute(_constitutive_model);
 
-  const auto non_finite_error = [&]()
-  {
-    mooseError("Non-finite stress or update in the mechanics solve. The constitutive model may "
-               "have rejected the deformation state (e.g. an inverted cell); try a smaller load "
-               "increment or `preconditioner = REFERENCE_MATERIAL`, which backtracks.");
-  };
+  // initial residual: distribute "barF" over grid using "K4"
+  auto b = _applied_macroscopic_strain ? -G_K_dF(_applied_macroscopic_strain->expand(_r2_shape))
+                                       : -G_K_dF(torch::zeros_like(_tF));
 
-  // residual of the start state plus the macroscopic increment distributed through the tangent
-  auto b = -applyGreen(_tP);
+  // _u += DbarF;
   if (_applied_macroscopic_strain)
   {
     const auto DbarF = _applied_macroscopic_strain->expand(_r2_shape);
@@ -319,14 +314,16 @@ FFTMechanics::solveProjection()
         reduce_sum);
     linear_its += iterations;
 
-    // update deformation gradient, stress, tangent, and residual
-    _u = _u + dF;
-    _constitutive_model.computeBuffer();
-    b = -applyGreen(_tP);
+    // update DOFs (array -> tens.grid)
+    _u = _u + dFm.reshape(_r2_shape);
 
-    // A rejected state (non-finite stress) must stop the solve here: it would neither be caught
-    // by the convergence check on the update below, nor terminate the next linear solve.
-    const auto anorm = global_norm(dF);
+    // new residual stress and tangent
+    _tensor_problem.runCompute(_constitutive_model);
+
+    // convert res.stress to residual
+    b = -G(_tP);
+
+    const auto anorm = global_norm(dFm);
     const auto rnorm = anorm / Fn;
     if (!std::isfinite(anorm) || !std::isfinite(global_norm(b)))
       non_finite_error();

@@ -40,14 +40,14 @@ steps = 100
   [BCs]
     [left]
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = left
       value = 1
     []
     [right]
       # far boundary, approximating the semi-infinite medium's x -> infinity condition
       type = TensorDirichletBC
-      variable = u
+      buffer = u
       boundary = right
       value = 0
     []
@@ -59,7 +59,7 @@ steps = 100
       input = u
     []
     [lap]
-      type = FiniteDifferenceLaplacian
+      type = CentralLaplacian
       buffer = lap_u
       input = u
       factor = -1

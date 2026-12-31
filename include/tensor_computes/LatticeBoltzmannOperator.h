@@ -10,8 +10,7 @@
 
 #include "TensorOperator.h"
 
-class LatticeBoltzmannProblem;
-class LatticeBoltzmannStencilBase;
+class Lattice;
 
 /**
  * LatticeBoltzmannOperator object
@@ -22,12 +21,18 @@ public:
   static InputParameters validParams();
 
   LatticeBoltzmannOperator(const InputParameters & parameters);
-  torch::Tensor ownedView(const torch::Tensor &);
-  virtual void realSpaceComputeBuffer() override;
+
+  /**
+   * The lattice Boltzmann computes index (x, y, z[, components]) in 2D and 3D alike: in 2D the
+   * buffers are [Nx, Ny(, components)], and these views add a unit z axis.
+   */
+  /// t with a unit z axis in 2D (a view)
+  torch::Tensor zView(const torch::Tensor & t) const;
+  /// the owned cells of t, with a unit z axis in 2D (a view)
+  torch::Tensor ownedView(const torch::Tensor & t) const;
 
 protected:
-  LatticeBoltzmannProblem & _lb_problem;
-  const LatticeBoltzmannStencilBase & _stencil;
+  const Lattice & _lattice;
 
   // owned copy of output tensor
   torch::Tensor _u_owned;
@@ -36,9 +41,10 @@ protected:
   const torch::Tensor _ey;
   const torch::Tensor _ez;
   const torch::Tensor _w;
-  torch::Tensor _e_mat;
 
+  /// owned cells along x, y, z (1 along z in 2D)
   const std::vector<int64_t> & _shape;
+  /// _shape with the lattice size Q appended
   const std::vector<int64_t> & _shape_q;
 
   // radius of the stencil

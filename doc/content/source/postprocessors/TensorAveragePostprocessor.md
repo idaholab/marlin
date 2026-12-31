@@ -2,12 +2,13 @@
 
 !syntax description /Postprocessors/TensorAveragePostprocessor
 
-Takes the sum over all grid values divided by the number of grid cells (using `torch::sum` and `torch::numel`).
-
 ## Overview
 
-Computes the spatial average of a scalar buffer over the domain. Select the input with
-[!param](/Postprocessors/TensorAveragePostprocessor/buffer).
+Computes the average of the buffer selected with
+[!param](/Postprocessors/TensorAveragePostprocessor/buffer): the sum over all entries divided by
+the number of entries (`torch::sum` and `torch::numel`). Both run over each rank's owned cells (no
+ghost layers) and are summed over the ranks. For a buffer with component axes, every component of
+every cell counts as one entry, so the result is the average over the cells and the components.
 
 ## Example Input File Syntax
 

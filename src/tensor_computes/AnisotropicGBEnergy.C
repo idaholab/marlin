@@ -56,7 +56,7 @@ AnisotropicGBEnergy::AnisotropicGBEnergy(const InputParameters & parameters)
   // The gb_gradient_buffer magnitude falls below this threshold outside the
   // diffuse interface, where |grad eta| ~ (1/interface_width) / cosh(2*d/W)^2
   // for a tanh profile of half-width W/4 and d the signed distance from the
-  // interface centre; d = W evaluates cosh(4), giving a negligible-gradient
+  // interface center; d = W evaluates cosh(4), giving a negligible-gradient
   // cutoff one interface width out.
   _gradient_threshold = 2 / (cosh(4) * cosh(4)) / _interface_width;
 }
