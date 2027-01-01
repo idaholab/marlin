@@ -14,6 +14,7 @@
   [Initialize]
     [u_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = u
       expression = 'exp((-x^2-y^2)*100)'
       extra_symbols = true

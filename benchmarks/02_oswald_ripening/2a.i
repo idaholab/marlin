@@ -113,6 +113,7 @@ cvalues = 'sqrt(2) 0.3 0.7 5     1 5 5'
   [Initialize]
     [c]
       type = ParsedCompute
+      expand = REAL
       buffer = c
       extra_symbols = true
       expression = 'c0+epsilon*(cos(0.105*x)*cos(0.11*y)+(cos(0.13*x)*cos(0.087*y))^2+cos(0.025*x-0.15*y)*cos(0.07*x-0.02*y))'
@@ -136,6 +137,7 @@ cvalues = 'sqrt(2) 0.3 0.7 5     1 5 5'
     []
     [n1]
       type = ParsedCompute
+      expand = REAL
       buffer = n1
       expression = ${nic}
       extra_symbols = true
@@ -144,6 +146,7 @@ cvalues = 'sqrt(2) 0.3 0.7 5     1 5 5'
     []
     [n2]
       type = ParsedCompute
+      expand = REAL
       buffer = n2
       expression = ${nic}
       extra_symbols = true
@@ -152,6 +155,7 @@ cvalues = 'sqrt(2) 0.3 0.7 5     1 5 5'
     []
     [n3]
       type = ParsedCompute
+      expand = REAL
       buffer = n3
       expression = ${nic}
       extra_symbols = true
@@ -160,6 +164,7 @@ cvalues = 'sqrt(2) 0.3 0.7 5     1 5 5'
     []
     [n4]
       type = ParsedCompute
+      expand = REAL
       buffer = n4
       expression = ${nic}
       extra_symbols = true

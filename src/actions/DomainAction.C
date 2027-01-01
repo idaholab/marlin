@@ -929,7 +929,6 @@ DomainAction::fftSlab(const torch::Tensor & t) const
 
   auto slab =
       _dim == 3 ? torch::fft::fft2(t, c10::nullopt, {0, 2}) : torch::fft::fft(t, c10::nullopt, 0);
-  MooseTensor::printTensorInfo(slab);
 
   const auto mpi_type = mpiTypeFromScalar(slab.scalar_type());
   const auto cpu_options = slab.options().device(torch::kCPU);
@@ -939,6 +938,30 @@ DomainAction::fftSlab(const torch::Tensor & t) const
     for (auto d = _dim; d < slab.dim(); ++d)
       shape.push_back(slab.sizes()[d]);
   };
+
+  // Post all receives before sending, so that every pair of ranks exchanges its data
+  // concurrently. Blocking receives in rank order would let only one rank send at a time.
+  std::vector<MPI_Request> recv_requests(_n_rank, MPI_REQUEST_NULL);
+  std::vector<torch::Tensor> recv_buffers(_n_rank);
+  for (const auto i : make_range(_n_rank))
+    if (i != _rank)
+    {
+      std::vector<int64_t> recv_shape;
+      if (_dim == 2)
+        recv_shape = {_n_reciprocal_all[0][_rank], _n_local_all[1][i]};
+      else
+        recv_shape = {_n_reciprocal_all[0][_rank], _n_local_all[1][i], _n_local_all[2][i]};
+
+      append_components(recv_shape);
+      recv_buffers[i] = torch::empty(recv_shape, _gpu_aware_mpi ? device_options : cpu_options);
+      MPI_Irecv(recv_buffers[i].data_ptr(),
+                recv_buffers[i].numel(),
+                mpi_type,
+                i,
+                0,
+                mpiComm(),
+                &recv_requests[i]);
+    }
 
   std::vector<MPI_Request> send_requests(_n_rank, MPI_REQUEST_NULL);
   for (const auto i : make_range(_n_rank))
@@ -954,6 +977,8 @@ DomainAction::fftSlab(const torch::Tensor & t) const
       else
         _send_tensor[i] = slice.to(cpu_options);
 
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(_send_tensor[i].data_ptr(),
                 _send_tensor[i].numel(),
                 mpi_type,
@@ -964,26 +989,12 @@ DomainAction::fftSlab(const torch::Tensor & t) const
     }
   }
 
+  MPI_Waitall(_n_rank, recv_requests.data(), MPI_STATUSES_IGNORE);
+  MPI_Waitall(_n_rank, send_requests.data(), MPI_STATUSES_IGNORE);
+
   for (const auto i : make_range(_n_rank))
     if (i != _rank)
-    {
-      std::vector<int64_t> recv_shape;
-      if (_dim == 2)
-        recv_shape = {_n_reciprocal_all[0][_rank], _n_local_all[1][i]};
-      else
-        recv_shape = {_n_reciprocal_all[0][_rank], _n_local_all[1][i], _n_local_all[2][i]};
-
-      append_components(recv_shape);
-      auto recv_tensor = torch::empty(recv_shape, _gpu_aware_mpi ? device_options : cpu_options);
-      MPI_Status status;
-      MPI_Recv(recv_tensor.data_ptr(), recv_tensor.numel(), mpi_type, i, 0, mpiComm(), &status);
-      if (_gpu_aware_mpi)
-        _recv_tensor[i] = recv_tensor;
-      else
-        _recv_tensor[i] = recv_tensor.to(device_options);
-    }
-
-  MPI_Waitall(_n_rank, send_requests.data(), MPI_STATUSES_IGNORE);
+      _recv_tensor[i] = _gpu_aware_mpi ? recv_buffers[i] : recv_buffers[i].to(device_options);
 
   std::vector<torch::Tensor> cat_inputs;
   cat_inputs.reserve(_n_rank);
@@ -1005,7 +1016,6 @@ DomainAction::ifftSlab(const torch::Tensor & t) const
   // Step 1: Inverse FFT along Y direction (reciprocal space)
   // Input is in reciprocal space layout: Y-Z slabs stacked in X direction
   auto t_ifft_y = torch::fft::ifft(t, c10::nullopt, 1);
-  MooseTensor::printTensorInfo(t_ifft_y);
 
   // Step 2: All-to-all transpose from reciprocal to real space layout
   // Need to redistribute from Y-Z slabs stacked in X to X-Z slabs stacked in Y
@@ -1018,6 +1028,30 @@ DomainAction::ifftSlab(const torch::Tensor & t) const
     for (auto d = _dim; d < t_ifft_y.dim(); ++d)
       shape.push_back(t_ifft_y.sizes()[d]);
   };
+
+  // Post all receives before sending, so that every pair of ranks exchanges its data
+  // concurrently. Blocking receives in rank order would let only one rank send at a time.
+  std::vector<MPI_Request> recv_requests(_n_rank, MPI_REQUEST_NULL);
+  std::vector<torch::Tensor> recv_buffers(_n_rank);
+  for (const auto i : make_range(_n_rank))
+    if (i != _rank)
+    {
+      std::vector<int64_t> recv_shape;
+      if (_dim == 2)
+        recv_shape = {_n_reciprocal_all[0][i], _n_local_all[1][_rank]};
+      else
+        recv_shape = {_n_reciprocal_all[0][i], _n_local_all[1][_rank], _n_local_all[2][i]};
+
+      append_components(recv_shape);
+      recv_buffers[i] = torch::empty(recv_shape, _gpu_aware_mpi ? device_options : cpu_options);
+      MPI_Irecv(recv_buffers[i].data_ptr(),
+                recv_buffers[i].numel(),
+                mpi_type,
+                i,
+                0,
+                mpiComm(),
+                &recv_requests[i]);
+    }
 
   std::vector<MPI_Request> send_requests(_n_rank, MPI_REQUEST_NULL);
   for (const auto i : make_range(_n_rank))
@@ -1032,6 +1066,8 @@ DomainAction::ifftSlab(const torch::Tensor & t) const
       else
         _send_tensor[i] = slice.to(cpu_options);
 
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(_send_tensor[i].data_ptr(),
                 _send_tensor[i].numel(),
                 mpi_type,
@@ -1042,26 +1078,12 @@ DomainAction::ifftSlab(const torch::Tensor & t) const
     }
   }
 
+  MPI_Waitall(_n_rank, recv_requests.data(), MPI_STATUSES_IGNORE);
+  MPI_Waitall(_n_rank, send_requests.data(), MPI_STATUSES_IGNORE);
+
   for (const auto i : make_range(_n_rank))
     if (i != _rank)
-    {
-      std::vector<int64_t> recv_shape;
-      if (_dim == 2)
-        recv_shape = {_n_reciprocal_all[0][i], _n_local_all[1][_rank]};
-      else
-        recv_shape = {_n_reciprocal_all[0][i], _n_local_all[1][_rank], _n_local_all[2][i]};
-
-      append_components(recv_shape);
-      auto recv_tensor = torch::empty(recv_shape, _gpu_aware_mpi ? device_options : cpu_options);
-      MPI_Status status;
-      MPI_Recv(recv_tensor.data_ptr(), recv_tensor.numel(), mpi_type, i, 0, mpiComm(), &status);
-      if (_gpu_aware_mpi)
-        _recv_tensor[i] = recv_tensor;
-      else
-        _recv_tensor[i] = recv_tensor.to(device_options);
-    }
-
-  MPI_Waitall(_n_rank, send_requests.data(), MPI_STATUSES_IGNORE);
+      _recv_tensor[i] = _gpu_aware_mpi ? recv_buffers[i] : recv_buffers[i].to(device_options);
 
   // Stack along X direction (axis 0) to get full X dimension
   std::vector<torch::Tensor> gathered;
@@ -1070,13 +1092,11 @@ DomainAction::ifftSlab(const torch::Tensor & t) const
     if (tensor.defined())
       gathered.push_back(tensor);
   auto t2 = torch::cat(gathered, 0);
-  MooseTensor::printTensorInfo(t2);
 
   auto result = _dim == 3 ? torch::fft::ifft2(t2, c10::nullopt, {0, 2})
                           : torch::fft::ifft(t2, c10::nullopt, 0);
 
   auto real_result = torch::real(result);
-  MooseTensor::printTensorInfo(real_result);
   return real_result;
 }
 
@@ -1207,6 +1227,8 @@ DomainAction::pencilStage1Forward(const torch::Tensor & input) const
         send_buffers[px_dest] = chunk.to(cpu_options);
 
       const auto dest_rank = group_base + px_dest;
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(send_buffers[px_dest].data_ptr(),
                 send_buffers[px_dest].numel(),
                 mpi_type,
@@ -1293,6 +1315,8 @@ DomainAction::pencilStage2Forward(const torch::Tensor & input) const
         send_buffers[py_dest] = chunk.to(cpu_options);
 
       const auto dest_rank = py_dest * _pencil_y_partitions + px;
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(send_buffers[py_dest].data_ptr(),
                 send_buffers[py_dest].numel(),
                 mpi_type,
@@ -1375,6 +1399,8 @@ DomainAction::pencilStage2Inverse(const torch::Tensor & input) const
       else
         send_buffers[z_dest] = chunk.to(cpu_options);
 
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(send_buffers[z_dest].data_ptr(),
                 send_buffers[z_dest].numel(),
                 mpi_type,
@@ -1458,6 +1484,8 @@ DomainAction::pencilStage1Inverse(const torch::Tensor & input) const
       else
         send_buffers[py_dest] = chunk.to(cpu_options);
 
+      if (_gpu_aware_mpi)
+        MooseTensor::synchronizeDevice();
       MPI_Isend(send_buffers[py_dest].data_ptr(),
                 send_buffers[py_dest].numel(),
                 mpi_type,
@@ -1695,6 +1723,7 @@ DomainAction::allreduceSum(const torch::Tensor & t) const
   if (_gpu_aware_mpi)
   {
     auto out = torch::zeros_like(in);
+    MooseTensor::synchronizeDevice();
     MPI_Allreduce(in.data_ptr(), out.data_ptr(), in.numel(), mpi_type, MPI_SUM, mpiComm());
     return out;
   }

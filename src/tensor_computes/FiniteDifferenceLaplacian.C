@@ -17,6 +17,13 @@ FiniteDifferenceLaplacian::validParams()
   InputParameters params = TensorOperator<torch::Tensor>::validParams();
   params.addRequiredParam<TensorInputBufferName>("input", "The input buffer");
   params.addParam<Real>("factor", 1, "Pre-factor for the Laplacian");
+  params.addRangeCheckedParam<unsigned int>(
+      "max_conv_columns",
+      1073741824,
+      "max_conv_columns > 0",
+      "Upper limit for the number of entries (cells times stencil box size) one 3D convolution "
+      "call may expand to. Larger fields are processed in slabs along the first axis. The "
+      "default stays below the 2^31 entries at which the libtorch convolution fails.");
   MooseEnum stencil("3=3 5=5", "3");
   params.addParam<MooseEnum>(
       "stencil_width", stencil, "Stencil width for the Laplacian (3 => 3-point, 5 => 5-point)");
@@ -29,7 +36,8 @@ FiniteDifferenceLaplacian::FiniteDifferenceLaplacian(const InputParameters & par
     _radius(getParam<MooseEnum>("stencil_width") == 5 ? 2u : 1u),
     _input_name(getParam<TensorInputBufferName>("input")),
     _u_in(getInputBufferByName(_input_name, _radius)),
-    _factor(getParam<Real>("factor"))
+    _factor(getParam<Real>("factor")),
+    _max_conv_columns(getParam<unsigned int>("max_conv_columns"))
 {
 }
 
@@ -164,10 +172,35 @@ FiniteDifferenceLaplacian::computeBuffer()
 
     kernel = kernel.view({1, 1, ksize, ksize, ksize});
 
-    auto input = _u_in.view({1, 1, _u_in.size(0), _u_in.size(1), _u_in.size(2)});
-    auto result = torch::nn::functional::conv3d(
-        input, kernel, torch::nn::functional::Conv3dFuncOptions().padding(_radius));
-    _u.copy_(result.view(_u.sizes()));
+    // Without cuDNN, libtorch evaluates the convolution through a column buffer with ksize^3
+    // entries per cell, which fails once it exceeds 2^31 entries (and is a large temporary
+    // long before that). Apply the stencil in slabs along the first axis to stay below
+    // _max_conv_columns entries. Each slab reads _radius extra planes on either side and the
+    // planes computed from them are discarded.
+    const int64_t n0 = _u_in.size(0);
+    const int64_t per_plane = _u_in.size(1) * _u_in.size(2) * ksize * ksize * ksize;
+    const int64_t planes = std::max<int64_t>(1, _max_conv_columns / per_plane - 2 * _radius);
+    const auto conv_options = torch::nn::functional::Conv3dFuncOptions().padding(_radius);
+
+    if (planes >= n0)
+    {
+      auto input = _u_in.view({1, 1, n0, _u_in.size(1), _u_in.size(2)});
+      _u.copy_(torch::nn::functional::conv3d(input, kernel, conv_options).view(_u.sizes()));
+    }
+    else
+    {
+      const int64_t r = _radius;
+      for (int64_t begin = 0; begin < n0; begin += planes)
+      {
+        const int64_t end = std::min(n0, begin + planes);
+        const int64_t lo = std::max<int64_t>(0, begin - r);
+        const int64_t hi = std::min(n0, end + r);
+        auto input = _u_in.slice(0, lo, hi).unsqueeze(0).unsqueeze(0);
+        auto result =
+            torch::nn::functional::conv3d(input, kernel, conv_options).squeeze(0).squeeze(0);
+        _u.slice(0, begin, end).copy_(result.slice(0, begin - lo, end - lo));
+      }
+    }
   }
 
   if (_factor != 1.0)

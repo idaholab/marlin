@@ -26,6 +26,7 @@
   [Initialize]
     [u_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = u
       expression = 'sin(pi*(x+0.5))*sin(pi*(y+0.5))'
       extra_symbols = true

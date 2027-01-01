@@ -65,30 +65,35 @@ f0 = '((gr0^4/4 - gr0^2/2) + (gr1^4/4 - gr1^2/2) + (gr2^4/4 - gr2^2/2) + (gr3^4/
         # unnormalized softmax weights
         [c0]
             type = ParsedCompute
+            expand = REAL
             buffer = c0
             expression = 'exp(-${aexp}*${d0})'
             extra_symbols = true
         []
         [c1]
             type = ParsedCompute
+            expand = REAL
             buffer = c1
             expression = 'exp(-${aexp}*${d1})'
             extra_symbols = true
         []
         [c2]
             type = ParsedCompute
+            expand = REAL
             buffer = c2
             expression = 'exp(-${aexp}*${d2})'
             extra_symbols = true
         []
         [c3]
             type = ParsedCompute
+            expand = REAL
             buffer = c3
             expression = 'exp(-${aexp}*${d3})'
             extra_symbols = true
         []
         [c4]
             type = ParsedCompute
+            expand = REAL
             buffer = c4
             expression = 'exp(-${aexp}*${d4})'
             extra_symbols = true

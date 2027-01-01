@@ -17,6 +17,7 @@
   [Initialize]
     [u_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = u
       # non-uniform in x and y, so diffusion moves mass internally
       expression = '1 + sin(2 * pi * x) + 0.3 * cos(pi * y)'

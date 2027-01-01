@@ -41,6 +41,7 @@ face_mean = harmonic
     []
     [D]
       type = ParsedCompute
+      expand = REAL
       buffer = D
       extra_symbols = true
       expression = '1 + x/2 + 0.3*cos(3*y)'

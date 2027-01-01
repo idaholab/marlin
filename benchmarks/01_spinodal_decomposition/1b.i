@@ -46,12 +46,14 @@
   [Initialize]
     [domain]
       type = ParsedCompute
+      expand = REAL
       buffer = domain
       extra_symbols = true
       expression = 'w:=3;dx:=max(tanh(-x/w),tanh((x-200)/w)); dy:=max(tanh(-y/w),tanh((y-200)/w));1-0.999999999*max(dx,dy)'
     []
     [c]
       type = ParsedCompute
+      expand = REAL
       buffer = c
       extra_symbols = true
       expression = 'c0+epsilon*(cos(0.105*x)*cos(0.11*y)+(cos(0.13*x)*cos(0.087*y))^2+cos(0.025*x-0.15*y)*cos(0.07*x-0.02*y))'

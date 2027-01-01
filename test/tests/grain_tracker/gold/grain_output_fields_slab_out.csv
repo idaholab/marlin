@@ -1,0 +1,3 @@
+time,conflicts,count,int_bnds,int_gr0,int_gr17,int_overlap,max_dominant_op,max_grain_id,max_overlap,max_overlap_error,max_sum,min_dominant_op,min_sum,remapped,sum_dominant_op,sum_grain_id
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+1,0,30,8618.2956813823,770.26059961796,303.49661364449,2621.1283186177,17,29,0.49999999997326,0,1,0,1,4,86606.144,164225.088

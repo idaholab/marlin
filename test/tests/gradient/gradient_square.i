@@ -25,12 +25,14 @@
   [Initialize]
     [sin]
       type = ParsedCompute
+      expand = REAL
       buffer = s
       extra_symbols = true
       expression = 'sin(x)+sin(y)+sin(z)'
     []
     [cos2]
       type = ParsedCompute
+      expand = REAL
       buffer = c2
       extra_symbols = true
       expression = 'cos(x)^2+cos(y)^2+cos(z)^2'

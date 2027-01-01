@@ -28,6 +28,26 @@
       min_slots = 2 # memory heavy
       detail = 'using a 3x3x3 stencil.'
     []
+    [3d_3x3_slabs]
+      type = CSVDiff
+      input = laplacian3d.i
+      csvdiff = laplacian3d_out.csv
+      cli_args = 'TensorComputes/Solve/lap_compute/max_conv_columns=60000'
+      compute_devices = 'cpu cuda mps xpu'
+      min_slots = 2
+      prereq = laplacian/3d_3x3
+      detail = 'using a 3x3x3 stencil applied in slabs along the first axis, with the same result,'
+    []
+    [3d_5x5_slabs]
+      type = CSVDiff
+      input = laplacian3d.i
+      csvdiff = laplacian3d_5pt_out.csv
+      cli_args = 'TensorComputes/Solve/lap_compute/stencil_width=5 TensorComputes/Solve/lap_compute/max_conv_columns=300000 Outputs/file_base=laplacian3d_5pt_out'
+      compute_devices = 'cpu cuda mps xpu'
+      min_slots = 2
+      prereq = laplacian/3d_5x5
+      detail = 'using a 5x5x5 stencil applied in slabs along the first axis, with the same result.'
+    []
     [3d_5x5]
       type = CSVDiff
       input = laplacian3d.i

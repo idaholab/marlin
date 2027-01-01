@@ -32,24 +32,28 @@
   [Initialize]
     [sin]
       type = ParsedCompute
+      expand = REAL
       buffer = s
       extra_symbols = true
       expression = 'sin(x)+sin(y)+sin(z)'
     []
     [cosx]
       type = ParsedCompute
+      expand = REAL
       buffer = cx
       extra_symbols = true
       expression = 'cos(x)'
     []
     [cosy]
       type = ParsedCompute
+      expand = REAL
       buffer = cy
       extra_symbols = true
       expression = 'cos(y)'
     []
     [cosz]
       type = ParsedCompute
+      expand = REAL
       buffer = cz
       extra_symbols = true
       expression = 'cos(z)'

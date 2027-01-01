@@ -68,6 +68,7 @@ steps = 100
   [Postprocess]
     [u_exact]
       type = ParsedCompute
+      expand = REAL
       buffer = u_exact
       expression = 'erfc(x / (2 * sqrt(t))) + 0*y'
       extra_symbols = true

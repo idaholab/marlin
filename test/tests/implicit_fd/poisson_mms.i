@@ -34,6 +34,7 @@ n = 32
   [Initialize]
     [u_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = u
       # initial guess (any field; the solve returns the zero-mean solution)
       expression = 'sin(2*pi*x) * sin(2*pi*y)'
@@ -41,6 +42,7 @@ n = 32
     []
     [f_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = f
       # -D Laplacian(u): the two modes have |k|^2 = 20 pi^2 and 36 pi^2
       expression = 'D * (20 * pi^2 * sin(2*pi*x) * cos(4*pi*y) + 18 * pi^2 * cos(6*pi*x))'
@@ -60,6 +62,7 @@ n = 32
   [Postprocess]
     [exact_compute]
       type = ParsedCompute
+      expand = REAL
       buffer = exact
       expression = 'sin(2*pi*x) * cos(4*pi*y) + cos(6*pi*x) / 2'
       extra_symbols = true

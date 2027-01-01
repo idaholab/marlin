@@ -43,12 +43,29 @@ protected:
   std::size_t _axis_params_offset;
   std::array<const torch::Tensor *, 3> _axis_params;
   std::array<torch::Tensor, 3> _axis_padded;
+  /// space whose cell shape the result is expanded to (INFER: from the inputs on the first
+  /// evaluation, after which it holds the inferred space)
   enum class ExpandEnum
   {
     REAL,
     RECIPROCAL,
-    NONE
+    INFER
   } _expand;
+
+  /// number of input buffers (the leading entries of _params)
+  std::size_t _n_inputs;
+
+  /// cell shape (leading dimensions) of a buffer in the given space on this rank
+  std::vector<int64_t> cellShape(ExpandEnum space) const;
+
+  /// whether the leading dimensions of t broadcast to the cell shape
+  bool fitsCellShape(const torch::Tensor & t, const std::vector<int64_t> & cell) const;
+
+  /// space of the result inferred from the inputs' cell dimensions
+  ExpandEnum inferSpace() const;
+
+  /// bring _u to the full cell shape of its space, keeping trailing value dimensions
+  void fixShape();
 
   const bool _is_integer;
 };

@@ -39,6 +39,12 @@ TimeDerivativeOperator::TimeDerivativeOperator(const InputParameters & parameter
     _last_dt(0.0),
     _dt_old(0.0)
 {
+  // The BDF2 history is held as views of earlier field storage. Registering an old state of the
+  // buffer makes the storage of u^n visible to objects that rewrite the field between steps (e.g.
+  // the GrainTracker moving grains between order parameters), so that they can apply the same
+  // change to it before it becomes u^{n-1} of the next step. The state is a shallow copy.
+  if (_order == 2)
+    _tensor_problem.getBufferOld<torch::Tensor>(_input_name, 1);
 }
 
 void

@@ -15,6 +15,7 @@
   [Initialize]
     [c]
       type = ParsedCompute
+      expand = REAL
       buffer = c
       extra_symbols = true
       expression = '0.1*x^2+0.2*y^2+0.3*z^2'

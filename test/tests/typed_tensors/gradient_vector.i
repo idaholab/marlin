@@ -11,6 +11,7 @@
   [Initialize]
     [c]
       type = ParsedCompute
+      expand = REAL
       buffer = c
       extra_symbols = true
       expression = 'sin(x*8*pi)+cos(y*4*pi)+sin(z*2*pi)'

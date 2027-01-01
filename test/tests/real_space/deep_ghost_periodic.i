@@ -28,6 +28,7 @@ u_ic = 'exp(cos(pi*x/16))*sin(2*pi*y/8)'
   [Initialize]
     [u_ic]
       type = ParsedCompute
+      expand = REAL
       buffer = u
       extra_symbols = true
       expression = ${u_ic}
